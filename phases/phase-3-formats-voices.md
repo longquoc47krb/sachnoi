@@ -1,0 +1,37 @@
+# Phase 3 — Mở rộng định dạng & thêm giọng offline
+
+**Thời lượng:** 6 tuần · **Phụ thuộc:** [Phase 2](phase-2-natural-voice.md) · **Phase tiếp theo:** [Phase 4 — Phát hành](phase-4-release.md)
+
+## Mục tiêu
+Mở được hầu hết sách người dùng có, và có nhiều giọng để chọn.
+
+## Công việc theo tuần
+
+### Tuần 1–2 — MOBI / AZW3
+- [ ] Build libmobi bằng NDK (arm64-v8a, armeabi-v7a), viết lớp JNI.
+- [ ] Chuyển MOBI/KF8 sang HTML, dùng lại pipeline của EPUB.
+- [ ] Phát hiện file có DRM và báo "không hỗ trợ file có DRM". **Không** gỡ DRM.
+
+### Tuần 3 — Các định dạng khác
+- [ ] DOCX (parse `word/document.xml`), FB2 (XML), HTML, RTF.
+- [ ] Mỗi định dạng có test bằng file mẫu.
+
+### Tuần 4–5 — PDF khó
+- [ ] Nhận diện bố cục: nhiều cột, bỏ bảng, chú thích chân trang, hình.
+- [ ] OCR cho PDF scan (ML Kit hoặc Tesseract + `vie.traineddata`), chạy nền theo trang, có tiến độ.
+- [ ] Cho người dùng xem và sửa text đã trích hoặc OCR.
+
+### Tuần 6 — Thêm giọng
+- [ ] Thêm giọng nam/nữ, giọng miền (nếu có model đúng license), giọng tiếng Anh.
+- [ ] Nhận diện ngôn ngữ từng đoạn (ML Kit Language ID), tự đổi sang giọng phù hợp.
+- [ ] (Tuỳ chọn) Google Play Billing: mua một lần để mở khoá giọng hoặc tính năng nâng cao.
+
+### Chạy song song — Chuẩn bị giọng riêng
+- [ ] Tìm và ký hợp đồng với người đọc, hoặc mua dataset có license thương mại.
+- [ ] Thu âm 10–30 giờ; chuẩn bị bản transcript đã chuẩn hoá.
+(Việc train làm ở [Phase 5](phase-5-post-launch.md).)
+
+## Tiêu chí hoàn thành
+- [ ] Mở được ≥ 95% file trong bộ sách test (không tính file có DRM).
+- [ ] OCR trên PDF scan tiếng Việt: tỉ lệ lỗi ký tự < 5% với bản scan rõ.
+- [ ] Sách song ngữ tự đổi giọng đúng ngôn ngữ.

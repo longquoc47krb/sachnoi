@@ -1,0 +1,47 @@
+# Phase 1 — MVP
+
+**Thời lượng:** 8 tuần · **Phụ thuộc:** [Phase 0](phase-0-poc.md) · **Phase tiếp theo:** [Phase 2 — Giọng tự nhiên offline](phase-2-natural-voice.md)
+
+## Mục tiêu
+Nghe được sách EPUB/TXT/PDF (có text) bằng giọng Android TTS, ổn định khi chạy nền.
+
+## Công việc theo tuần
+
+### Tuần 1–2 — Dữ liệu & thư viện sách
+- [ ] Room schema: `Book`, `Chapter`, `ReadingPosition(chapterIndex, sentenceIndex)`, `Bookmark`.
+- [ ] Import qua Storage Access Framework, giữ quyền truy cập file lâu dài (`takePersistableUriPermission`), hoặc copy file vào bộ nhớ app.
+- [ ] Đọc metadata (tên, tác giả, ảnh bìa); màn hình thư viện dạng lưới/danh sách, tìm kiếm, sắp xếp.
+
+### Tuần 3 — Parser EPUB & TXT
+- [ ] `:parser:api`: interface `BookParser` trả về mục lục và text từng chương (lazy, không load cả sách vào RAM).
+- [ ] EPUB 2/3: đọc OPF, spine, TOC (NCX hoặc nav).
+- [ ] TXT: tự nhận encoding (UTF-8 / UTF-16 / Windows-1258), tự chia chương theo mẫu "Chương …".
+- [ ] Tách câu, cache kết quả tách câu vào DB hoặc file.
+
+### Tuần 4 — Parser PDF & làm sạch text
+- [ ] Trích text theo trang (PdfBox-Android), chạy nền, có tiến độ.
+- [ ] Bỏ header/footer và số trang lặp lại; nối từ bị gạch nối cuối dòng; gộp dòng bị ngắt cứng.
+- [ ] Chuẩn hoá Unicode về NFC.
+
+### Tuần 5–6 — Player chạy nền
+- [ ] `:tts:api`: interface `TtsEngine`; `:tts:system`: cài đặt bằng Android `TextToSpeech`.
+- [ ] Media3 `MediaSessionService` (foreground service type `mediaPlayback`) và một `SimpleBasePlayer` bọc engine TTS.
+- [ ] Play/pause, câu trước/sau, chương trước/sau; notification và điều khiển ở màn hình khoá; nút trên tai nghe Bluetooth.
+- [ ] Xử lý audio focus, cuộc gọi đến, rút tai nghe (`ACTION_AUDIO_BECOMING_NOISY`).
+- [ ] Tốc độ 0.5x–3x, cao độ, chọn giọng.
+
+### Tuần 7 — Màn hình đọc
+- [ ] Hiển thị text chương, highlight và tự cuộn tới câu đang đọc.
+- [ ] Chạm vào câu để đọc từ câu đó.
+- [ ] Cỡ chữ, font, theme sáng/tối/sepia.
+
+### Tuần 8 — Hoàn thiện MVP
+- [ ] Mục lục, tự lưu vị trí, bookmark.
+- [ ] Hẹn giờ tắt: sau X phút hoặc hết chương.
+- [ ] Sửa lỗi, test trên các máy ở Phase 0.
+
+## Tiêu chí hoàn thành
+- [ ] Nghe liên tục 2 giờ khi tắt màn hình, không bị dừng.
+- [ ] Mở lại app tiếp tục đúng câu đang nghe.
+- [ ] Mở được toàn bộ EPUB/TXT/PDF có text trong bộ sách test.
+- [ ] Unit test cho parser và bộ tách câu.

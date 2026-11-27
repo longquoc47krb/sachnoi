@@ -1,0 +1,28 @@
+package app.sachnoi.parser.api
+
+import app.sachnoi.core.model.BookFormat
+import app.sachnoi.core.model.BookMetadata
+import app.sachnoi.core.model.TocEntry
+import java.io.Closeable
+import java.io.File
+
+interface BookParser {
+    val supportedFormats: Set<BookFormat>
+
+    /** Opens the book. Must not load the whole book into memory. */
+    suspend fun open(file: File): ParsedBook
+}
+
+interface ParsedBook : Closeable {
+    val metadata: BookMetadata
+    val toc: List<TocEntry>
+    val chapterCount: Int
+
+    /** Plain text of one chapter, loaded lazily. */
+    suspend fun chapterText(chapterIndex: Int): String
+}
+
+class UnsupportedBookException(
+    message: String,
+    cause: Throwable? = null,
+) : Exception(message, cause)

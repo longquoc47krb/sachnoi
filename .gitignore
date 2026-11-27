@@ -1,0 +1,16 @@
+*.iml
+.gradle/
+.kotlin/
+build/
+/local.properties
+/.idea/
+.DS_Store
+/captures
+.externalNativeBuild/
+.cxx/
+
+# Voice models and test books are large / licensed separately: keep them out of git.
+/models/
+/testdata/books/
+*.onnx
+/testdata/.cache/
