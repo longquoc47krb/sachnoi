@@ -11,6 +11,7 @@ core-ktx = "1.19.1"
 lifecycle = "2.11.1"
 coroutines = "1.11.0"
 media3 = "1.11.1"
+hilt-androidx = "1.4.0"
 
 jsoup = "1.24.1"
 pdfbox-android = "2.0.27.0"
@@ -39,9 +40,11 @@ androidx-media3-common = { module = "androidx.media3:media3-common", version.ref
 
 # DI / async
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
+androidx-hilt-lifecycle-viewmodel-compose = { module = "androidx.hilt:hilt-lifecycle-viewmodel-compose", version.ref = "hilt-androidx" }
 hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 
 # Parsers
