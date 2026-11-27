@@ -11,6 +11,9 @@ android {
         applicationId = "app.sachnoi"
         versionCode = 1
         versionName = "0.0.1"
+
+        // sherpa-onnx ships x86 libs too; phones only need ARM.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildTypes {
@@ -31,6 +34,7 @@ dependencies {
     implementation(project(":feature:player"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:voices"))
+    implementation(project(":tts:onnx"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

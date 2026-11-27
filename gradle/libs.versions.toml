@@ -11,6 +11,8 @@ core-ktx = "1.19.1"
 lifecycle = "2.11.1"
 coroutines = "1.11.0"
 media3 = "1.11.1"
+# 1.13.8 is the last release that bundles espeak-ng (GPL-3.0), needed by Piper voices. See ADR 0002.
+sherpa-onnx = "1.13.8"
 hilt-androidx = "1.4.0"
 
 jsoup = "1.24.1"
