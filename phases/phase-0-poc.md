@@ -14,10 +14,10 @@ Kiểm chứng các rủi ro kỹ thuật lớn nhất trước khi làm thật:
 - [x] Gom **bộ sách test**: 5 EPUB, 5 PDF (gồm 1 PDF scan, 1 PDF 2 cột), 2 MOBI, 2 TXT khác encoding, 1 DOCX. Chỉ dùng sách public domain hoặc sách của mình. _(xem [testdata/README.md](../testdata/README.md))_
 
 ### Tuần 2 — PoC đọc sách
-- [ ] Parse EPUB ra danh sách chương và câu (Readium hoặc zip + Jsoup).
-- [ ] Trích text từ PDF có lớp text (PdfBox-Android).
-- [ ] Tách câu bằng ICU `BreakIterator`.
-- [ ] Đọc bằng Android `TextToSpeech` trong một `MediaSessionService`; kiểm tra tắt màn hình vẫn đọc tiếp.
+- [x] Parse EPUB ra danh sách chương và câu (Readium hoặc zip + Jsoup). _(zip + Jsoup)_
+- [x] Trích text từ PDF có lớp text (PdfBox-Android).
+- [x] Tách câu bằng ICU `BreakIterator`.
+- [ ] Đọc bằng Android `TextToSpeech` trong một `MediaSessionService`; kiểm tra tắt màn hình vẫn đọc tiếp. _(đã code, chờ thử tắt màn hình — xem [kết quả tuần 2](../docs/poc/phase0-week2-results.md))_
 
 ### Tuần 3 — Benchmark giọng offline
 - [ ] App demo: ô nhập text, chọn engine/giọng, nút phát, hiển thị RTF, độ trễ câu đầu và RAM.

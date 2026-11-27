@@ -13,14 +13,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import app.sachnoi.core.model.BookFormat
 import app.sachnoi.feature.player.PlaybackService
-import app.sachnoi.parser.api.BookParser
 import app.sachnoi.parser.api.ParsedBook
-import app.sachnoi.parser.epub.EpubParser
-import app.sachnoi.parser.pdf.PdfParser
-import app.sachnoi.text.normalizer.SentenceSplitter
-import app.sachnoi.text.normalizer.UnicodeNormalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +27,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
-import kotlin.system.measureTimeMillis
 
 data class ReaderUiState(
     val bookTitle: String? = null,
@@ -59,12 +52,11 @@ class ReaderViewModel
         private val _state = MutableStateFlow(ReaderUiState())
         val state: StateFlow<ReaderUiState> = _state.asStateFlow()
 
-        private val splitter = SentenceSplitter()
+        private val scanner = BookCorpusScanner(context)
         private var book: ParsedBook? = null
         private var controller: MediaController? = null
 
-        /** adb push files here: /sdcard/Android/data/<app id>/files/books */
-        val testDir: File? = context.getExternalFilesDir("books")
+        val testDir: File? get() = scanner.testDir
 
         init {
             refreshTestFiles()
@@ -95,14 +87,7 @@ class ReaderViewModel
         }
 
         fun refreshTestFiles() {
-            val files =
-                testDir
-                    ?.walkTopDown()
-                    ?.filter { it.isFile && BookFormat.fromFileName(it.name) in SUPPORTED }
-                    ?.sortedBy { it.path }
-                    ?.toList()
-                    .orEmpty()
-            _state.update { it.copy(testFiles = files) }
+            _state.update { it.copy(testFiles = scanner.testFiles()) }
         }
 
         fun openUri(uri: Uri) {
@@ -223,56 +208,18 @@ class ReaderViewModel
 
         fun previous() = controller?.seekToPreviousMediaItem()
 
-        /** Parses every chapter of every test file; logs a table to logcat (tag ReaderPoC). */
+        /** Parses every chapter of every test file and shows a summary table. */
         fun scanTestFiles() {
             viewModelScope.launch {
                 _state.update { it.copy(loading = true, report = null, message = null) }
-                val lines = mutableListOf("%-38s %4s %8s %6s %6s".format("file", "chap", "chars", "sent", "ms"))
-                withContext(Dispatchers.IO) {
-                    for (file in _state.value.testFiles) {
-                        var chapters = 0
-                        var chars = 0
-                        var sentences = 0
-                        var error: String? = null
-                        val ms =
-                            measureTimeMillis {
-                                try {
-                                    parserFor(file).open(file).use { b ->
-                                        chapters = b.chapterCount
-                                        repeat(b.chapterCount) { i ->
-                                            val text = b.chapterText(i)
-                                            chars += text.length
-                                            sentences += sentencesOf(text).size
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                    error = e.message
-                                }
-                            }
-                        val line =
-                            error?.let { "%-38s ERROR %s".format(file.name.take(38), it) }
-                                ?: "%-38s %4d %8d %6d %6d".format(file.name.take(38), chapters, chars, sentences, ms)
-                        Log.i(TAG, line)
-                        lines += line
-                    }
-                }
-                _state.update { it.copy(loading = false, report = lines.joinToString("\n")) }
+                val report = withContext(Dispatchers.IO) { scanner.scan() }
+                _state.update { it.copy(loading = false, report = report) }
             }
         }
 
-        private fun sentencesOf(text: String): List<String> =
-            text
-                .lineSequence()
-                .map { UnicodeNormalizer.normalize(it) }
-                .flatMap { line -> splitter.split(line).map { it.text } }
-                .toList()
+        private fun sentencesOf(text: String) = scanner.sentencesOf(text)
 
-        private fun parserFor(file: File): BookParser =
-            when (BookFormat.fromFileName(file.name)) {
-                BookFormat.EPUB -> EpubParser()
-                BookFormat.PDF -> PdfParser(context)
-                else -> throw IllegalArgumentException("Chưa hỗ trợ định dạng: ${file.extension}")
-            }
+        private fun parserFor(file: File) = scanner.parserFor(file)
 
         private fun displayName(uri: Uri): String? =
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -288,6 +235,5 @@ class ReaderViewModel
             const val TAG = "ReaderPoC"
             const val MIN_CHAPTER_CHARS = 200
             const val NO_TEXT_MESSAGE = "Chương này không có text (PDF scan cần OCR — Phase 3)."
-            val SUPPORTED = setOf(BookFormat.EPUB, BookFormat.PDF)
         }
     }

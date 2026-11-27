@@ -35,26 +35,62 @@ class SystemTts(
     var listener: Listener? = null
 
     /** Engine package in use (e.g. com.google.android.tts), available after [init]. */
-    val enginePackage: String? get() = tts?.defaultEngine
+    var enginePackage: String? = null
+        private set
 
+    /**
+     * Binds to a TTS engine that supports Vietnamese. The system default engine is tried
+     * first; some OEM defaults (e.g. com.oplus.ttsaccessibilityengine) have no Vietnamese,
+     * so the other installed engines (usually Google TTS) are tried next.
+     */
     suspend fun init(): Boolean {
         if (tts != null) return true
-        return suspendCancellableCoroutine { cont ->
+        val default = create(null) ?: return false
+        val defaultPackage = default.defaultEngine
+        if (supportsVietnamese(default)) return attach(default, defaultPackage)
+        val others = default.engines.map { it.name }.filter { it != defaultPackage }
+        for (pkg in others) {
+            val engine = create(pkg) ?: continue
+            if (supportsVietnamese(engine)) {
+                default.shutdown()
+                return attach(engine, pkg)
+            }
+            engine.shutdown()
+        }
+        return attach(default, defaultPackage) // No Vietnamese anywhere: caller shows MISSING/NOT_SUPPORTED.
+    }
+
+    private suspend fun create(enginePackage: String?): TextToSpeech? =
+        suspendCancellableCoroutine { cont ->
             var created: TextToSpeech? = null
             created =
-                TextToSpeech(appContext) { status ->
-                    if (status == TextToSpeech.SUCCESS) {
-                        tts = created
-                        created?.setOnUtteranceProgressListener(progressListener)
-                        selectVietnamese()
-                        if (cont.isActive) cont.resume(true)
-                    } else {
-                        created?.shutdown()
-                        if (cont.isActive) cont.resume(false)
-                    }
-                }
-            cont.invokeOnCancellation { if (tts == null) created.shutdown() }
+                TextToSpeech(
+                    appContext,
+                    { status ->
+                        if (status == TextToSpeech.SUCCESS) {
+                            if (cont.isActive) cont.resume(created) else created?.shutdown()
+                        } else {
+                            created?.shutdown()
+                            if (cont.isActive) cont.resume(null)
+                        }
+                    },
+                    enginePackage,
+                )
+            cont.invokeOnCancellation { created.shutdown() }
         }
+
+    private fun supportsVietnamese(engine: TextToSpeech): Boolean =
+        runCatching { engine.isLanguageAvailable(VIETNAMESE) >= TextToSpeech.LANG_AVAILABLE }.getOrDefault(false)
+
+    private fun attach(
+        engine: TextToSpeech,
+        pkg: String?,
+    ): Boolean {
+        tts = engine
+        enginePackage = pkg
+        engine.setOnUtteranceProgressListener(progressListener)
+        selectVietnamese()
+        return true
     }
 
     fun vietnameseSupport(): VietnameseSupport {
@@ -116,7 +152,7 @@ class SystemTts(
                 .getOrDefault(emptySet())
                 .filter { it.locale.language == "vi" && !it.isNetworkConnectionRequired }
                 .filter { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
-                .maxByOrNull { it.quality }
+                .maxWithOrNull(compareBy({ it.name.endsWith("-local") }, { it.quality }))
         if (best != null) engine.voice = best
     }
 

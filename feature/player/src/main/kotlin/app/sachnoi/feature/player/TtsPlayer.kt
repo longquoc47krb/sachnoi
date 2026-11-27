@@ -131,6 +131,52 @@ class TtsPlayer(
         return Futures.immediateVoidFuture()
     }
 
+    override fun handleAddMediaItems(
+        index: Int,
+        mediaItems: List<MediaItem>,
+    ): ListenableFuture<*> {
+        val wasEmpty = items.isEmpty()
+        items = items.toMutableList().apply { addAll(index.coerceIn(0, size), mediaItems) }
+        if (!wasEmpty && index <= this.index) this.index += mediaItems.size
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleRemoveMediaItems(
+        fromIndex: Int,
+        toIndex: Int,
+    ): ListenableFuture<*> {
+        val removedCurrent = index in fromIndex until toIndex
+        items = items.toMutableList().apply { subList(fromIndex, toIndex).clear() }
+        when {
+            items.isEmpty() -> {
+                silence()
+                index = 0
+                playbackState = if (playbackState == Player.STATE_IDLE) Player.STATE_IDLE else Player.STATE_ENDED
+            }
+            removedCurrent -> {
+                index = fromIndex.coerceAtMost(items.lastIndex)
+                restartIfPlaying()
+            }
+            index >= toIndex -> index -= toIndex - fromIndex
+        }
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleMoveMediaItems(
+        fromIndex: Int,
+        toIndex: Int,
+        newIndex: Int,
+    ): ListenableFuture<*> {
+        val current = items.getOrNull(index)
+        val list = items.toMutableList()
+        val moved = list.subList(fromIndex, toIndex).toList()
+        list.subList(fromIndex, toIndex).clear()
+        list.addAll(newIndex.coerceIn(0, list.size), moved)
+        items = list
+        if (current != null) index = items.indexOf(current).coerceAtLeast(0)
+        return Futures.immediateVoidFuture()
+    }
+
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         this.playWhenReady = playWhenReady
         if (playWhenReady) {
