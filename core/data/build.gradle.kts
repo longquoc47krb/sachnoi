@@ -10,6 +10,7 @@ dependencies {
     implementation(project(":core:database"))
     implementation(project(":parser:epub"))
     implementation(project(":parser:pdf"))
+    implementation(project(":parser:txt-docx-fb2"))
     implementation(libs.kotlinx.coroutines.android)
 
     androidTestImplementation(libs.androidx.test.runner)

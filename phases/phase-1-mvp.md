@@ -13,9 +13,9 @@ Nghe được sách EPUB/TXT/PDF (có text) bằng giọng Android TTS, ổn đ�
 - [x] Đọc metadata (tên, tác giả, ảnh bìa); màn hình thư viện dạng lưới/danh sách, tìm kiếm, sắp xếp.
 
 ### Tuần 3 — Parser EPUB & TXT
-- [ ] `:parser:api`: interface `BookParser` trả về mục lục và text từng chương (lazy, không load cả sách vào RAM).
-- [ ] EPUB 2/3: đọc OPF, spine, TOC (NCX hoặc nav).
-- [ ] TXT: tự nhận encoding (UTF-8 / UTF-16 / Windows-1258), tự chia chương theo mẫu "Chương …".
+- [x] `:parser:api`: interface `BookParser` trả về mục lục và text từng chương (lazy, không load cả sách vào RAM).
+- [x] EPUB 2/3: đọc OPF, spine, TOC (NCX hoặc nav).
+- [x] TXT: tự nhận encoding (UTF-8 / UTF-16 / Windows-1258), tự chia chương theo mẫu "Chương …".
 - [ ] Tách câu, cache kết quả tách câu vào DB hoặc file.
 
 ### Tuần 4 — Parser PDF & làm sạch text

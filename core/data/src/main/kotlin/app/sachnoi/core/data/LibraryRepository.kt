@@ -224,6 +224,7 @@ class LibraryRepository
             when (mime) {
                 "application/epub+zip" -> BookFormat.EPUB
                 "application/pdf" -> BookFormat.PDF
+                "text/plain" -> BookFormat.TXT
                 else -> null
             }
 

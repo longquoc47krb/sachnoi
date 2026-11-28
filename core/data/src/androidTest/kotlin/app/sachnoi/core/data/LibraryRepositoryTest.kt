@@ -84,7 +84,7 @@ class LibraryRepositoryTest {
     @Test
     fun unsupportedFileFails() =
         runTest {
-            val file = File(context.cacheDir, "notes.txt").apply { writeText("hello") }
+            val file = File(context.cacheDir, "comic.cbz").apply { writeText("hello") }
             val result = repo.importBook(Uri.fromFile(file))
             assertTrue("expected Failed, got $result", result is ImportResult.Failed)
             assertTrue(repo.observeBooks().first().isEmpty())

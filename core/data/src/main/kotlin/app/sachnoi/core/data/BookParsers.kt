@@ -6,6 +6,7 @@ import app.sachnoi.parser.api.BookParser
 import app.sachnoi.parser.api.UnsupportedBookException
 import app.sachnoi.parser.epub.EpubParser
 import app.sachnoi.parser.pdf.PdfParser
+import app.sachnoi.parser.txt.TxtParser
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
@@ -20,16 +21,18 @@ class BookParsers
     ) {
         private val epub by lazy { EpubParser() }
         private val pdf by lazy { PdfParser(context) }
+        private val txt by lazy { TxtParser() }
 
-        val supportedFormats: Set<BookFormat> = setOf(BookFormat.EPUB, BookFormat.PDF)
+        val supportedFormats: Set<BookFormat> = setOf(BookFormat.EPUB, BookFormat.PDF, BookFormat.TXT)
 
         /** MIME types offered in the system file picker. */
-        val mimeTypes: Array<String> = arrayOf("application/epub+zip", "application/pdf")
+        val mimeTypes: Array<String> = arrayOf("application/epub+zip", "application/pdf", "text/plain")
 
         fun parserFor(format: BookFormat): BookParser =
             when (format) {
                 BookFormat.EPUB -> epub
                 BookFormat.PDF -> pdf
+                BookFormat.TXT -> txt
                 else -> throw UnsupportedBookException("Chưa hỗ trợ định dạng ${format.name}")
             }
 
