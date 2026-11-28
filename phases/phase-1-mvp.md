@@ -31,9 +31,9 @@ Nghe được sách EPUB/TXT/PDF (có text) bằng giọng Android TTS, ổn đ�
 - [x] Tốc độ 0.5x–3x, cao độ, chọn giọng. _(màn Cài đặt, lưu bằng DataStore)_
 
 ### Tuần 7 — Màn hình đọc
-- [ ] Hiển thị text chương, highlight và tự cuộn tới câu đang đọc.
-- [ ] Chạm vào câu để đọc từ câu đó.
-- [ ] Cỡ chữ, font, theme sáng/tối/sepia.
+- [x] Hiển thị text chương, highlight và tự cuộn tới câu đang đọc. _(theo đoạn văn)_
+- [x] Chạm vào câu để đọc từ câu đó.
+- [x] Cỡ chữ, font, theme sáng/tối/sepia. _(+ giãn dòng; nút “Aa”)_
 
 ### Tuần 8 — Hoàn thiện MVP
 - [ ] Mục lục, tự lưu vị trí, bookmark.

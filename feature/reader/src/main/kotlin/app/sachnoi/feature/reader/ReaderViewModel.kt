@@ -12,7 +12,9 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
+import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.data.SentenceRepository
+import app.sachnoi.core.model.ReaderPrefs
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.feature.player.ChapterQueue
 import app.sachnoi.feature.player.PlaybackService
@@ -32,6 +34,9 @@ data class ReaderUiState(
     val chapterTitles: List<String> = emptyList(),
     val chapterIndex: Int = 0,
     val sentences: List<String> = emptyList(),
+    /** First sentence index of each paragraph. */
+    val paragraphStarts: List<Int> = emptyList(),
+    val readerPrefs: ReaderPrefs = ReaderPrefs(),
     val currentSentence: Int = -1,
     val isPlaying: Boolean = false,
     val speed: Float = 1f,
@@ -52,6 +57,7 @@ class ReaderViewModel
         private val repository: LibraryRepository,
         private val sentenceRepository: SentenceRepository,
         private val settings: PlaybackSettingsRepository,
+        private val readerSettings: ReaderSettingsRepository,
         savedState: SavedStateHandle,
     ) : ViewModel() {
         val bookId: String = checkNotNull(savedState["bookId"]) { "bookId missing" }
@@ -77,6 +83,7 @@ class ReaderViewModel
                 }
             }
             viewModelScope.launch { settings.prefs.collect { p -> _state.update { it.copy(speed = p.speed) } } }
+            viewModelScope.launch { readerSettings.prefs.collect { p -> _state.update { it.copy(readerPrefs = p) } } }
             viewModelScope.launch { connect() }
         }
 
@@ -138,13 +145,14 @@ class ReaderViewModel
             if (index !in 0 until chapterCount) return
             viewModelScope.launch {
                 _state.update { it.copy(loading = true) }
-                val sentences =
+                val chapter =
                     try {
-                        sentenceRepository.sentences(bookId, index)
+                        sentenceRepository.chapter(bookId, index)
                     } catch (e: Exception) {
                         Log.e(TAG, "chapter $index failed", e)
-                        emptyList()
+                        null
                     }
+                val sentences = chapter?.sentences.orEmpty()
                 if (stopPlayback) {
                     controller?.takeIf { SentenceId.parse(it.currentMediaItem?.mediaId)?.bookId == bookId }?.run {
                         stop()
@@ -156,6 +164,7 @@ class ReaderViewModel
                     it.copy(
                         chapterIndex = index,
                         sentences = sentences,
+                        paragraphStarts = chapter?.paragraphStarts.orEmpty(),
                         currentSentence = current,
                         loading = false,
                         message = if (sentences.isEmpty()) NO_TEXT_MESSAGE else null,
@@ -212,6 +221,10 @@ class ReaderViewModel
             val speeds = QUICK_SPEEDS
             val next = speeds.firstOrNull { it > _state.value.speed + EPSILON } ?: speeds.first()
             viewModelScope.launch { settings.setSpeed(next) }
+        }
+
+        fun updateReaderPrefs(transform: (ReaderPrefs) -> ReaderPrefs) {
+            viewModelScope.launch { readerSettings.update(transform) }
         }
 
         override fun onCleared() {

@@ -8,6 +8,28 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
+ * A chapter split into sentences, with paragraph boundaries kept for display.
+ * Sentence indexes are global within the chapter (the unit of playback and saved positions).
+ */
+class ChapterSentences(
+    val sentences: List<String>,
+    /** Index of the first sentence of each paragraph, ascending; paragraph p is [starts[p], starts[p+1]). */
+    val paragraphStarts: List<Int>,
+) {
+    val paragraphCount: Int get() = paragraphStarts.size
+
+    fun paragraphRange(paragraph: Int): IntRange =
+        paragraphStarts[paragraph] until (paragraphStarts.getOrNull(paragraph + 1) ?: sentences.size)
+
+    /** Paragraph that contains [sentence], or -1. */
+    fun paragraphOf(sentence: Int): Int {
+        if (sentence !in sentences.indices) return -1
+        val i = paragraphStarts.binarySearch(sentence)
+        return if (i >= 0) i else -i - 2
+    }
+}
+
+/**
  * Sentences of a chapter, the unit of playback, highlighting and saved positions.
  * The reader screen and the playback service both use this so sentence indexes agree.
  */
@@ -18,21 +40,35 @@ class SentenceRepository
         private val library: LibraryRepository,
     ) {
         private val splitter = SentenceSplitter()
-        private val cache = LruCache<String, List<String>>(CACHED_CHAPTERS)
+        private val cache = LruCache<String, ChapterSentences>(CACHED_CHAPTERS)
 
         suspend fun sentences(
             bookId: String,
             chapter: Int,
-        ): List<String> {
+        ): List<String> = chapter(bookId, chapter).sentences
+
+        suspend fun chapter(
+            bookId: String,
+            chapter: Int,
+        ): ChapterSentences {
             val key = "$bookId/$chapter"
             cache.get(key)?.let { return it }
             val text = library.chapterText(bookId, chapter)
-            val sentences =
-                withContext(Dispatchers.Default) {
-                    text.lineSequence().flatMap { line -> splitter.split(line).map { it.text } }.toList()
-                }
-            cache.put(key, sentences)
-            return sentences
+            val result = withContext(Dispatchers.Default) { split(text) }
+            cache.put(key, result)
+            return result
+        }
+
+        private fun split(text: String): ChapterSentences {
+            val sentences = mutableListOf<String>()
+            val starts = mutableListOf<Int>()
+            for (line in text.lineSequence()) {
+                val parts = splitter.split(line).map { it.text }
+                if (parts.isEmpty()) continue
+                starts += sentences.size
+                sentences += parts
+            }
+            return ChapterSentences(sentences, starts)
         }
 
         private companion object {

@@ -37,3 +37,14 @@ data class PlaybackPrefs(
     /** 0.5–2.0. */
     val pitch: Float = 1f,
 )
+
+enum class ReaderTheme { SYSTEM, LIGHT, DARK, SEPIA }
+
+/** How chapter text is displayed on the reading screen. */
+data class ReaderPrefs(
+    val fontSizeSp: Int = 18,
+    val serif: Boolean = true,
+    /** Line height as a multiple of the font size. */
+    val lineSpacing: Float = 1.5f,
+    val theme: ReaderTheme = ReaderTheme.SYSTEM,
+)
