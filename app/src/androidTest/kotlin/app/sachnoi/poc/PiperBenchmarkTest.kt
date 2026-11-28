@@ -43,12 +43,19 @@ class PiperBenchmarkTest {
             }
         assumeTrue("no voices in $root", !voices.isNullOrEmpty())
 
+        // Keep the process in the foreground: ColorOS throttles/freezes background processes,
+        // which makes RTF numbers meaningless.
+        val launch =
+            checkNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        InstrumentationRegistry.getInstrumentation().startActivitySync(launch)
+
         val sentences = sampleSentences()
         val out = StringBuilder()
         out.appendLine(
             "device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, cores=${Runtime.getRuntime().availableProcessors()}",
         )
-        out.appendLine("battery=${battery()}% charging=${charging()} thermal=${thermal()}")
+        out.appendLine("battery=${battery()}% charging=${charging()} thermal=${thermal()} (app in foreground)")
         out.appendLine("sample: ${sentences.size} sentences, ${sentences.sumOf { it.length }} chars")
         out.appendLine()
         out.appendLine(

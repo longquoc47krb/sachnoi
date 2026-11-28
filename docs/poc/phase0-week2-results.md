@@ -65,5 +65,5 @@ Nghi vấn: ColorOS đóng băng/giới hạn tiến trình Google TTS khi nó c
 - Thêm lý do để dùng **engine neural chạy trong process của app** (sherpa-onnx, tuần 3), vì ít phụ thuộc vào chính sách nền của hãng.
 
 ## 3. Chưa làm được trong tuần 2
-- [ ] **Đọc với màn hình tắt** (`MediaSessionService` + `TtsPlayer`): cần thử tay trên máy. Mở tab **Đọc** → chọn sách → **Đọc** → tắt màn hình 10–15 phút.
+- [x] **Đọc với màn hình tắt** (`MediaSessionService` + `TtsPlayer`): người dùng thử tay trên máy, báo OK (2026-11-28).
 - [ ] Nghe thử chất lượng 5 giọng Google (file WAV nằm ở `reports/android-tts-wav/`).
