@@ -4,8 +4,12 @@ import android.content.Context
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 
 /**
@@ -123,6 +127,55 @@ class SystemTts(
         tts?.setSpeechRate(rate)
     }
 
+    fun setPitch(pitch: Float) {
+        tts?.setPitch(pitch)
+    }
+
+    /** Installed offline Vietnamese voice names (e.g. vi-vn-x-vid-local), best first. */
+    fun vietnameseVoiceNames(): List<String> = offlineVietnameseVoices().map { it.name }
+
+    /** Uses the voice called [name], or the best offline Vietnamese voice when null/unknown. */
+    fun selectVoice(name: String?) {
+        val engine = tts ?: return
+        val voices = offlineVietnameseVoices()
+        val chosen = voices.firstOrNull { it.name == name } ?: voices.firstOrNull()
+        if (chosen != null) engine.voice = chosen
+    }
+
+    /**
+     * Synthesizes [text] into a WAV [file] without playing it. Returns false on engine error.
+     * Calls must not overlap; the caller serialises them.
+     */
+    suspend fun synthesizeToFile(
+        text: String,
+        file: File,
+    ): Boolean {
+        val engine = tts ?: return false
+        val id = FILE_PREFIX + fileCounter.incrementAndGet()
+        val done = CompletableDeferred<Int>()
+        pendingFiles[id] = done
+        try {
+            file.parentFile?.mkdirs()
+            if (engine.synthesizeToFile(text, Bundle.EMPTY, file, id) != TextToSpeech.SUCCESS) return false
+            return done.await() == TextToSpeech.SUCCESS
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            engine.stop()
+            throw e
+        } finally {
+            pendingFiles.remove(id)
+        }
+    }
+
+    private val pendingFiles = ConcurrentHashMap<String, CompletableDeferred<Int>>()
+    private val fileCounter = AtomicLong()
+
+    private fun offlineVietnameseVoices(): List<android.speech.tts.Voice> =
+        runCatching { tts?.voices.orEmpty() }
+            .getOrDefault(emptySet())
+            .filter { it.locale.language == "vi" && !it.isNetworkConnectionRequired }
+            .filter { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
+            .sortedWith(compareByDescending<android.speech.tts.Voice> { it.name.endsWith("-local") }.thenBy { it.name })
+
     /** Queues [items] (utteranceId to text). [flush] drops whatever is queued or speaking. */
     fun speak(
         items: List<Pair<String, String>>,
@@ -147,13 +200,7 @@ class SystemTts(
     private fun selectVietnamese() {
         val engine = tts ?: return
         engine.language = VIETNAMESE
-        val best =
-            runCatching { engine.voices.orEmpty() }
-                .getOrDefault(emptySet())
-                .filter { it.locale.language == "vi" && !it.isNetworkConnectionRequired }
-                .filter { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
-                .maxWithOrNull(compareBy({ it.name.endsWith("-local") }, { it.quality }))
-        if (best != null) engine.voice = best
+        offlineVietnameseVoices().firstOrNull()?.let { engine.voice = it }
     }
 
     private val progressListener =
@@ -163,23 +210,25 @@ class SystemTts(
             }
 
             override fun onDone(utteranceId: String) {
-                listener?.onDone(utteranceId)
+                pendingFiles[utteranceId]?.complete(TextToSpeech.SUCCESS) ?: listener?.onDone(utteranceId)
             }
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String) {
-                listener?.onError(utteranceId, TextToSpeech.ERROR)
+                pendingFiles[utteranceId]?.complete(TextToSpeech.ERROR)
+                    ?: listener?.onError(utteranceId, TextToSpeech.ERROR)
             }
 
             override fun onError(
                 utteranceId: String,
                 errorCode: Int,
             ) {
-                listener?.onError(utteranceId, errorCode)
+                pendingFiles[utteranceId]?.complete(errorCode) ?: listener?.onError(utteranceId, errorCode)
             }
         }
 
     private companion object {
         val VIETNAMESE: Locale = Locale.forLanguageTag("vi-VN")
+        const val FILE_PREFIX = "file-"
     }
 }

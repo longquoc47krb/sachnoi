@@ -27,3 +27,13 @@ data class Bookmark(
 )
 
 enum class LibrarySort { RECENT, TITLE, AUTHOR, ADDED }
+
+/** Reading voice and prosody chosen by the user. */
+data class PlaybackPrefs(
+    /** Engine voice id; "default" lets the engine choose its best offline Vietnamese voice. */
+    val voiceId: String = "default",
+    /** 0.5–3.0. */
+    val speed: Float = 1f,
+    /** 0.5–2.0. */
+    val pitch: Float = 1f,
+)

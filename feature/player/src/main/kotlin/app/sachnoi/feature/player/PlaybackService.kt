@@ -6,17 +6,30 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import app.sachnoi.core.data.LibraryRepository
+import app.sachnoi.core.data.PlaybackSettingsRepository
+import app.sachnoi.core.data.SentenceRepository
+import app.sachnoi.tts.system.SystemTtsEngine
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /** Foreground media service: keeps reading with the screen off; notification + headset controls. */
 @UnstableApi
+@AndroidEntryPoint
 class PlaybackService : MediaSessionService() {
+    @Inject lateinit var library: LibraryRepository
+
+    @Inject lateinit var sentences: SentenceRepository
+
+    @Inject lateinit var settings: PlaybackSettingsRepository
+
     private var session: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
-        val player = TtsPlayer(this)
+        val player = TtsPlayer(this, library, sentences, settings) { SystemTtsEngine(this) }
         val builder =
             MediaSession
                 .Builder(this, player)

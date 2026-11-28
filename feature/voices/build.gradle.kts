@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     implementation(project(":tts:onnx"))
+    implementation(project(":feature:player"))
     implementation(project(":tts:system"))
     implementation(project(":text:normalizer-vi"))
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)

@@ -4,13 +4,21 @@ package app.sachnoi.tts.api
 interface TtsEngine {
     val id: String
 
+    /** Loads the engine/model for [voice]. Calling it again switches voice. */
     suspend fun init(voice: Voice)
 
-    /** Returns float PCM in [-1, 1] for one sentence. Must be cancellable. */
+    /**
+     * Returns float PCM in [-1, 1] for one sentence. Must be cancellable.
+     * [speed] 1 = normal; [pitch] 1 = normal (engines that cannot change pitch ignore it).
+     */
     suspend fun synthesize(
         text: String,
         speed: Float,
+        pitch: Float = 1f,
     ): PcmAudio
+
+    /** Vietnamese voices this engine can use right now (installed, offline). */
+    suspend fun availableVoices(): List<Voice> = emptyList()
 
     fun release()
 }

@@ -1,0 +1,57 @@
+package app.sachnoi.core.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import app.sachnoi.core.model.PlaybackPrefs
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.playbackStore: DataStore<Preferences> by preferencesDataStore(name = "playback")
+
+@Singleton
+class PlaybackSettingsRepository
+    @Inject
+    constructor(
+        @param:ApplicationContext private val context: Context,
+    ) {
+        val prefs: Flow<PlaybackPrefs> =
+            context.playbackStore.data
+                .map { p ->
+                    PlaybackPrefs(
+                        voiceId = p[VOICE] ?: PlaybackPrefs().voiceId,
+                        speed = (p[SPEED] ?: 1f).coerceIn(MIN_SPEED, MAX_SPEED),
+                        pitch = (p[PITCH] ?: 1f).coerceIn(MIN_PITCH, MAX_PITCH),
+                    )
+                }.distinctUntilChanged()
+
+        suspend fun setVoice(voiceId: String) {
+            context.playbackStore.edit { it[VOICE] = voiceId }
+        }
+
+        suspend fun setSpeed(speed: Float) {
+            context.playbackStore.edit { it[SPEED] = speed.coerceIn(MIN_SPEED, MAX_SPEED) }
+        }
+
+        suspend fun setPitch(pitch: Float) {
+            context.playbackStore.edit { it[PITCH] = pitch.coerceIn(MIN_PITCH, MAX_PITCH) }
+        }
+
+        companion object {
+            const val MIN_SPEED = 0.5f
+            const val MAX_SPEED = 3f
+            const val MIN_PITCH = 0.5f
+            const val MAX_PITCH = 2f
+            private val VOICE = stringPreferencesKey("voice")
+            private val SPEED = floatPreferencesKey("speed")
+            private val PITCH = floatPreferencesKey("pitch")
+        }
+    }

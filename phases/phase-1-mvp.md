@@ -24,11 +24,11 @@ Nghe được sách EPUB/TXT/PDF (có text) bằng giọng Android TTS, ổn đ�
 - [x] Chuẩn hoá Unicode về NFC.
 
 ### Tuần 5–6 — Player chạy nền
-- [ ] `:tts:api`: interface `TtsEngine`; `:tts:system`: cài đặt bằng Android `TextToSpeech`.
-- [ ] Media3 `MediaSessionService` (foreground service type `mediaPlayback`) và một `SimpleBasePlayer` bọc engine TTS.
-- [ ] Play/pause, câu trước/sau, chương trước/sau; notification và điều khiển ở màn hình khoá; nút trên tai nghe Bluetooth.
-- [ ] Xử lý audio focus, cuộc gọi đến, rút tai nghe (`ACTION_AUDIO_BECOMING_NOISY`).
-- [ ] Tốc độ 0.5x–3x, cao độ, chọn giọng.
+- [x] `:tts:api`: interface `TtsEngine`; `:tts:system`: cài đặt bằng Android `TextToSpeech`. _(`SystemTtsEngine`: synthesizeToFile → PCM)_
+- [x] Media3 `MediaSessionService` (foreground service type `mediaPlayback`) và một `SimpleBasePlayer` bọc engine TTS. _(pipeline producer/consumer + watchdog)_
+- [x] Play/pause, câu trước/sau, chương trước/sau; notification và điều khiển ở màn hình khoá; nút trên tai nghe Bluetooth. _(service tự sang chương sau; chờ thử trên máy)_
+- [x] Xử lý audio focus, cuộc gọi đến, rút tai nghe (`ACTION_AUDIO_BECOMING_NOISY`). _(chờ thử trên máy)_
+- [x] Tốc độ 0.5x–3x, cao độ, chọn giọng. _(màn Cài đặt, lưu bằng DataStore)_
 
 ### Tuần 7 — Màn hình đọc
 - [ ] Hiển thị text chương, highlight và tự cuộn tới câu đang đọc.

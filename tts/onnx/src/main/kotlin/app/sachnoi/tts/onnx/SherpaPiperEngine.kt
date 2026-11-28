@@ -65,10 +65,14 @@ class SherpaPiperEngine(
 
     val sampleRate: Int get() = tts?.sampleRate() ?: 0
 
-    /** Cancelling the coroutine stops generation at the next chunk callback. */
+    /**
+     * Cancelling the coroutine stops generation at the next chunk callback.
+     * [pitch] is not supported by VITS; time-stretch/pitch-shift comes with Sonic in Phase 2.
+     */
     override suspend fun synthesize(
         text: String,
         speed: Float,
+        pitch: Float,
     ): PcmAudio =
         withContext(Dispatchers.Default) {
             mutex.withLock {

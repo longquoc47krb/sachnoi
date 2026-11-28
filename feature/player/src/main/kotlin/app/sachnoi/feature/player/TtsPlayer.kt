@@ -1,19 +1,30 @@
 package app.sachnoi.feature.player
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
-import app.sachnoi.tts.system.SystemTts
+import app.sachnoi.core.data.LibraryRepository
+import app.sachnoi.core.data.PlaybackSettingsRepository
+import app.sachnoi.core.data.SentenceRepository
+import app.sachnoi.core.model.PlaybackPrefs
+import app.sachnoi.core.model.ReadingPosition
+import app.sachnoi.tts.api.TtsEngine
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,69 +32,55 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Media3 player that reads a playlist of sentences with Android TTS.
+ * Media3 player that reads a playlist of sentences through the app's own [SpeechPipeline]
+ * (engine → PCM → AudioTrack).
  *
- * Each [MediaItem] is one sentence; its text is [MediaItem.mediaMetadata] title.
- * The current media item index is the sentence being spoken, so controllers (UI,
- * notification, headset buttons) get sentence-level highlight and next/previous.
+ * - Each [MediaItem] is one sentence (`<bookId>/<chapter>/<sentence>`, text in the title), so
+ *   controllers get sentence-level highlight and next/previous.
+ * - When a book chapter ends it loads the next chapter itself and saves the reading
+ *   position, so reading continues with the screen off or the app closed.
+ * - Handles audio focus (calls, other apps) and headphones being unplugged.
+ * - Voice, speed and pitch come from [PlaybackSettingsRepository]; changing them restarts the
+ *   current sentence.
  */
 @UnstableApi
 class TtsPlayer(
-    context: Context,
+    private val context: Context,
+    private val library: LibraryRepository,
+    private val sentenceRepository: SentenceRepository,
+    private val settings: PlaybackSettingsRepository,
+    engineFactory: () -> TtsEngine,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
-    private val tts = SystemTts(context)
-    private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val engines = EngineHolder(engineFactory)
+    private val pipeline = SpeechPipeline(scope, engines, PipelineListener())
+    private val audioManager = context.getSystemService(AudioManager::class.java)
     private val wakeLock =
-        (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SachNoi:tts")
+        context
+            .getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SachNoi:reading")
             .apply { setReferenceCounted(false) }
 
     private var items: List<MediaItem> = emptyList()
     private var index = 0
     private var playWhenReady = false
+    private var playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
     private var playbackState = Player.STATE_IDLE
-    private var speed = 1f
-
-    /** Bumped on every (re)queue so callbacks from flushed utterances are ignored. */
-    private var generation = 0
+    private var prefs = PlaybackPrefs()
+    private var lastSaved: SentenceId? = null
 
     init {
-        tts.listener =
-            object : SystemTts.Listener {
-                override fun onStart(utteranceId: String) = post(utteranceId) { i -> index = i }
-
-                override fun onDone(utteranceId: String) =
-                    post(utteranceId) { i ->
-                        if (i == items.lastIndex) {
-                            playWhenReady = false
-                            playbackState = Player.STATE_ENDED
-                            wakeLock.release()
-                        }
-                    }
-
-                override fun onError(
-                    utteranceId: String,
-                    errorCode: Int,
-                ) {
-                    Log.w(TAG, "TTS error $errorCode for $utteranceId")
-                    onDone(utteranceId)
-                }
-            }
-    }
-
-    private fun post(
-        utteranceId: String,
-        block: (Int) -> Unit,
-    ) {
-        val (gen, i) = utteranceId.split(':').map { it.toInt() }
-        main.post {
-            if (gen == generation) {
-                block(i)
+        scope.launch {
+            settings.prefs.collect { p ->
+                val changed = p != prefs
+                prefs = p
+                if (changed && playWhenReady && pipeline.isRunning) startPipeline()
                 invalidateState()
             }
         }
     }
+
+    // ---------------------------------------------------------------- state
 
     override fun getState(): State {
         val playlist =
@@ -97,26 +94,19 @@ class TtsPlayer(
         return State
             .Builder()
             .setAvailableCommands(COMMANDS)
-            .setPlayWhenReady(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            .setPlayWhenReady(playWhenReady, playWhenReadyReason)
             .setPlaybackState(state)
             .setPlaylist(playlist)
             .setCurrentMediaItemIndex(if (items.isEmpty()) 0 else index.coerceIn(0, items.lastIndex))
-            .setPlaybackParameters(PlaybackParameters(speed))
+            .setPlaybackParameters(PlaybackParameters(prefs.speed, prefs.pitch))
             .build()
     }
 
+    // ---------------------------------------------------------------- commands
+
     override fun handlePrepare(): ListenableFuture<*> {
-        val done = SettableFuture.create<Unit>()
-        scope.launch {
-            val ok = tts.init()
-            tts.setSpeechRate(speed)
-            playbackState = if (ok) Player.STATE_READY else Player.STATE_IDLE
-            if (!ok) Log.e(TAG, "TextToSpeech init failed")
-            Log.i(TAG, "engine=${tts.enginePackage} vi=${tts.vietnameseSupport()} voice=${tts.currentVoiceName()}")
-            if (playWhenReady) speakFromCurrent()
-            done.set(Unit)
-        }
-        return done
+        if (playbackState == Player.STATE_IDLE) playbackState = Player.STATE_READY
+        return Futures.immediateVoidFuture()
     }
 
     override fun handleSetMediaItems(
@@ -127,7 +117,7 @@ class TtsPlayer(
         items = mediaItems
         index = if (startIndex in mediaItems.indices) startIndex else 0
         if (playbackState == Player.STATE_ENDED) playbackState = Player.STATE_READY
-        restartIfPlaying()
+        restartOrStop()
         return Futures.immediateVoidFuture()
     }
 
@@ -149,13 +139,13 @@ class TtsPlayer(
         items = items.toMutableList().apply { subList(fromIndex, toIndex).clear() }
         when {
             items.isEmpty() -> {
-                silence()
+                pipeline.stop()
                 index = 0
-                playbackState = if (playbackState == Player.STATE_IDLE) Player.STATE_IDLE else Player.STATE_ENDED
+                if (playbackState != Player.STATE_IDLE) playbackState = Player.STATE_ENDED
             }
             removedCurrent -> {
                 index = fromIndex.coerceAtMost(items.lastIndex)
-                restartIfPlaying()
+                restartOrStop()
             }
             index >= toIndex -> index -= toIndex - fromIndex
         }
@@ -178,15 +168,12 @@ class TtsPlayer(
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-        this.playWhenReady = playWhenReady
         if (playWhenReady) {
-            if (playbackState == Player.STATE_ENDED) {
-                index = 0
-                playbackState = Player.STATE_READY
-            }
-            if (playbackState == Player.STATE_READY) speakFromCurrent()
+            play(
+                Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST,
+            )
         } else {
-            silence()
+            pause(Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
         }
         return Futures.immediateVoidFuture()
     }
@@ -198,53 +185,235 @@ class TtsPlayer(
     ): ListenableFuture<*> {
         if (mediaItemIndex in items.indices) index = mediaItemIndex
         if (playbackState == Player.STATE_ENDED) playbackState = Player.STATE_READY
-        restartIfPlaying()
+        restartOrStop()
+        savePosition()
         return Futures.immediateVoidFuture()
     }
 
     override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {
-        speed = playbackParameters.speed
-        tts.setSpeechRate(speed)
-        restartIfPlaying()
+        // Persisted; the settings flow applies it (and restarts the sentence) here and in the UI.
+        scope.launch {
+            settings.setSpeed(playbackParameters.speed)
+            settings.setPitch(playbackParameters.pitch)
+        }
         return Futures.immediateVoidFuture()
     }
 
     override fun handleStop(): ListenableFuture<*> {
-        playWhenReady = false
-        silence()
+        pause(Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        pipeline.stop()
         playbackState = Player.STATE_IDLE
         return Futures.immediateVoidFuture()
     }
 
     override fun handleRelease(): ListenableFuture<*> {
-        silence()
-        tts.shutdown()
+        pipeline.stop()
+        abandonFocus()
+        unregisterNoisy()
+        wakeLock.release()
+        engines.release()
         scope.cancel()
         return Futures.immediateVoidFuture()
     }
 
-    private fun restartIfPlaying() {
-        if (playWhenReady && playbackState == Player.STATE_READY) speakFromCurrent() else silence()
-    }
+    // ---------------------------------------------------------------- playback control
 
-    private fun speakFromCurrent() {
+    private fun play(reason: Int) {
         if (items.isEmpty()) return
-        generation++
-        val queue = (index..items.lastIndex).map { i -> "$generation:$i" to items[i].mediaMetadata.title.toString() }
-        tts.speak(queue, flush = true)
+        if (!requestFocus()) {
+            Log.w(TAG, "audio focus denied")
+            return
+        }
+        playWhenReady = true
+        playWhenReadyReason = reason
+        if (playbackState == Player.STATE_ENDED) {
+            index = 0
+            playbackState = Player.STATE_READY
+        }
+        if (playbackState == Player.STATE_IDLE) playbackState = Player.STATE_READY
+        if (pipeline.isRunning) pipeline.resume() else startPipeline()
+        registerNoisy()
         wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
     }
 
-    private fun silence() {
-        generation++
-        tts.stop()
+    private fun pause(
+        reason: Int,
+        keepFocus: Boolean = false,
+    ) {
+        playWhenReady = false
+        playWhenReadyReason = reason
+        pipeline.pause()
+        if (!keepFocus) abandonFocus()
+        unregisterNoisy()
         wakeLock.release()
+    }
+
+    private fun restartOrStop() {
+        if (playWhenReady && playbackState == Player.STATE_READY) startPipeline() else pipeline.stop()
+    }
+
+    private fun startPipeline() {
+        if (items.isEmpty()) return
+        val texts =
+            items.map {
+                it.mediaMetadata.title
+                    ?.toString()
+                    .orEmpty()
+            }
+        pipeline.start(texts, index, prefs.voiceId, prefs.speed, prefs.pitch)
+    }
+
+    private inner class PipelineListener : SpeechPipeline.Listener {
+        override fun onSentenceStart(index: Int) {
+            this@TtsPlayer.index = index
+            invalidateState()
+            savePosition()
+        }
+
+        override fun onFinished() {
+            if (!continueWithNextChapter()) finishPlayback()
+        }
+
+        override fun onSentenceFailed(
+            index: Int,
+            error: Throwable,
+        ) {
+            Log.w(TAG, "skipped sentence $index: ${error.message}")
+        }
+    }
+
+    private fun finishPlayback() {
+        playWhenReady = false
+        playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
+        playbackState = Player.STATE_ENDED
+        abandonFocus()
+        unregisterNoisy()
+        wakeLock.release()
+        invalidateState()
+    }
+
+    /** Loads the next non-empty chapter of the book being read. Returns false if there is none. */
+    private fun continueWithNextChapter(): Boolean {
+        val last = SentenceId.parse(items.lastOrNull()?.mediaId) ?: return false
+        scope.launch {
+            try {
+                val book = library.book(last.bookId)
+                val titles = library.chapterTitles(last.bookId)
+                var next = last.chapter + 1
+                while (book != null && next < book.chapterCount) {
+                    val sentences = sentenceRepository.sentences(last.bookId, next)
+                    if (sentences.isNotEmpty()) {
+                        items = ChapterQueue.items(last.bookId, next, sentences, book.title, titles.getOrNull(next))
+                        index = 0
+                        if (playWhenReady) startPipeline()
+                        invalidateState()
+                        savePosition()
+                        return@launch
+                    }
+                    next++
+                }
+                finishPlayback()
+            } catch (e: Exception) {
+                Log.e(TAG, "next chapter failed", e)
+                finishPlayback()
+            }
+        }
+        return true
+    }
+
+    private fun savePosition() {
+        val id = SentenceId.parse(items.getOrNull(index)?.mediaId) ?: return
+        if (id == lastSaved) return
+        lastSaved = id
+        scope.launch { library.savePosition(id.bookId, ReadingPosition(id.chapter, id.sentence)) }
+    }
+
+    // ---------------------------------------------------------------- audio focus & noisy
+
+    private var resumeOnFocusGain = false
+
+    private val focusRequest: AudioFocusRequest =
+        AudioFocusRequest
+            .Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(
+                AudioAttributes
+                    .Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
+            // Speech is not ducked: half-volume narration under a navigation prompt is useless.
+            .setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener(::onFocusChange, Handler(Looper.getMainLooper()))
+            .build()
+
+    private fun requestFocus(): Boolean =
+        audioManager.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+
+    private fun abandonFocus() {
+        resumeOnFocusGain = false
+        audioManager.abandonAudioFocusRequest(focusRequest)
+    }
+
+    private fun onFocusChange(change: Int) {
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                if (playWhenReady) pause(Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
+                invalidateState()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                // A call, an alarm, a navigation prompt: pause and come back when it is over.
+                if (playWhenReady) {
+                    pause(Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS, keepFocus = true)
+                    resumeOnFocusGain = true
+                    invalidateState()
+                }
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                if (resumeOnFocusGain) {
+                    resumeOnFocusGain = false
+                    play(Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
+                    invalidateState()
+                }
+            }
+        }
+    }
+
+    private val noisyReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && playWhenReady) {
+                    pause(Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY)
+                    invalidateState()
+                }
+            }
+        }
+    private var noisyRegistered = false
+
+    private fun registerNoisy() {
+        if (noisyRegistered) return
+        ContextCompat.registerReceiver(
+            context,
+            noisyReceiver,
+            IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        noisyRegistered = true
+    }
+
+    private fun unregisterNoisy() {
+        if (!noisyRegistered) return
+        runCatching { context.unregisterReceiver(noisyReceiver) }
+        noisyRegistered = false
     }
 
     private companion object {
         const val TAG = "TtsPlayer"
         const val WAKE_LOCK_TIMEOUT_MS = 3 * 60 * 60 * 1000L
-        val COMMANDS =
+        val COMMANDS: Player.Commands =
             Player.Commands
                 .Builder()
                 .addAll(

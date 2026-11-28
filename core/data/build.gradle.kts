@@ -13,6 +13,7 @@ dependencies {
     implementation(project(":parser:txt-docx-fb2"))
     implementation(project(":text:normalizer-vi"))
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.datastore.preferences)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)

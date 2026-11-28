@@ -90,6 +90,7 @@ fun ReaderScreen(
                     Text(if (state.isPlaying) "Tạm dừng" else "Đọc")
                 }
                 OutlinedButton(onClick = { viewModel.next() }) { Text("⏭") }
+                TextButton(onClick = viewModel::cycleSpeed) { Text("${"%.1f".format(state.speed)}x") }
                 Text(
                     "câu ${state.currentSentence + 1}/${state.sentences.size}",
                     style = MaterialTheme.typography.bodySmall,

@@ -1,0 +1,185 @@
+package app.sachnoi.feature.player
+
+import android.util.Log
+import app.sachnoi.tts.api.PcmAudio
+import app.sachnoi.tts.api.TtsEngine
+import app.sachnoi.tts.api.Voice
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+
+/**
+ * Producer/consumer reading pipeline (OFFLINE_TTS.md §2):
+ * a producer synthesizes up to [PREFETCH] sentences ahead; a consumer writes them to an
+ * [AudioTrack][PcmStreamPlayer] in order and reports which sentence is being heard.
+ *
+ * A sentence that takes longer than [WATCHDOG_MS] to synthesize (Android TTS engines can hang
+ * when the OS freezes them in the background) triggers [EngineHolder.reset] and one retry;
+ * if that fails too, the sentence is skipped instead of stalling the book.
+ */
+class SpeechPipeline(
+    private val scope: CoroutineScope,
+    private val engines: EngineHolder,
+    private val listener: Listener,
+) {
+    interface Listener {
+        /** Main thread. The sentence at [index] starts playing. */
+        fun onSentenceStart(index: Int)
+
+        /** Main thread. Every sentence was played. */
+        fun onFinished()
+
+        /** Main thread. [index] could not be synthesized and was skipped. */
+        fun onSentenceFailed(
+            index: Int,
+            error: Throwable,
+        )
+    }
+
+    private var job: Job? = null
+    private var player: PcmStreamPlayer? = null
+
+    @Volatile private var paused = false
+
+    val isRunning: Boolean get() = job?.isActive == true
+
+    fun start(
+        sentences: List<String>,
+        from: Int,
+        voiceId: String,
+        speed: Float,
+        pitch: Float,
+    ) {
+        stop()
+        paused = false
+        if (from !in sentences.indices) return
+        job =
+            scope.launch {
+                val chunks = Channel<Pair<Int, PcmAudio?>>(PREFETCH)
+                val producer =
+                    launch(Dispatchers.Default) {
+                        for (i in from until sentences.size) {
+                            chunks.send(i to synthesize(i, sentences[i], voiceId, speed, pitch))
+                        }
+                        chunks.close()
+                    }
+                try {
+                    withContext(Dispatchers.IO) {
+                        for ((i, pcm) in chunks) {
+                            withContext(Dispatchers.Main) { listener.onSentenceStart(i) }
+                            if (pcm == null || pcm.samples.isEmpty()) continue
+                            val out = playerFor(pcm.sampleRate)
+                            if (!out.write(pcm)) break
+                            out.writeSilence((SENTENCE_GAP_MS / speed).toInt())
+                        }
+                        player?.drain()
+                    }
+                    if (!producer.isCancelled) withContext(Dispatchers.Main) { listener.onFinished() }
+                } finally {
+                    producer.cancel()
+                }
+            }
+    }
+
+    fun pause() {
+        paused = true
+        player?.pause()
+    }
+
+    fun resume() {
+        paused = false
+        player?.resume()
+    }
+
+    fun stop() {
+        job?.cancel()
+        job = null
+        player?.release()
+        player = null
+    }
+
+    private fun playerFor(sampleRate: Int): PcmStreamPlayer {
+        player?.takeIf { it.sampleRate == sampleRate }?.let { return it }
+        player?.let {
+            it.drain()
+            it.release()
+        }
+        return PcmStreamPlayer(sampleRate).also {
+            if (paused) it.pause()
+            player = it
+        }
+    }
+
+    private suspend fun synthesize(
+        index: Int,
+        text: String,
+        voiceId: String,
+        speed: Float,
+        pitch: Float,
+    ): PcmAudio? {
+        var lastError: Throwable? = null
+        repeat(ATTEMPTS) { attempt ->
+            try {
+                return withTimeout(WATCHDOG_MS) { engines.get(voiceId).synthesize(text, speed, pitch) }
+            } catch (e: TimeoutCancellationException) {
+                Log.w(TAG, "sentence $index: engine stuck for ${WATCHDOG_MS}ms, restarting (attempt ${attempt + 1})")
+                lastError = e
+                engines.reset()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "sentence $index failed (attempt ${attempt + 1})", e)
+                lastError = e
+            }
+        }
+        val error = lastError ?: IllegalStateException("synthesis failed")
+        withContext(Dispatchers.Main) { listener.onSentenceFailed(index, error) }
+        return null
+    }
+
+    companion object {
+        const val PREFETCH = 4
+        const val WATCHDOG_MS = 10_000L
+        private const val ATTEMPTS = 2
+        private const val SENTENCE_GAP_MS = 180
+        private const val TAG = "SpeechPipeline"
+    }
+}
+
+/** Owns the TTS engine; recreates it when the watchdog fires or the voice changes. */
+class EngineHolder(
+    private val factory: () -> TtsEngine,
+) {
+    private var engine: TtsEngine? = null
+    private var voiceId: String? = null
+    private val mutex = Mutex()
+
+    suspend fun get(voiceId: String): TtsEngine =
+        mutex.withLock {
+            val current = engine
+            if (current != null && this.voiceId == voiceId) return@withLock current
+            val e = current ?: factory().also { engine = it }
+            e.init(Voice(id = voiceId, engineId = e.id, displayName = voiceId, language = "vi-VN"))
+            this.voiceId = voiceId
+            e
+        }
+
+    suspend fun reset() =
+        mutex.withLock {
+            engine?.release()
+            engine = null
+            voiceId = null
+        }
+
+    fun release() {
+        engine?.release()
+        engine = null
+    }
+}
