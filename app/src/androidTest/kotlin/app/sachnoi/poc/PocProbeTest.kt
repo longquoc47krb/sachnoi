@@ -41,6 +41,30 @@ class PocProbeTest {
         File(reports, "scan.txt").writeText(report)
     }
 
+    /** Quick check of PDF cleaning (headers/footers, page numbers, joins); short enough for ColorOS. */
+    @Test
+    fun pdfCleaning() {
+        val scanner = BookCorpusScanner(context)
+        val pdfs = scanner.testFiles().filter { it.extension == "pdf" && it.name.take(2) in setOf("01", "02", "04") }
+        assumeTrue(pdfs.isNotEmpty())
+        val out = StringBuilder()
+        runBlocking {
+            for (file in pdfs) {
+                scanner.parserFor(file).open(file).use { book ->
+                    val text = book.chapterText(0)
+                    val lines = text.lines()
+                    out.appendLine("## ${file.name}: ${lines.size} paragraphs, ${text.length} chars")
+                    out.appendLine(
+                        "header lines left: " + lines.count { it.trim().equals("TẮT ĐÈN", ignoreCase = true) },
+                    )
+                    out.appendLine("footer lines left: " + lines.count { it.contains("bản thử nghiệm") })
+                    lines.take(6).forEach { out.appendLine("- " + it.take(160)) }
+                }
+            }
+        }
+        File(reports, "pdf-cleaning.txt").writeText(out.toString())
+    }
+
     @Test
     fun androidTtsVietnamese() {
         val out = StringBuilder()

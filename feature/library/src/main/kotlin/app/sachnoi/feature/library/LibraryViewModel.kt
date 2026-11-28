@@ -31,6 +31,8 @@ data class LibraryUiState(
     /** One-shot summary of the last import, shown in a snackbar. */
     val importMessage: String? = null,
     val pendingDelete: LibraryBook? = null,
+    /** Book id → fraction of text prepared, while a PDF is being extracted in the background. */
+    val preparing: Map<String, Float> = emptyMap(),
 )
 
 @HiltViewModel
@@ -51,7 +53,7 @@ class LibraryViewModel
         private val collator = Collator.getInstance(Locale.forLanguageTag("vi")).apply { strength = Collator.PRIMARY }
 
         val state: StateFlow<LibraryUiState> =
-            combine(ui, repository.observeBooks()) { s, all ->
+            combine(ui, repository.observeBooks(), repository.preparation) { s, all, preparing ->
                 val q = s.query.trim()
                 val filtered =
                     all.filter { b ->
@@ -59,8 +61,12 @@ class LibraryViewModel
                             b.title.contains(q, ignoreCase = true) ||
                             b.authors.any { it.contains(q, ignoreCase = true) }
                     }
-                s.copy(loading = false, books = sort(filtered, s.sort), totalBooks = all.size)
+                s.copy(loading = false, books = sort(filtered, s.sort), totalBooks = all.size, preparing = preparing)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ui.value)
+
+        init {
+            viewModelScope.launch { repository.resumePreparation() }
+        }
 
         val pickerMimeTypes: Array<String> get() = repository.pickerMimeTypes
 

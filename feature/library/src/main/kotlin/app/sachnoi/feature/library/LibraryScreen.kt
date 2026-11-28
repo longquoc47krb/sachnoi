@@ -108,8 +108,8 @@ fun LibraryScreen(
                 state.loading -> Unit
                 state.totalBooks == 0 -> EmptyLibrary(onImport = { picker.launch(viewModel.pickerMimeTypes) })
                 state.books.isEmpty() -> CenteredText("Không có sách nào khớp “${state.query}”.")
-                state.grid -> BookGrid(state.books, onOpenBook, viewModel::askDelete)
-                else -> BookList(state.books, onOpenBook, viewModel::askDelete)
+                state.grid -> BookGrid(state.books, state.preparing, onOpenBook, viewModel::askDelete)
+                else -> BookList(state.books, state.preparing, onOpenBook, viewModel::askDelete)
             }
         }
     }
@@ -174,6 +174,7 @@ private fun sortLabel(sort: LibrarySort) =
 @Composable
 private fun BookGrid(
     books: List<LibraryBook>,
+    preparing: Map<String, Float>,
     onOpen: (String) -> Unit,
     onLongPress: (LibraryBook) -> Unit,
 ) {
@@ -197,7 +198,7 @@ private fun BookGrid(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    subtitle(book),
+                    subtitle(book, preparing[book.id]),
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -211,6 +212,7 @@ private fun BookGrid(
 @Composable
 private fun BookList(
     books: List<LibraryBook>,
+    preparing: Map<String, Float>,
     onOpen: (String) -> Unit,
     onLongPress: (LibraryBook) -> Unit,
 ) {
@@ -233,7 +235,7 @@ private fun BookList(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        subtitle(book),
+                        subtitle(book, preparing[book.id]),
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -244,7 +246,11 @@ private fun BookList(
     }
 }
 
-private fun subtitle(book: LibraryBook): String {
+private fun subtitle(
+    book: LibraryBook,
+    prepared: Float?,
+): String {
+    if (prepared != null) return "Đang chuẩn bị ${(prepared * 100).toInt()}%"
     val author = book.authors.firstOrNull() ?: book.format.name
     val progress = book.position?.let { " · chương ${it.chapterIndex + 1}/${book.chapterCount}" }.orEmpty()
     return author + progress

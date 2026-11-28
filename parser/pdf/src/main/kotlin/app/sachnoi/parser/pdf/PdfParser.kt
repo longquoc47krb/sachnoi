@@ -93,24 +93,31 @@ private class PdfBook(
 
     override suspend fun chapterText(chapterIndex: Int): String {
         val range = ranges[chapterIndex]
-        val raw =
-            synchronized(document) {
-                val stripper =
-                    PDFTextStripper().apply {
-                        startPage = range.first + 1
-                        endPage = range.last + 1
-                        lineSeparator = " "
-                        paragraphEnd = "\n"
-                        pageEnd = "\n"
-                    }
-                stripper.getText(document)
+        val pages = range.map(::pageText)
+        // Too few pages to see a running header repeat: borrow neighbours for the statistics only.
+        val context =
+            if (range.count() >= MIN_PAGES_FOR_HEADERS) {
+                emptyList()
+            } else {
+                val before = (range.first - CONTEXT_PAGES).coerceAtLeast(0) until range.first
+                val after = (range.last + 1)..minOf(range.last + CONTEXT_PAGES, document.numberOfPages - 1)
+                (before + after).map(::pageText)
             }
-        return raw
-            .lineSequence()
-            .map { it.replace(SPACES, " ").trim() }
-            .filter { it.isNotEmpty() }
-            .joinToString("\n")
+        return PdfTextCleaner.clean(pages, context)
     }
+
+    /** One page with line breaks between lines and [PdfTextCleaner.PARAGRAPH_END] after paragraphs. */
+    private fun pageText(pageIndex: Int): String =
+        synchronized(document) {
+            PDFTextStripper()
+                .apply {
+                    startPage = pageIndex + 1
+                    endPage = pageIndex + 1
+                    lineSeparator = NEWLINE
+                    paragraphEnd = PdfTextCleaner.PARAGRAPH_END.toString() + NEWLINE
+                    pageEnd = ""
+                }.getText(document)
+        }
 
     override fun close() = document.close()
 
@@ -141,6 +148,8 @@ private class PdfBook(
 
     private companion object {
         const val MAX_TOC_DEPTH = 3
-        val SPACES = Regex("[ \\t\\u00A0\\u200B\\r]+")
+        const val MIN_PAGES_FOR_HEADERS = 6
+        const val CONTEXT_PAGES = 3
+        val NEWLINE: String = Char(10).toString()
     }
 }

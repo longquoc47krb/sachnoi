@@ -19,9 +19,9 @@ Nghe được sách EPUB/TXT/PDF (có text) bằng giọng Android TTS, ổn đ�
 - [ ] Tách câu, cache kết quả tách câu vào DB hoặc file.
 
 ### Tuần 4 — Parser PDF & làm sạch text
-- [ ] Trích text theo trang (PdfBox-Android), chạy nền, có tiến độ.
-- [ ] Bỏ header/footer và số trang lặp lại; nối từ bị gạch nối cuối dòng; gộp dòng bị ngắt cứng.
-- [ ] Chuẩn hoá Unicode về NFC.
+- [x] Trích text theo trang (PdfBox-Android), chạy nền, có tiến độ. _(cache chữ theo chương; thư viện hiện “Đang chuẩn bị …%”)_
+- [x] Bỏ header/footer và số trang lặp lại; nối từ bị gạch nối cuối dòng; gộp dòng bị ngắt cứng.
+- [x] Chuẩn hoá Unicode về NFC.
 
 ### Tuần 5–6 — Player chạy nền
 - [ ] `:tts:api`: interface `TtsEngine`; `:tts:system`: cài đặt bằng Android `TextToSpeech`.

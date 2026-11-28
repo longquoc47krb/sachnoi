@@ -3,6 +3,7 @@ package app.sachnoi.core.data
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import app.sachnoi.core.common.ApplicationScope
 import app.sachnoi.core.common.Dispatcher
 import app.sachnoi.core.common.SachNoiDispatcher
 import app.sachnoi.core.database.BookDao
@@ -19,10 +20,21 @@ import app.sachnoi.core.model.LibraryBook
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.core.model.TocEntry
 import app.sachnoi.parser.api.ParsedBook
+import app.sachnoi.text.normalizer.UnicodeNormalizer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.DigestInputStream
@@ -63,8 +75,20 @@ class LibraryRepository
         private val readingDao: ReadingDao,
         private val parsers: BookParsers,
         private val covers: CoverExtractor,
+        private val textStore: ChapterTextStore,
         @param:Dispatcher(SachNoiDispatcher.IO) private val io: CoroutineDispatcher,
+        @param:ApplicationScope private val appScope: CoroutineScope,
     ) {
+        /** Open books shared by the reader and background preparation (at most [MAX_OPEN_BOOKS]). */
+        private val sessions = LinkedHashMap<String, ParsedBook>()
+        private val sessionMutex = Mutex()
+        private val preparing = HashMap<String, Job>()
+
+        private val _preparation = MutableStateFlow<Map<String, Float>>(emptyMap())
+
+        /** Book id → fraction of chapters whose text is ready, while background preparation runs. */
+        val preparation: StateFlow<Map<String, Float>> = _preparation.asStateFlow()
+
         private val booksDir get() = File(context.filesDir, "books").apply { mkdirs() }
         private val coversDir get() = File(context.filesDir, "covers").apply { mkdirs() }
 
@@ -89,6 +113,81 @@ class LibraryRepository
                 bookDao.markOpened(bookId, System.currentTimeMillis())
                 parsers.parserFor(BookFormat.valueOf(book.format)).open(file)
             }
+
+        suspend fun markOpened(bookId: String) = bookDao.markOpened(bookId, System.currentTimeMillis())
+
+        /**
+         * Cleaned NFC text of one chapter, one paragraph per line. Served from the on-disk cache;
+         * extracted (and cached) on a miss.
+         */
+        suspend fun chapterText(
+            bookId: String,
+            chapter: Int,
+        ): String =
+            withContext(io) {
+                textStore.read(bookId, chapter) ?: run {
+                    val raw = sessionMutex.withLock { session(bookId).chapterText(chapter) }
+                    val clean =
+                        raw
+                            .lineSequence()
+                            .map(
+                                UnicodeNormalizer::normalize,
+                            ).filter { it.isNotEmpty() }
+                            .joinToString(LINE_BREAK)
+                    textStore.write(bookId, chapter, clean)
+                    clean
+                }
+            }
+
+        /** Extracts every chapter in the background (slow formats such as PDF); progress in [preparation]. */
+        fun prepare(bookId: String) {
+            synchronized(preparing) {
+                if (preparing[bookId]?.isActive == true) return
+                preparing[bookId] =
+                    appScope.launch(io) {
+                        try {
+                            val count = bookDao.get(bookId)?.book?.chapterCount ?: return@launch
+                            for (chapter in 0 until count) {
+                                chapterText(bookId, chapter)
+                                _preparation.update { it + (bookId to (chapter + 1f) / count) }
+                            }
+                        } catch (e: Exception) {
+                            android.util.Log.w("LibraryRepository", "prepare $bookId failed", e)
+                        } finally {
+                            _preparation.update { it - bookId }
+                        }
+                    }
+            }
+        }
+
+        /** Restarts preparation for PDFs whose text cache is incomplete (e.g. after the app was killed). */
+        suspend fun resumePreparation() {
+            textStore.pruneOldVersions()
+            for (row in bookDao.observeAll().first()) {
+                val book = row.book
+                if (book.format == BookFormat.PDF.name &&
+                    textStore.cachedChapters(book.id) < book.chapterCount
+                ) {
+                    prepare(book.id)
+                }
+            }
+        }
+
+        /** Caller must hold [sessionMutex]. */
+        private suspend fun session(bookId: String): ParsedBook {
+            sessions.remove(bookId)?.let { open ->
+                sessions[bookId] = open // move to most-recent
+                return open
+            }
+            val book = checkNotNull(bookDao.get(bookId)) { "Unknown book $bookId" }.book
+            val parsed = parsers.parserFor(BookFormat.valueOf(book.format)).open(File(booksDir, book.fileName))
+            sessions[bookId] = parsed
+            while (sessions.size > MAX_OPEN_BOOKS) {
+                val eldest = sessions.keys.first()
+                sessions.remove(eldest)?.close()
+            }
+            return parsed
+        }
 
         suspend fun importBooks(uris: List<Uri>): List<ImportResult> = uris.map { importBook(it) }
 
@@ -138,6 +237,7 @@ class LibraryRepository
                                 },
                         )
                     }
+                    if (format == BookFormat.PDF) prepare(id)
                     ImportResult.Added(name, id)
                 } catch (e: Exception) {
                     target.delete()
@@ -149,7 +249,10 @@ class LibraryRepository
         suspend fun deleteBook(id: String) =
             withContext(io) {
                 val book = bookDao.get(id)?.book ?: return@withContext
+                synchronized(preparing) { preparing.remove(id)?.cancel() }
+                sessionMutex.withLock { sessions.remove(id)?.close() }
                 bookDao.delete(id)
+                textStore.delete(id)
                 File(booksDir, book.fileName).delete()
                 book.coverFileName?.let { File(coversDir, it).delete() }
             }
@@ -246,5 +349,7 @@ class LibraryRepository
 
         private companion object {
             const val MAX_EXCERPT = 200
+            const val MAX_OPEN_BOOKS = 2
+            val LINE_BREAK: String = Char(10).toString()
         }
     }

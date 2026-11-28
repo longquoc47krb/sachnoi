@@ -8,7 +8,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.sachnoi.core.database.SachNoiDatabase
 import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.ReadingPosition
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -39,7 +41,9 @@ class LibraryRepositoryTest {
                 db.readingDao(),
                 BookParsers(context),
                 CoverExtractor(),
+                ChapterTextStore(context),
                 Dispatchers.IO,
+                CoroutineScope(SupervisorJob() + Dispatchers.IO),
             )
     }
 
@@ -74,6 +78,9 @@ class LibraryRepositoryTest {
             assertEquals(1, repo.observeBookmarks(id).first().size)
 
             repo.open(id).use { parsed -> assertEquals("Hết.", parsed.chapterText(1).lines().last()) }
+            // Chapter text is cached on disk and served again after the cache is the only source.
+            assertEquals("Hết.", repo.chapterText(id, 1))
+            assertEquals(2, ChapterTextStore(context).also { repo.chapterText(id, 0) }.cachedChapters(id))
 
             repo.deleteBook(id)
             assertTrue(repo.observeBooks().first().isEmpty())

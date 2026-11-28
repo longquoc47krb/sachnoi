@@ -44,6 +44,7 @@ dependencies {
 
     androidTestImplementation(project(":feature:reader"))
     androidTestImplementation(project(":text:normalizer-vi"))
+    androidTestImplementation(project(":parser:api"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.kotlinx.coroutines.core)

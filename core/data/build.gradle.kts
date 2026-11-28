@@ -11,6 +11,7 @@ dependencies {
     implementation(project(":parser:epub"))
     implementation(project(":parser:pdf"))
     implementation(project(":parser:txt-docx-fb2"))
+    implementation(project(":text:normalizer-vi"))
     implementation(libs.kotlinx.coroutines.android)
 
     androidTestImplementation(libs.androidx.test.runner)

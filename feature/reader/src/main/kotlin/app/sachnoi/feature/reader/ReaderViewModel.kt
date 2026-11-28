@@ -15,7 +15,6 @@ import androidx.media3.session.SessionToken
 import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.feature.player.PlaybackService
-import app.sachnoi.parser.api.ParsedBook
 import app.sachnoi.text.normalizer.SentenceSplitter
 import app.sachnoi.text.normalizer.UnicodeNormalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -60,20 +59,20 @@ class ReaderViewModel
         val state: StateFlow<ReaderUiState> = _state.asStateFlow()
 
         private val splitter = SentenceSplitter()
-        private var book: ParsedBook? = null
+        private var chapterCount = 0
         private var controller: MediaController? = null
         private var lastSaved: ReadingPosition? = null
 
         init {
             viewModelScope.launch {
                 try {
-                    val opened = repository.open(bookId)
-                    book = opened
-                    val meta = repository.book(bookId)
+                    val meta = checkNotNull(repository.book(bookId)) { "Sách không còn trong thư viện" }
+                    repository.markOpened(bookId)
+                    chapterCount = meta.chapterCount
                     val titles = repository.chapterTitles(bookId)
-                    _state.update { it.copy(bookTitle = meta?.title ?: opened.metadata.title, chapterTitles = titles) }
+                    _state.update { it.copy(bookTitle = meta.title, chapterTitles = titles) }
                     val saved = repository.position(bookId)
-                    val start = saved ?: ReadingPosition(firstChapterWithText(opened), 0)
+                    val start = saved ?: ReadingPosition(firstChapterWithText(), 0)
                     loadChapter(start.chapterIndex, highlight = start.sentenceIndex)
                 } catch (e: Exception) {
                     Log.e(TAG, "open failed", e)
@@ -116,25 +115,27 @@ class ReaderViewModel
             )
         }
 
-        private suspend fun firstChapterWithText(b: ParsedBook): Int =
-            withContext(Dispatchers.IO) {
-                (0 until minOf(b.chapterCount, MAX_FRONT_MATTER)).firstOrNull {
-                    b.chapterText(it).length >
-                        MIN_CHAPTER_CHARS
-                }
-                    ?: 0
-            }
+        private suspend fun firstChapterWithText(): Int =
+            (0 until minOf(chapterCount, MAX_FRONT_MATTER)).firstOrNull {
+                repository.chapterText(bookId, it).length > MIN_CHAPTER_CHARS
+            } ?: 0
 
         fun loadChapter(
             index: Int,
             highlight: Int = -1,
             autoPlay: Boolean = false,
         ) {
-            val b = book ?: return
-            if (index !in 0 until b.chapterCount) return
+            if (index !in 0 until chapterCount) return
             viewModelScope.launch {
                 _state.update { it.copy(loading = true) }
-                val sentences = withContext(Dispatchers.Default) { sentencesOf(b.chapterText(index)) }
+                val text =
+                    try {
+                        repository.chapterText(bookId, index)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "chapter $index failed", e)
+                        ""
+                    }
+                val sentences = withContext(Dispatchers.Default) { sentencesOf(text) }
                 controller?.run {
                     if (currentMediaItem?.mediaId?.startsWith("$bookId/") == true) {
                         stop()
@@ -224,7 +225,6 @@ class ReaderViewModel
 
         override fun onCleared() {
             controller?.release()
-            book?.close()
         }
 
         private companion object {
