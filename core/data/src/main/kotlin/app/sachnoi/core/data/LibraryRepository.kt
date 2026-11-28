@@ -1,0 +1,249 @@
+package app.sachnoi.core.data
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import app.sachnoi.core.common.Dispatcher
+import app.sachnoi.core.common.SachNoiDispatcher
+import app.sachnoi.core.database.BookDao
+import app.sachnoi.core.database.BookEntity
+import app.sachnoi.core.database.BookWithPosition
+import app.sachnoi.core.database.BookmarkEntity
+import app.sachnoi.core.database.ChapterEntity
+import app.sachnoi.core.database.ReadingDao
+import app.sachnoi.core.database.ReadingPositionEntity
+import app.sachnoi.core.database.TocEntryEntity
+import app.sachnoi.core.model.BookFormat
+import app.sachnoi.core.model.Bookmark
+import app.sachnoi.core.model.LibraryBook
+import app.sachnoi.core.model.ReadingPosition
+import app.sachnoi.core.model.TocEntry
+import app.sachnoi.parser.api.ParsedBook
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+sealed interface ImportResult {
+    val displayName: String
+
+    data class Added(
+        override val displayName: String,
+        val bookId: String,
+    ) : ImportResult
+
+    data class AlreadyInLibrary(
+        override val displayName: String,
+        val bookId: String,
+    ) : ImportResult
+
+    data class Failed(
+        override val displayName: String,
+        val reason: String,
+    ) : ImportResult
+}
+
+/**
+ * The user's library. Imported books are COPIED into app storage, so they keep working
+ * after the original file is moved or the picker's permission expires.
+ */
+@Singleton
+class LibraryRepository
+    @Inject
+    constructor(
+        @param:ApplicationContext private val context: Context,
+        private val bookDao: BookDao,
+        private val readingDao: ReadingDao,
+        private val parsers: BookParsers,
+        private val covers: CoverExtractor,
+        @param:Dispatcher(SachNoiDispatcher.IO) private val io: CoroutineDispatcher,
+    ) {
+        private val booksDir get() = File(context.filesDir, "books").apply { mkdirs() }
+        private val coversDir get() = File(context.filesDir, "covers").apply { mkdirs() }
+
+        val pickerMimeTypes: Array<String> get() = parsers.mimeTypes
+
+        fun observeBooks(): Flow<List<LibraryBook>> = bookDao.observeAll().map { rows -> rows.map { it.toModel() } }
+
+        fun observeBook(id: String): Flow<LibraryBook?> = bookDao.observe(id).map { it?.toModel() }
+
+        suspend fun book(id: String): LibraryBook? = bookDao.get(id)?.toModel()
+
+        suspend fun chapterTitles(bookId: String): List<String> = bookDao.chapters(bookId).map { it.title }
+
+        suspend fun toc(bookId: String): List<TocEntry> =
+            bookDao.toc(bookId).map { TocEntry(it.title, it.chapterIndex, it.depth) }
+
+        /** Opens the stored copy for reading; the caller closes it. Marks the book as opened. */
+        suspend fun open(bookId: String): ParsedBook =
+            withContext(io) {
+                val book = checkNotNull(bookDao.get(bookId)) { "Unknown book $bookId" }.book
+                val file = File(booksDir, book.fileName)
+                bookDao.markOpened(bookId, System.currentTimeMillis())
+                parsers.parserFor(BookFormat.valueOf(book.format)).open(file)
+            }
+
+        suspend fun importBooks(uris: List<Uri>): List<ImportResult> = uris.map { importBook(it) }
+
+        suspend fun importBook(uri: Uri): ImportResult =
+            withContext(io) {
+                val name = displayName(uri) ?: uri.lastPathSegment ?: "sach"
+                val format =
+                    BookFormat.fromFileName(name)?.takeIf { it in parsers.supportedFormats }
+                        ?: formatFromMime(context.contentResolver.getType(uri))
+                        ?: return@withContext ImportResult.Failed(name, "Chưa hỗ trợ định dạng này")
+                val id = UUID.randomUUID().toString()
+                val fileName = "$id.${format.extensions.first()}"
+                val target = File(booksDir, fileName)
+                try {
+                    val (size, sha256) = copyHashing(uri, target)
+                    bookDao.findBySha256(sha256)?.let { existing ->
+                        target.delete()
+                        return@withContext ImportResult.AlreadyInLibrary(name, existing.id)
+                    }
+                    parsers.parserFor(format).open(target).use { parsed ->
+                        val coverFile = File(coversDir, "$id.jpg")
+                        val hasCover = covers.extract(parsed, format, target, coverFile)
+                        val chapterTitles = chapterTitles(parsed)
+                        bookDao.insertBookWithContents(
+                            book =
+                                BookEntity(
+                                    id = id,
+                                    title = parsed.metadata.title.ifBlank { name.substringBeforeLast('.') },
+                                    authors = parsed.metadata.authors.joinToString("\n"),
+                                    language = parsed.metadata.language,
+                                    format = format.name,
+                                    fileName = fileName,
+                                    fileSizeBytes = size,
+                                    contentSha256 = sha256,
+                                    coverFileName = coverFile.name.takeIf { hasCover },
+                                    chapterCount = parsed.chapterCount,
+                                    addedAtMillis = System.currentTimeMillis(),
+                                    lastOpenedAtMillis = null,
+                                ),
+                            chapters = chapterTitles.mapIndexed { i, t -> ChapterEntity(id, i, t) },
+                            toc =
+                                parsed.toc.mapIndexed {
+                                    i,
+                                    e,
+                                    ->
+                                    TocEntryEntity(id, i, e.title, e.chapterIndex, e.depth)
+                                },
+                        )
+                    }
+                    ImportResult.Added(name, id)
+                } catch (e: Exception) {
+                    target.delete()
+                    File(coversDir, "$id.jpg").delete()
+                    ImportResult.Failed(name, e.message ?: e.javaClass.simpleName)
+                }
+            }
+
+        suspend fun deleteBook(id: String) =
+            withContext(io) {
+                val book = bookDao.get(id)?.book ?: return@withContext
+                bookDao.delete(id)
+                File(booksDir, book.fileName).delete()
+                book.coverFileName?.let { File(coversDir, it).delete() }
+            }
+
+        suspend fun savePosition(
+            bookId: String,
+            position: ReadingPosition,
+        ) = readingDao.savePosition(
+            ReadingPositionEntity(bookId, position.chapterIndex, position.sentenceIndex, System.currentTimeMillis()),
+        )
+
+        suspend fun position(bookId: String): ReadingPosition? =
+            readingDao.position(bookId)?.let { ReadingPosition(it.chapterIndex, it.sentenceIndex) }
+
+        fun observeBookmarks(bookId: String): Flow<List<Bookmark>> =
+            readingDao.observeBookmarks(bookId).map { rows ->
+                rows.map {
+                    Bookmark(
+                        it.id,
+                        it.bookId,
+                        ReadingPosition(it.chapterIndex, it.sentenceIndex),
+                        it.excerpt,
+                        it.createdAtMillis,
+                    )
+                }
+            }
+
+        suspend fun addBookmark(
+            bookId: String,
+            position: ReadingPosition,
+            excerpt: String,
+        ): Long =
+            readingDao.addBookmark(
+                BookmarkEntity(
+                    bookId = bookId,
+                    chapterIndex = position.chapterIndex,
+                    sentenceIndex = position.sentenceIndex,
+                    excerpt = excerpt.take(MAX_EXCERPT),
+                    createdAtMillis = System.currentTimeMillis(),
+                ),
+            )
+
+        suspend fun deleteBookmark(id: Long) = readingDao.deleteBookmark(id)
+
+        /** Title per chapter: the first TOC entry pointing at it, else "Phần n". */
+        private fun chapterTitles(parsed: ParsedBook): List<String> =
+            List(parsed.chapterCount) { i ->
+                parsed.toc.firstOrNull { it.chapterIndex == i && it.title.isNotBlank() }?.title ?: "Phần ${i + 1}"
+            }
+
+        private fun copyHashing(
+            uri: Uri,
+            target: File,
+        ): Pair<Long, String> {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val input = checkNotNull(context.contentResolver.openInputStream(uri)) { "Không đọc được file" }
+            val size =
+                DigestInputStream(input, digest).use { stream ->
+                    target.outputStream().use { stream.copyTo(it) }
+                }
+            return size to digest.digest().joinToString("") { "%02x".format(it) }
+        }
+
+        private fun displayName(uri: Uri): String? =
+            runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }.getOrNull()
+
+        private fun formatFromMime(mime: String?): BookFormat? =
+            when (mime) {
+                "application/epub+zip" -> BookFormat.EPUB
+                "application/pdf" -> BookFormat.PDF
+                else -> null
+            }
+
+        private fun BookWithPosition.toModel(): LibraryBook =
+            LibraryBook(
+                id = book.id,
+                title = book.title,
+                authors = book.authors.split('\n').filter { it.isNotBlank() },
+                language = book.language,
+                format = BookFormat.valueOf(book.format),
+                filePath = File(booksDir, book.fileName).absolutePath,
+                fileSizeBytes = book.fileSizeBytes,
+                coverPath = book.coverFileName?.let { File(coversDir, it).absolutePath },
+                chapterCount = book.chapterCount,
+                addedAtMillis = book.addedAtMillis,
+                lastOpenedAtMillis = book.lastOpenedAtMillis,
+                position = position?.let { ReadingPosition(it.chapterIndex, it.sentenceIndex) },
+            )
+
+        private companion object {
+            const val MAX_EXCERPT = 200
+        }
+    }

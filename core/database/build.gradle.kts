@@ -1,8 +1,14 @@
 plugins {
     alias(libs.plugins.sachnoi.android.library)
+    alias(libs.plugins.sachnoi.android.room)
+    alias(libs.plugins.sachnoi.hilt)
 }
 
-// Room schema (Book, Chapter, ReadingPosition, Bookmark) arrives in Phase 1.
 dependencies {
-    implementation(project(":core:model"))
+    api(project(":core:model"))
+    implementation(libs.kotlinx.coroutines.android)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
 }

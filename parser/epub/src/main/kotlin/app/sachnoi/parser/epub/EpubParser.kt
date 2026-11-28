@@ -44,6 +44,8 @@ internal class EpubBook private constructor(
     /** Zip entry path of each chapter (linear spine items). */
     private val chapterPaths: List<String>,
     override val toc: List<TocEntry>,
+    /** Zip entry path of the cover image, if declared. */
+    private val coverPath: String?,
 ) : ParsedBook {
     override val chapterCount: Int get() = chapterPaths.size
 
@@ -52,6 +54,9 @@ internal class EpubBook private constructor(
         val doc = Jsoup.parse(zip.readText(path), "")
         return HtmlText.extract(doc)
     }
+
+    override suspend fun coverImage(): ByteArray? =
+        coverPath?.let { path -> zip.getEntry(path)?.let { entry -> zip.getInputStream(entry).use { it.readBytes() } } }
 
     override fun close() = zip.close()
 
@@ -128,7 +133,12 @@ internal class EpubBook private constructor(
                 rawToc.mapNotNull { (title, path, depth) ->
                     chapterIndexByPath[path]?.let { TocEntry(title, it, depth) }
                 }
-            return EpubBook(zip, metadata, chapterPaths, toc)
+            // EPUB 3: properties="cover-image"; EPUB 2: <meta name="cover" content="<item id>">.
+            val coverId = opf.selectFirst("metadata > meta[name=cover]")?.attr("content")
+            val cover =
+                manifest.values.firstOrNull { "cover-image" in it.properties.split(' ') }
+                    ?: coverId?.let { manifest[it] }?.takeIf { it.mediaType.startsWith("image/") }
+            return EpubBook(zip, metadata, chapterPaths, toc, cover?.path?.takeIf { zip.getEntry(it) != null })
         }
 
         private data class ManifestItem(

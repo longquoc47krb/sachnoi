@@ -1,0 +1,45 @@
+package app.sachnoi.core.database
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Database(
+    entities = [
+        BookEntity::class,
+        ChapterEntity::class,
+        TocEntryEntity::class,
+        ReadingPositionEntity::class,
+        BookmarkEntity::class,
+    ],
+    version = 1,
+    exportSchema = true,
+)
+abstract class SachNoiDatabase : RoomDatabase() {
+    abstract fun bookDao(): BookDao
+
+    abstract fun readingDao(): ReadingDao
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DatabaseModule {
+    @Provides
+    @Singleton
+    fun database(
+        @ApplicationContext context: Context,
+    ): SachNoiDatabase = Room.databaseBuilder(context, SachNoiDatabase::class.java, "sachnoi.db").build()
+
+    @Provides
+    fun bookDao(db: SachNoiDatabase): BookDao = db.bookDao()
+
+    @Provides
+    fun readingDao(db: SachNoiDatabase): ReadingDao = db.readingDao()
+}

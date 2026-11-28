@@ -14,6 +14,9 @@ media3 = "1.11.1"
 # 1.13.8 is the last release that bundles espeak-ng (GPL-3.0), needed by Piper voices. See ADR 0002.
 sherpa-onnx = "1.13.8"
 hilt-androidx = "1.4.0"
+room = "2.8.5"
+navigation = "2.10.2"
+kotlinx-serialization = "1.13.0"
 
 jsoup = "1.24.1"
 pdfbox-android = "2.0.27.0"
@@ -42,6 +45,14 @@ androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 androidx-media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }
 
+androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
+androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+room-gradlePlugin = { module = "androidx.room:room-gradle-plugin", version.ref = "room" }
+
 # DI / async
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 androidx-hilt-lifecycle-viewmodel-compose = { module = "androidx.hilt:hilt-lifecycle-viewmodel-compose", version.ref = "hilt-androidx" }
@@ -68,6 +79,8 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-gradle" }
+room = { id = "androidx.room", version.ref = "room" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 
 # Convention plugins (build-logic)
 sachnoi-android-application = { id = "sachnoi.android.application" }
@@ -76,3 +89,4 @@ sachnoi-android-compose = { id = "sachnoi.android.compose" }
 sachnoi-android-feature = { id = "sachnoi.android.feature" }
 sachnoi-hilt = { id = "sachnoi.hilt" }
 sachnoi-jvm-library = { id = "sachnoi.jvm.library" }
+sachnoi-android-room = { id = "sachnoi.android.room" }

@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.sachnoi.android.application)
     alias(libs.plugins.sachnoi.android.compose)
     alias(libs.plugins.sachnoi.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -38,6 +39,8 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.kotlinx.serialization.json)
 
     androidTestImplementation(project(":feature:reader"))
     androidTestImplementation(project(":text:normalizer-vi"))

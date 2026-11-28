@@ -1,0 +1,29 @@
+package app.sachnoi.core.model
+
+/** A book in the user's library (imported into app storage). */
+data class LibraryBook(
+    val id: String,
+    val title: String,
+    val authors: List<String>,
+    val language: String?,
+    val format: BookFormat,
+    /** Absolute path of the copy inside app storage. */
+    val filePath: String,
+    val fileSizeBytes: Long,
+    /** Absolute path of a JPEG cover, if one could be extracted. */
+    val coverPath: String?,
+    val chapterCount: Int,
+    val addedAtMillis: Long,
+    val lastOpenedAtMillis: Long?,
+    val position: ReadingPosition?,
+)
+
+data class Bookmark(
+    val id: Long,
+    val bookId: String,
+    val position: ReadingPosition,
+    val excerpt: String,
+    val createdAtMillis: Long,
+)
+
+enum class LibrarySort { RECENT, TITLE, AUTHOR, ADDED }

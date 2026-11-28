@@ -2,9 +2,8 @@ package app.sachnoi.feature.reader
 
 import android.content.ComponentName
 import android.content.Context
-import android.net.Uri
-import android.provider.OpenableColumns
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
@@ -13,8 +12,12 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import app.sachnoi.core.data.LibraryRepository
+import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.feature.player.PlaybackService
 import app.sachnoi.parser.api.ParsedBook
+import app.sachnoi.text.normalizer.SentenceSplitter
+import app.sachnoi.text.normalizer.UnicodeNormalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -25,41 +28,58 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import javax.inject.Inject
 
 data class ReaderUiState(
-    val bookTitle: String? = null,
+    val bookTitle: String = "",
     val chapterTitles: List<String> = emptyList(),
     val chapterIndex: Int = 0,
     val sentences: List<String> = emptyList(),
     val currentSentence: Int = -1,
     val isPlaying: Boolean = false,
-    val loading: Boolean = false,
+    val loading: Boolean = true,
     val message: String? = null,
-    val testFiles: List<File> = emptyList(),
-    val report: String? = null,
 )
 
-/** Phase 0 PoC: open EPUB/PDF, split into sentences, read with Android TTS in the media service. */
+/**
+ * Reads one library book: chapter text → sentences → TTS queue in [PlaybackService].
+ * The position (chapter, sentence) is saved on every sentence change and restored on open.
+ */
 @UnstableApi
 @HiltViewModel
 class ReaderViewModel
     @Inject
     constructor(
         @param:ApplicationContext private val context: Context,
+        private val repository: LibraryRepository,
+        savedState: SavedStateHandle,
     ) : ViewModel() {
+        val bookId: String = checkNotNull(savedState["bookId"]) { "bookId missing" }
+
         private val _state = MutableStateFlow(ReaderUiState())
         val state: StateFlow<ReaderUiState> = _state.asStateFlow()
 
-        private val scanner = BookCorpusScanner(context)
+        private val splitter = SentenceSplitter()
         private var book: ParsedBook? = null
         private var controller: MediaController? = null
-
-        val testDir: File? get() = scanner.testDir
+        private var lastSaved: ReadingPosition? = null
 
         init {
-            refreshTestFiles()
+            viewModelScope.launch {
+                try {
+                    val opened = repository.open(bookId)
+                    book = opened
+                    val meta = repository.book(bookId)
+                    val titles = repository.chapterTitles(bookId)
+                    _state.update { it.copy(bookTitle = meta?.title ?: opened.metadata.title, chapterTitles = titles) }
+                    val saved = repository.position(bookId)
+                    val start = saved ?: ReadingPosition(firstChapterWithText(opened), 0)
+                    loadChapter(start.chapterIndex, highlight = start.sentenceIndex)
+                } catch (e: Exception) {
+                    Log.e(TAG, "open failed", e)
+                    _state.update { it.copy(loading = false, message = "Không mở được sách: ${e.message}") }
+                }
+            }
             viewModelScope.launch { connect() }
         }
 
@@ -73,100 +93,87 @@ class ReaderViewModel
                         player: Player,
                         events: Player.Events,
                     ) {
+                        val ours = player.currentMediaItem?.mediaId?.startsWith("$bookId/") == true
+                        if (!ours) {
+                            _state.update { it.copy(isPlaying = false) }
+                            return
+                        }
+                        val index = player.currentMediaItemIndex
                         _state.update {
                             it.copy(
-                                isPlaying =
-                                    player.isPlaying ||
-                                        (player.playWhenReady && player.playbackState != Player.STATE_ENDED),
-                                currentSentence = if (player.mediaItemCount > 0) player.currentMediaItemIndex else -1,
+                                isPlaying = player.playWhenReady && player.playbackState != Player.STATE_ENDED,
+                                currentSentence = index,
                             )
+                        }
+                        savePosition(_state.value.chapterIndex, index)
+                        if (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) &&
+                            player.playbackState == Player.STATE_ENDED
+                        ) {
+                            onChapterFinished()
                         }
                     }
                 },
             )
         }
 
-        fun refreshTestFiles() {
-            _state.update { it.copy(testFiles = scanner.testFiles()) }
-        }
-
-        fun openUri(uri: Uri) {
-            viewModelScope.launch {
-                val file =
-                    withContext(Dispatchers.IO) {
-                        val name = displayName(uri) ?: "book"
-                        val dest = File(context.cacheDir, "opened/$name").apply { parentFile?.mkdirs() }
-                        context.contentResolver.openInputStream(uri)?.use { input ->
-                            dest.outputStream().use { input.copyTo(it) }
-                        }
-                        dest
-                    }
-                openFile(file)
-            }
-        }
-
-        fun openFile(file: File) {
-            viewModelScope.launch {
-                _state.update { it.copy(loading = true, message = null, report = null) }
-                try {
-                    val opened = withContext(Dispatchers.IO) { parserFor(file).open(file) }
-                    book?.close()
-                    book = opened
-                    controller?.run {
-                        stop()
-                        clearMediaItems()
-                    }
-                    val titles =
-                        List(opened.chapterCount) { i ->
-                            opened.toc.firstOrNull { it.chapterIndex == i && it.title.isNotBlank() }?.title
-                                ?: "Phần ${i + 1}"
-                        }
-                    _state.update { it.copy(bookTitle = opened.metadata.title, chapterTitles = titles) }
-                    loadChapter(firstChapterWithText(opened))
-                } catch (e: Exception) {
-                    Log.e(TAG, "open failed", e)
-                    _state.update { it.copy(loading = false, message = "Không mở được: ${e.message}") }
-                }
-            }
-        }
-
         private suspend fun firstChapterWithText(b: ParsedBook): Int =
             withContext(Dispatchers.IO) {
-                (0 until minOf(b.chapterCount, 5)).firstOrNull { b.chapterText(it).length > MIN_CHAPTER_CHARS } ?: 0
+                (0 until minOf(b.chapterCount, MAX_FRONT_MATTER)).firstOrNull {
+                    b.chapterText(it).length >
+                        MIN_CHAPTER_CHARS
+                }
+                    ?: 0
             }
 
-        fun loadChapter(index: Int) {
+        fun loadChapter(
+            index: Int,
+            highlight: Int = -1,
+            autoPlay: Boolean = false,
+        ) {
             val b = book ?: return
+            if (index !in 0 until b.chapterCount) return
             viewModelScope.launch {
                 _state.update { it.copy(loading = true) }
                 val sentences = withContext(Dispatchers.Default) { sentencesOf(b.chapterText(index)) }
                 controller?.run {
-                    stop()
-                    clearMediaItems()
+                    if (currentMediaItem?.mediaId?.startsWith("$bookId/") == true) {
+                        stop()
+                        clearMediaItems()
+                    }
                 }
+                val current = highlight.takeIf { it in sentences.indices } ?: -1
                 _state.update {
                     it.copy(
                         chapterIndex = index,
                         sentences = sentences,
-                        currentSentence = -1,
+                        currentSentence = current,
                         loading = false,
                         message = if (sentences.isEmpty()) NO_TEXT_MESSAGE else null,
                     )
                 }
+                savePosition(index, current.coerceAtLeast(0))
+                if (autoPlay && sentences.isNotEmpty()) playFrom(0)
             }
+        }
+
+        private fun onChapterFinished() {
+            val s = _state.value
+            if (s.chapterIndex < s.chapterTitles.lastIndex) loadChapter(s.chapterIndex + 1, autoPlay = true)
         }
 
         fun playFrom(sentenceIndex: Int) {
             val c = controller ?: return
             val s = _state.value
             if (s.sentences.isEmpty()) return
-            val sameQueue = c.mediaItemCount == s.sentences.size
+            val prefix = "$bookId/${s.chapterIndex}/"
+            val sameQueue =
+                c.mediaItemCount == s.sentences.size && c.currentMediaItem?.mediaId?.startsWith(prefix) == true
             if (!sameQueue) {
                 val items =
                     s.sentences.mapIndexed { i, text ->
                         MediaItem
                             .Builder()
-                            .setMediaId("c${s.chapterIndex}s$i")
+                            .setMediaId("$prefix$i")
                             .setMediaMetadata(
                                 MediaMetadata
                                     .Builder()
@@ -186,45 +193,34 @@ class ReaderViewModel
 
         fun togglePlay() {
             val c = controller ?: return
+            val ours = c.currentMediaItem?.mediaId?.startsWith("$bookId/") == true
             when {
-                c.isPlaying || c.playWhenReady -> c.pause()
-                c.mediaItemCount == 0 -> playFrom(0)
-                else -> c.play()
+                ours && c.playWhenReady -> c.pause()
+                ours && c.playbackState != Player.STATE_ENDED -> c.play()
+                else -> playFrom(_state.value.currentSentence.coerceAtLeast(0))
             }
-        }
-
-        fun closeBook() {
-            controller?.run {
-                stop()
-                clearMediaItems()
-            }
-            book?.close()
-            book = null
-            refreshTestFiles()
-            _state.update { ReaderUiState(testFiles = it.testFiles, report = it.report) }
         }
 
         fun next() = controller?.seekToNextMediaItem()
 
         fun previous() = controller?.seekToPreviousMediaItem()
 
-        /** Parses every chapter of every test file and shows a summary table. */
-        fun scanTestFiles() {
-            viewModelScope.launch {
-                _state.update { it.copy(loading = true, report = null, message = null) }
-                val report = withContext(Dispatchers.IO) { scanner.scan() }
-                _state.update { it.copy(loading = false, report = report) }
-            }
+        private fun savePosition(
+            chapter: Int,
+            sentence: Int,
+        ) {
+            val position = ReadingPosition(chapter, sentence)
+            if (position == lastSaved) return
+            lastSaved = position
+            viewModelScope.launch { repository.savePosition(bookId, position) }
         }
 
-        private fun sentencesOf(text: String) = scanner.sentencesOf(text)
-
-        private fun parserFor(file: File) = scanner.parserFor(file)
-
-        private fun displayName(uri: Uri): String? =
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
-            }
+        private fun sentencesOf(text: String): List<String> =
+            text
+                .lineSequence()
+                .map { UnicodeNormalizer.normalize(it) }
+                .flatMap { line -> splitter.split(line).map { it.text } }
+                .toList()
 
         override fun onCleared() {
             controller?.release()
@@ -232,8 +228,9 @@ class ReaderViewModel
         }
 
         private companion object {
-            const val TAG = "ReaderPoC"
+            const val TAG = "Reader"
             const val MIN_CHAPTER_CHARS = 200
-            const val NO_TEXT_MESSAGE = "Chương này không có text (PDF scan cần OCR — Phase 3)."
+            const val MAX_FRONT_MATTER = 5
+            const val NO_TEXT_MESSAGE = "Chương này không có chữ để đọc (có thể là trang ảnh hoặc PDF scan)."
         }
     }

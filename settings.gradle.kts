@@ -23,6 +23,7 @@ include(":core:model")
 include(":core:common")
 include(":core:database")
 include(":core:designsystem")
+include(":core:data")
 
 include(":feature:library")
 include(":feature:reader")

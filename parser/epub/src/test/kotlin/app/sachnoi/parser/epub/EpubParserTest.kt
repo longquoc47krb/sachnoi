@@ -52,7 +52,7 @@ class EpubParserTest {
                          <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
                          <item id="c1" href="text/c%201.xhtml" media-type="application/xhtml+xml"/>
                          <item id="c2" href="text/c2.xhtml" media-type="application/xhtml+xml"/>
-                         <item id="img" href="i.png" media-type="image/png"/>
+                         <item id="img" href="i.png" media-type="image/png" properties="cover-image"/>
                        </manifest>
                        <spine><itemref idref="nav" linear="no"/><itemref idref="c1"/><itemref idref="c2"/></spine></package>""",
                         "OEBPS/nav.xhtml" to
@@ -66,6 +66,7 @@ class EpubParserTest {
                                 "<h1>Chương I</h1><p>Bắt đầu   từ gà gáy.<br/>Dòng hai.</p><div><p>Lồng <i>nghiêng</i> nhau.</p></div><script>x()</script>",
                             ),
                         "OEBPS/text/c2.xhtml" to xhtml("<p>Hết.</p>"),
+                        "OEBPS/i.png" to "PNGDATA",
                     ),
                 )
             EpubParser().open(file).use { book ->
@@ -79,6 +80,7 @@ class EpubParserTest {
                 )
                 assertEquals("Chương I\nBắt đầu từ gà gáy.\nDòng hai.\nLồng nghiêng nhau.", book.chapterText(0))
                 assertEquals("Hết.", book.chapterText(1))
+                assertEquals("PNGDATA", book.coverImage()?.decodeToString())
             }
         }
 
@@ -91,21 +93,24 @@ class EpubParserTest {
                         "META-INF/container.xml" to container,
                         "OEBPS/content.opf" to
                             """<package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-                       <dc:title>Alice</dc:title></metadata>
+                       <dc:title>Alice</dc:title><meta name="cover" content="cov"/></metadata>
                        <manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
-                       <item id="a" href="../a.html" media-type="application/xhtml+xml"/></manifest>
+                       <item id="a" href="../a.html" media-type="application/xhtml+xml"/>
+                       <item id="cov" href="images/c.jpg" media-type="image/jpeg"/></manifest>
                        <spine toc="ncx"><itemref idref="a"/></spine></package>""",
                         "OEBPS/toc.ncx" to
                             """<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>
                        <navPoint id="p1"><navLabel><text>Chapter 1</text></navLabel><content src="../a.html#top"/></navPoint>
                        </navMap></ncx>""",
                         "a.html" to xhtml("<p>Down the rabbit hole.</p>"),
+                        "OEBPS/images/c.jpg" to "JPG",
                     ),
                 )
             EpubParser().open(file).use { book ->
                 assertEquals(1, book.chapterCount)
                 assertEquals(listOf("Chapter 1"), book.toc.map { it.title })
                 assertEquals("Down the rabbit hole.", book.chapterText(0))
+                assertEquals("JPG", book.coverImage()?.decodeToString())
             }
         }
 

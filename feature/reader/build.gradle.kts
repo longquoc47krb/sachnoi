@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core:data"))
     implementation(project(":parser:epub"))
     implementation(project(":parser:pdf"))
     implementation(project(":text:normalizer-vi"))

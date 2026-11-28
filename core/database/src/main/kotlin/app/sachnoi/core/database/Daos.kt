@@ -1,0 +1,89 @@
+package app.sachnoi.core.database
+
+import androidx.room.Dao
+import androidx.room.Embedded
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Relation
+import androidx.room.Transaction
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+data class BookWithPosition(
+    @Embedded val book: BookEntity,
+    @Relation(parentColumn = "id", entityColumn = "bookId")
+    val position: ReadingPositionEntity?,
+)
+
+@Dao
+interface BookDao {
+    @Transaction
+    @Query("SELECT * FROM books")
+    fun observeAll(): Flow<List<BookWithPosition>>
+
+    @Transaction
+    @Query("SELECT * FROM books WHERE id = :id")
+    fun observe(id: String): Flow<BookWithPosition?>
+
+    @Transaction
+    @Query("SELECT * FROM books WHERE id = :id")
+    suspend fun get(id: String): BookWithPosition?
+
+    @Query("SELECT * FROM books WHERE contentSha256 = :sha256")
+    suspend fun findBySha256(sha256: String): BookEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertBook(book: BookEntity)
+
+    @Insert
+    suspend fun insertChapters(chapters: List<ChapterEntity>)
+
+    @Insert
+    suspend fun insertToc(entries: List<TocEntryEntity>)
+
+    /** Book, chapters and TOC in one transaction: a half-imported book never shows up. */
+    @Transaction
+    suspend fun insertBookWithContents(
+        book: BookEntity,
+        chapters: List<ChapterEntity>,
+        toc: List<TocEntryEntity>,
+    ) {
+        insertBook(book)
+        insertChapters(chapters)
+        if (toc.isNotEmpty()) insertToc(toc)
+    }
+
+    @Query("UPDATE books SET lastOpenedAtMillis = :at WHERE id = :id")
+    suspend fun markOpened(
+        id: String,
+        at: Long,
+    )
+
+    @Query("DELETE FROM books WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("SELECT * FROM chapters WHERE bookId = :bookId ORDER BY chapterIndex")
+    suspend fun chapters(bookId: String): List<ChapterEntity>
+
+    @Query("SELECT * FROM toc_entries WHERE bookId = :bookId ORDER BY ordinal")
+    suspend fun toc(bookId: String): List<TocEntryEntity>
+}
+
+@Dao
+interface ReadingDao {
+    @Upsert
+    suspend fun savePosition(position: ReadingPositionEntity)
+
+    @Query("SELECT * FROM reading_positions WHERE bookId = :bookId")
+    suspend fun position(bookId: String): ReadingPositionEntity?
+
+    @Insert
+    suspend fun addBookmark(bookmark: BookmarkEntity): Long
+
+    @Query("DELETE FROM bookmarks WHERE id = :id")
+    suspend fun deleteBookmark(id: Long)
+
+    @Query("SELECT * FROM bookmarks WHERE bookId = :bookId ORDER BY chapterIndex, sentenceIndex")
+    fun observeBookmarks(bookId: String): Flow<List<BookmarkEntity>>
+}

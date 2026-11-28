@@ -20,6 +20,9 @@ interface ParsedBook : Closeable {
 
     /** Plain text of one chapter, loaded lazily. */
     suspend fun chapterText(chapterIndex: Int): String
+
+    /** Encoded cover image (JPEG/PNG/…) declared by the book itself, or null. */
+    suspend fun coverImage(): ByteArray? = null
 }
 
 class UnsupportedBookException(

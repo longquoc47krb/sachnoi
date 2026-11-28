@@ -8,9 +8,9 @@ Nghe được sách EPUB/TXT/PDF (có text) bằng giọng Android TTS, ổn đ�
 ## Công việc theo tuần
 
 ### Tuần 1–2 — Dữ liệu & thư viện sách
-- [ ] Room schema: `Book`, `Chapter`, `ReadingPosition(chapterIndex, sentenceIndex)`, `Bookmark`.
-- [ ] Import qua Storage Access Framework, giữ quyền truy cập file lâu dài (`takePersistableUriPermission`), hoặc copy file vào bộ nhớ app.
-- [ ] Đọc metadata (tên, tác giả, ảnh bìa); màn hình thư viện dạng lưới/danh sách, tìm kiếm, sắp xếp.
+- [x] Room schema: `Book`, `Chapter`, `ReadingPosition(chapterIndex, sentenceIndex)`, `Bookmark`. _(+ `toc_entries`; schema xuất ở `core/database/schemas`)_
+- [x] Import qua Storage Access Framework, giữ quyền truy cập file lâu dài (`takePersistableUriPermission`), hoặc copy file vào bộ nhớ app. _(copy vào app, chống trùng bằng SHA-256)_
+- [x] Đọc metadata (tên, tác giả, ảnh bìa); màn hình thư viện dạng lưới/danh sách, tìm kiếm, sắp xếp.
 
 ### Tuần 3 — Parser EPUB & TXT
 - [ ] `:parser:api`: interface `BookParser` trả về mục lục và text từng chương (lazy, không load cả sách vào RAM).
