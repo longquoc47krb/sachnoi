@@ -103,6 +103,7 @@ val BeVietnamPro =
         Font(R.font.be_vietnam_pro_medium, FontWeight.Medium),
         Font(R.font.be_vietnam_pro_semibold, FontWeight.SemiBold),
         Font(R.font.be_vietnam_pro_semibold, FontWeight.Bold),
+        Font(R.font.be_vietnam_pro_extrabold, FontWeight.ExtraBold),
     )
 
 /** Book text: the phone's serif (Noto Serif on Android), so nothing extra ships with the app. */

@@ -20,8 +20,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -96,14 +99,15 @@ private fun DefaultCover(
         val h = maxHeight
         // Frames measured on the 1024×1536 artwork, as fractions of its size.
         FitText(
-            title,
+            // Capitals in Be Vietnam Pro ExtraBold: a title that reads at a glance, even on a thumbnail.
+            title.uppercase(VIETNAMESE),
             Modifier
                 .offset(x = w * TITLE_LEFT, y = h * TITLE_TOP)
                 .size(w * (TITLE_RIGHT - TITLE_LEFT), h * (TITLE_BOTTOM - TITLE_TOP)),
             style =
                 TextStyle(
-                    fontFamily = BookSerif,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = BeVietnamPro,
+                    fontWeight = FontWeight.ExtraBold,
                     color = TITLE_COLOR,
                     // A soft light halo keeps the title readable on the textured sky.
                     shadow = Shadow(Color.White, blurRadius = TITLE_HALO),
@@ -111,6 +115,8 @@ private fun DefaultCover(
                 ),
             maxSize = (w.value * TITLE_MAX_SP_PER_DP).sp,
             maxLines = TITLE_MAX_LINES,
+            // A thin outline of the same colour makes the strokes heavier still.
+            thicken = with(LocalDensity.current) { (w * TITLE_THICKEN).toPx() },
         )
         if (!author.isNullOrBlank()) {
             FitText(
@@ -140,14 +146,27 @@ private fun FitText(
     style: TextStyle,
     maxSize: TextUnit,
     maxLines: Int,
+    /** Outline width in px drawn under the text to make it heavier; 0 for none. */
+    thicken: Float = 0f,
 ) {
+    // Both layers get the same size from the same auto-size settings, so the outline sits exactly under the text.
+    val autoSize = TextAutoSize.StepBased(minFontSize = MIN_SP.sp, maxFontSize = maxSize, stepSize = 0.5.sp)
     Box(modifier, contentAlignment = Alignment.Center) {
+        if (thicken > 0f) {
+            BasicText(
+                text,
+                style = style.copy(shadow = null, drawStyle = Stroke(width = thicken, join = StrokeJoin.Round)),
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = autoSize,
+            )
+        }
         BasicText(
             text,
             style = style,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = MIN_SP.sp, maxFontSize = maxSize, stepSize = 0.5.sp),
+            autoSize = autoSize,
         )
     }
 }
@@ -168,6 +187,10 @@ private const val AUTHOR_TOP = 0.866f
 private const val AUTHOR_BOTTOM = 0.916f
 private const val AUTHOR_MAX_SP_PER_DP = 0.055f
 private const val TITLE_HALO = 8f
+
+/** Outline width as a share of the cover width (about 1 px on a 100 dp thumbnail). */
+private const val TITLE_THICKEN = 0.004f
+private val VIETNAMESE = java.util.Locale.forLanguageTag("vi")
 
 /** Decodes at a size near [maxPx] on the long side: a cover thumbnail never needs the full image. */
 private fun decodeScaled(
