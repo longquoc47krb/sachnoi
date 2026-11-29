@@ -26,7 +26,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -34,7 +38,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +66,11 @@ import androidx.media3.common.util.UnstableApi
 import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.model.ReaderPrefs
 import app.sachnoi.core.model.ReaderTheme
+import app.sachnoi.core.model.ReadingPosition
+import app.sachnoi.core.model.TocEntry
+import app.sachnoi.feature.player.SleepTimer
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Colors of the reading area; independent of the app theme so Sepia works everywhere. */
 private data class ReaderColors(
@@ -95,20 +106,30 @@ fun ReaderScreen(
     }
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
     val colors = readerColors(state.readerPrefs.theme)
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(state.bookTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { TextButton(onClick = onBack) { Text("‹ Thư viện") } },
+                navigationIcon = { TextButton(onClick = onBack) { Text("‹") } },
                 actions = {
                     TextButton(onClick = { sheet = Sheet.CHAPTERS }) { Text("Mục lục") }
+                    TextButton(
+                        onClick = {
+                            viewModel.addBookmark()
+                            scope.launch { snackbar.showSnackbar("Đã đánh dấu câu đang đọc") }
+                        },
+                        enabled = state.sentences.isNotEmpty(),
+                    ) { Text("Đánh dấu") }
                     TextButton(onClick = { sheet = Sheet.DISPLAY }) { Text("Aa") }
                 },
             )
         },
-        bottomBar = { PlayerBar(state, viewModel) },
+        bottomBar = { PlayerBar(state, viewModel, onSleep = { sheet = Sheet.SLEEP }) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().background(colors.background)) {
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -127,8 +148,19 @@ fun ReaderScreen(
             }
         Sheet.CHAPTERS ->
             ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
-                ChapterList(state) {
-                    viewModel.loadChapter(it)
+                ContentsSheet(
+                    state = state,
+                    onJump = {
+                        viewModel.jumpTo(it)
+                        sheet = Sheet.NONE
+                    },
+                    onDeleteBookmark = viewModel::deleteBookmark,
+                )
+            }
+        Sheet.SLEEP ->
+            ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
+                SleepOptions(state.sleep) {
+                    viewModel.setSleepTimer(it)
                     sheet = Sheet.NONE
                 }
             }
@@ -136,7 +168,7 @@ fun ReaderScreen(
     }
 }
 
-private enum class Sheet { NONE, DISPLAY, CHAPTERS }
+private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP }
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -249,12 +281,13 @@ private fun paragraphText(
 private fun PlayerBar(
     state: ReaderUiState,
     viewModel: ReaderViewModel,
+    onSleep: () -> Unit,
 ) {
     BottomAppBar {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         ) {
             OutlinedButton(onClick = { viewModel.previous() }) { Text("⏮") }
             Button(onClick = viewModel::togglePlay, enabled = state.sentences.isNotEmpty()) {
@@ -262,12 +295,140 @@ private fun PlayerBar(
             }
             OutlinedButton(onClick = { viewModel.next() }) { Text("⏭") }
             TextButton(onClick = viewModel::cycleSpeed) { Text("${"%.1f".format(state.speed)}x") }
-            Text(
-                "${state.currentSentence + 1}/${state.sentences.size}",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.End,
+            TextButton(onClick = onSleep, modifier = Modifier.weight(1f)) {
+                Text(sleepLabel(state.sleep), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** "Hẹn giờ", "⏾ 23 phút" or "⏾ hết chương"; ticks every 15 s while a timer runs. */
+@Composable
+private fun sleepLabel(sleep: SleepTimer.State): String {
+    val now by produceState(System.currentTimeMillis(), sleep) {
+        while (sleep.endsAtMillis != null) {
+            value = System.currentTimeMillis()
+            delay(TICK_MS)
+        }
+    }
+    val endsAt = sleep.endsAtMillis
+    return when {
+        sleep.atChapterEnd -> "⏾ hết chương"
+        endsAt != null -> "⏾ ${((endsAt - now).coerceAtLeast(0) / MINUTE_MS + 1)} phút"
+        else -> "Hẹn giờ"
+    }
+}
+
+private const val TICK_MS = 15_000L
+private const val MINUTE_MS = 60_000L
+
+@Composable
+private fun SleepOptions(
+    current: SleepTimer.State,
+    onSelect: (Int) -> Unit,
+) {
+    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+        Text("Hẹn giờ tắt", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+        val options =
+            listOf(
+                15 to "Sau 15 phút",
+                30 to "Sau 30 phút",
+                45 to "Sau 45 phút",
+                60 to "Sau 1 giờ",
+                SleepTimer.END_OF_CHAPTER to "Hết chương này",
             )
+        options.forEach { (minutes, label) ->
+            Text(label, modifier = Modifier.fillMaxWidth().clickable { onSelect(minutes) }.padding(vertical = 12.dp))
+        }
+        if (current.active) {
+            TextButton(onClick = { onSelect(SleepTimer.OFF) }) { Text("Tắt hẹn giờ") }
+        }
+    }
+}
+
+@Composable
+private fun ContentsSheet(
+    state: ReaderUiState,
+    onJump: (ReadingPosition) -> Unit,
+    onDeleteBookmark: (Long) -> Unit,
+) {
+    var tab by rememberSaveable { mutableStateOf(0) }
+    Column {
+        PrimaryTabRow(selectedTabIndex = tab) {
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Mục lục") })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Đánh dấu (${state.bookmarks.size})") })
+        }
+        if (tab == 0) TocList(state, onJump) else BookmarkList(state, onJump, onDeleteBookmark)
+    }
+}
+
+@Composable
+private fun TocList(
+    state: ReaderUiState,
+    onJump: (ReadingPosition) -> Unit,
+) {
+    // The book's TOC when it has one (nested); otherwise one row per chapter.
+    val entries = state.toc.ifEmpty { state.chapterTitles.mapIndexed { i, t -> TocEntry(t, i) } }
+    val current = entries.indexOfLast { it.chapterIndex <= state.chapterIndex }.coerceAtLeast(0)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
+    LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
+        itemsIndexed(entries) { i, entry ->
+            Text(
+                entry.title,
+                style = if (i == current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge,
+                color = if (i == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onJump(ReadingPosition(entry.chapterIndex, 0)) }
+                        .padding(start = (20 + 16 * entry.depth).dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BookmarkList(
+    state: ReaderUiState,
+    onJump: (ReadingPosition) -> Unit,
+    onDelete: (Long) -> Unit,
+) {
+    if (state.bookmarks.isEmpty()) {
+        Text(
+            "Chưa có đánh dấu. Bấm “Đánh dấu” khi đang đọc để lưu câu hiện tại.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(20.dp),
+        )
+        return
+    }
+    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+        itemsIndexed(state.bookmarks, key = { _, b -> b.id }) { _, b ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            onJump(
+                                b.position,
+                            )
+                        }.padding(start = 20.dp, top = 8.dp, bottom = 8.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        state.chapterTitles.getOrNull(b.position.chapterIndex) ?: "Phần ${b.position.chapterIndex + 1}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        b.excerpt,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                TextButton(onClick = { onDelete(b.id) }) { Text("✕") }
+            }
         }
     }
 }
@@ -332,32 +493,6 @@ private fun <T> ChipRow(
             options.forEach { (value, text) ->
                 FilterChip(selected = value == selected, onClick = { onSelect(value) }, label = { Text(text) })
             }
-        }
-    }
-}
-
-@Composable
-private fun ChapterList(
-    state: ReaderUiState,
-    onSelect: (Int) -> Unit,
-) {
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (state.chapterIndex - 3).coerceAtLeast(0))
-    LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
-        itemsIndexed(state.chapterTitles) { i, title ->
-            val current = i == state.chapterIndex
-            Text(
-                title,
-                style = if (current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge,
-                color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            onSelect(
-                                i,
-                            )
-                        }.padding(horizontal = 20.dp, vertical = 12.dp),
-            )
         }
     }
 }

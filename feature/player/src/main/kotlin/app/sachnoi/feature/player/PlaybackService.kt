@@ -2,10 +2,14 @@ package app.sachnoi.feature.player
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.SentenceRepository
@@ -41,6 +45,32 @@ class PlaybackService : MediaSessionService() {
                             controller: MediaSession.ControllerInfo,
                             mediaItems: MutableList<MediaItem>,
                         ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(mediaItems)
+
+                        override fun onConnect(
+                            session: MediaSession,
+                            controller: MediaSession.ControllerInfo,
+                        ): MediaSession.ConnectionResult =
+                            MediaSession.ConnectionResult
+                                .AcceptedResultBuilder(session)
+                                .setAvailableSessionCommands(
+                                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                                        .buildUpon()
+                                        .add(SleepTimer.sessionCommand)
+                                        .build(),
+                                ).build()
+
+                        override fun onCustomCommand(
+                            session: MediaSession,
+                            controller: MediaSession.ControllerInfo,
+                            customCommand: SessionCommand,
+                            args: Bundle,
+                        ): ListenableFuture<SessionResult> {
+                            if (customCommand.customAction != SleepTimer.COMMAND) {
+                                return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+                            }
+                            player.setSleepTimer(args.getInt(SleepTimer.ARG_MINUTES, SleepTimer.OFF))
+                            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                        }
                     },
                 )
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
@@ -53,7 +83,9 @@ class PlaybackService : MediaSessionService() {
                 ),
             )
         }
-        session = builder.build()
+        val built = builder.build()
+        session = built
+        player.onSleepTimerChanged = { state -> built.setSessionExtras(state.toExtras()) }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session

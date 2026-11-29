@@ -36,12 +36,12 @@ Nghe được sách EPUB/TXT/PDF (có text) bằng giọng Android TTS, ổn đ�
 - [x] Cỡ chữ, font, theme sáng/tối/sepia. _(+ giãn dòng; nút “Aa”)_
 
 ### Tuần 8 — Hoàn thiện MVP
-- [ ] Mục lục, tự lưu vị trí, bookmark.
-- [ ] Hẹn giờ tắt: sau X phút hoặc hết chương.
-- [ ] Sửa lỗi, test trên các máy ở Phase 0.
+- [x] Mục lục, tự lưu vị trí, bookmark. _(mục lục lồng nhau theo TOC của sách; tab “Đánh dấu”)_
+- [x] Hẹn giờ tắt: sau X phút hoặc hết chương. _(chạy trong service)_
+- [ ] Sửa lỗi, test trên các máy ở Phase 0. _(mới có OPPO Find X8)_
 
 ## Tiêu chí hoàn thành
-- [ ] Nghe liên tục 2 giờ khi tắt màn hình, không bị dừng.
-- [ ] Mở lại app tiếp tục đúng câu đang nghe.
-- [ ] Mở được toàn bộ EPUB/TXT/PDF có text trong bộ sách test.
-- [ ] Unit test cho parser và bộ tách câu.
+- [ ] Nghe liên tục 2 giờ khi tắt màn hình, không bị dừng. _(chờ thử: bật hẹn giờ 2 giờ không có; dùng 1 giờ × 2 hoặc tắt hẹn giờ)_
+- [x] Mở lại app tiếp tục đúng câu đang nghe. _(người dùng xác nhận trên máy)_
+- [x] Mở được toàn bộ EPUB/TXT/PDF có text trong bộ sách test. _(corpus test: 7 EPUB, 2 TXT, 4 PDF có text; 2 PDF scan cần OCR ở Phase 3)_
+- [x] Unit test cho parser và bộ tách câu.

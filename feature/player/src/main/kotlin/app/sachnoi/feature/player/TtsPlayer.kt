@@ -69,6 +69,39 @@ class TtsPlayer(
     private var prefs = PlaybackPrefs()
     private var lastSaved: SentenceId? = null
 
+    // ---------------------------------------------------------------- sleep timer
+
+    private var sleep = SleepTimer.State()
+    private var sleepJob: kotlinx.coroutines.Job? = null
+
+    /** Called whenever the sleep timer changes (the service mirrors it into session extras). */
+    var onSleepTimerChanged: ((SleepTimer.State) -> Unit)? = null
+
+    /** [minutes] > 0: pause after that long; [SleepTimer.END_OF_CHAPTER]; [SleepTimer.OFF]. */
+    fun setSleepTimer(minutes: Int) {
+        sleepJob?.cancel()
+        sleep =
+            when {
+                minutes == SleepTimer.END_OF_CHAPTER -> SleepTimer.State(atChapterEnd = true)
+                minutes > 0 -> SleepTimer.State(endsAtMillis = System.currentTimeMillis() + minutes * MINUTE_MS)
+                else -> SleepTimer.State()
+            }
+        sleep.endsAtMillis?.let { endsAt ->
+            sleepJob =
+                scope.launch {
+                    kotlinx.coroutines.delay((endsAt - System.currentTimeMillis()).coerceAtLeast(0))
+                    sleepNow()
+                }
+        }
+        onSleepTimerChanged?.invoke(sleep)
+    }
+
+    private fun sleepNow() {
+        if (playWhenReady) pause(Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        setSleepTimer(SleepTimer.OFF)
+        invalidateState()
+    }
+
     init {
         scope.launch {
             settings.prefs.collect { p ->
@@ -212,6 +245,7 @@ class TtsPlayer(
         unregisterNoisy()
         wakeLock.release()
         engines.release()
+        sleepJob?.cancel()
         scope.cancel()
         return Futures.immediateVoidFuture()
     }
@@ -271,7 +305,15 @@ class TtsPlayer(
         }
 
         override fun onFinished() {
-            if (!continueWithNextChapter()) finishPlayback()
+            if (sleep.atChapterEnd) {
+                // Stop at the chapter end but queue the next chapter, so "play" goes on from there.
+                continueWithNextChapter(autoPlay = false)
+                pause(Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                setSleepTimer(SleepTimer.OFF)
+                invalidateState()
+            } else if (!continueWithNextChapter()) {
+                finishPlayback()
+            }
         }
 
         override fun onSentenceFailed(
@@ -293,7 +335,7 @@ class TtsPlayer(
     }
 
     /** Loads the next non-empty chapter of the book being read. Returns false if there is none. */
-    private fun continueWithNextChapter(): Boolean {
+    private fun continueWithNextChapter(autoPlay: Boolean = true): Boolean {
         val last = SentenceId.parse(items.lastOrNull()?.mediaId) ?: return false
         scope.launch {
             try {
@@ -305,7 +347,7 @@ class TtsPlayer(
                     if (sentences.isNotEmpty()) {
                         items = ChapterQueue.items(last.bookId, next, sentences, book.title, titles.getOrNull(next))
                         index = 0
-                        if (playWhenReady) startPipeline()
+                        if (autoPlay && playWhenReady) startPipeline() else pipeline.stop()
                         invalidateState()
                         savePosition()
                         return@launch
@@ -413,6 +455,7 @@ class TtsPlayer(
     private companion object {
         const val TAG = "TtsPlayer"
         const val WAKE_LOCK_TIMEOUT_MS = 3 * 60 * 60 * 1000L
+        const val MINUTE_MS = 60_000L
         val COMMANDS: Player.Commands =
             Player.Commands
                 .Builder()

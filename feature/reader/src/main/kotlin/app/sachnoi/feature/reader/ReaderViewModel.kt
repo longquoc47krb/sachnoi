@@ -14,11 +14,14 @@ import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.data.SentenceRepository
+import app.sachnoi.core.model.Bookmark
 import app.sachnoi.core.model.ReaderPrefs
 import app.sachnoi.core.model.ReadingPosition
+import app.sachnoi.core.model.TocEntry
 import app.sachnoi.feature.player.ChapterQueue
 import app.sachnoi.feature.player.PlaybackService
 import app.sachnoi.feature.player.SentenceId
+import app.sachnoi.feature.player.SleepTimer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +45,10 @@ data class ReaderUiState(
     val speed: Float = 1f,
     val loading: Boolean = true,
     val message: String? = null,
+    /** The book's own table of contents (may be nested); falls back to chapter titles when empty. */
+    val toc: List<TocEntry> = emptyList(),
+    val bookmarks: List<Bookmark> = emptyList(),
+    val sleep: SleepTimer.State = SleepTimer.State(),
 )
 
 /**
@@ -74,7 +81,13 @@ class ReaderViewModel
                     val meta = checkNotNull(repository.book(bookId)) { "Sách không còn trong thư viện" }
                     repository.markOpened(bookId)
                     chapterCount = meta.chapterCount
-                    _state.update { it.copy(bookTitle = meta.title, chapterTitles = repository.chapterTitles(bookId)) }
+                    _state.update {
+                        it.copy(
+                            bookTitle = meta.title,
+                            chapterTitles = repository.chapterTitles(bookId),
+                            toc = repository.toc(bookId),
+                        )
+                    }
                     val start = repository.position(bookId) ?: ReadingPosition(firstChapterWithText(), 0)
                     loadChapter(start.chapterIndex, highlight = start.sentenceIndex)
                 } catch (e: Exception) {
@@ -84,12 +97,31 @@ class ReaderViewModel
             }
             viewModelScope.launch { settings.prefs.collect { p -> _state.update { it.copy(speed = p.speed) } } }
             viewModelScope.launch { readerSettings.prefs.collect { p -> _state.update { it.copy(readerPrefs = p) } } }
+            viewModelScope.launch {
+                repository.observeBookmarks(bookId).collect { b ->
+                    _state.update { it.copy(bookmarks = b) }
+                }
+            }
             viewModelScope.launch { connect() }
         }
 
         private suspend fun connect() {
             val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-            val c = MediaController.Builder(context, token).buildAsync().await()
+            val c =
+                MediaController
+                    .Builder(context, token)
+                    .setListener(
+                        object : MediaController.Listener {
+                            override fun onExtrasChanged(
+                                controller: MediaController,
+                                extras: android.os.Bundle,
+                            ) {
+                                _state.update { it.copy(sleep = SleepTimer.State.fromExtras(extras)) }
+                            }
+                        },
+                    ).buildAsync()
+                    .await()
+            _state.update { it.copy(sleep = SleepTimer.State.fromExtras(c.sessionExtras)) }
             controller = c
             c.addListener(
                 object : Player.Listener {
@@ -221,6 +253,28 @@ class ReaderViewModel
             val speeds = QUICK_SPEEDS
             val next = speeds.firstOrNull { it > _state.value.speed + EPSILON } ?: speeds.first()
             viewModelScope.launch { settings.setSpeed(next) }
+        }
+
+        /** Bookmarks the sentence being read (or the first one shown). */
+        fun addBookmark() {
+            val s = _state.value
+            if (s.sentences.isEmpty()) return
+            val sentence = s.currentSentence.coerceAtLeast(0)
+            viewModelScope.launch {
+                repository.addBookmark(bookId, ReadingPosition(s.chapterIndex, sentence), s.sentences[sentence])
+            }
+        }
+
+        fun deleteBookmark(id: Long) {
+            viewModelScope.launch { repository.deleteBookmark(id) }
+        }
+
+        /** Shows [position] (from a bookmark or the TOC); reading starts when the user taps play. */
+        fun jumpTo(position: ReadingPosition) = loadChapter(position.chapterIndex, highlight = position.sentenceIndex)
+
+        /** [minutes] > 0, [SleepTimer.END_OF_CHAPTER] or [SleepTimer.OFF]. */
+        fun setSleepTimer(minutes: Int) {
+            controller?.sendCustomCommand(SleepTimer.sessionCommand, SleepTimer.args(minutes))
         }
 
         fun updateReaderPrefs(transform: (ReaderPrefs) -> ReaderPrefs) {
