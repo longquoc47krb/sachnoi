@@ -332,6 +332,10 @@ class LibraryRepository
                 "application/epub+zip" -> BookFormat.EPUB
                 "application/pdf" -> BookFormat.PDF
                 "text/plain" -> BookFormat.TXT
+                "application/x-mobipocket-ebook",
+                "application/vnd.amazon.ebook",
+                "application/vnd.amazon.mobi8-ebook",
+                -> BookFormat.MOBI
                 else -> null
             }
 

@@ -10,6 +10,7 @@ dependencies {
     implementation(project(":core:database"))
     implementation(project(":parser:epub"))
     implementation(project(":parser:pdf"))
+    implementation(project(":parser:mobi"))
     implementation(project(":parser:txt-docx-fb2"))
     api(project(":text:normalizer-vi"))
     implementation(libs.kotlinx.coroutines.android)

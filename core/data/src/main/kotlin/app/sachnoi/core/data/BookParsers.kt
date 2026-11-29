@@ -5,6 +5,7 @@ import app.sachnoi.core.model.BookFormat
 import app.sachnoi.parser.api.BookParser
 import app.sachnoi.parser.api.UnsupportedBookException
 import app.sachnoi.parser.epub.EpubParser
+import app.sachnoi.parser.mobi.MobiParser
 import app.sachnoi.parser.pdf.PdfParser
 import app.sachnoi.parser.txt.TxtParser
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -22,17 +23,29 @@ class BookParsers
         private val epub by lazy { EpubParser() }
         private val pdf by lazy { PdfParser(context) }
         private val txt by lazy { TxtParser() }
+        private val mobi by lazy { MobiParser() }
 
-        val supportedFormats: Set<BookFormat> = setOf(BookFormat.EPUB, BookFormat.PDF, BookFormat.TXT)
+        val supportedFormats: Set<BookFormat> = setOf(BookFormat.EPUB, BookFormat.PDF, BookFormat.TXT, BookFormat.MOBI)
 
         /** MIME types offered in the system file picker. */
-        val mimeTypes: Array<String> = arrayOf("application/epub+zip", "application/pdf", "text/plain")
+        val mimeTypes: Array<String> =
+            arrayOf(
+                "application/epub+zip",
+                "application/pdf",
+                "text/plain",
+                "application/x-mobipocket-ebook",
+                "application/vnd.amazon.ebook",
+                "application/vnd.amazon.mobi8-ebook",
+                // Many file managers report .azw3 (and sometimes .mobi) as generic binary.
+                "application/octet-stream",
+            )
 
         fun parserFor(format: BookFormat): BookParser =
             when (format) {
                 BookFormat.EPUB -> epub
                 BookFormat.PDF -> pdf
                 BookFormat.TXT -> txt
+                BookFormat.MOBI -> mobi
                 else -> throw UnsupportedBookException("Chưa hỗ trợ định dạng ${format.name}")
             }
 

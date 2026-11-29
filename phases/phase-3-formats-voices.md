@@ -8,9 +8,9 @@ Mở được hầu hết sách người dùng có, và có nhiều giọng đ�
 ## Công việc theo tuần
 
 ### Tuần 1–2 — MOBI / AZW3
-- [ ] Build libmobi bằng NDK (arm64-v8a, armeabi-v7a), viết lớp JNI.
-- [ ] Chuyển MOBI/KF8 sang HTML, dùng lại pipeline của EPUB.
-- [ ] Phát hiện file có DRM và báo "không hỗ trợ file có DRM". **Không** gỡ DRM.
+- [x] ~~Build libmobi bằng NDK (arm64-v8a, armeabi-v7a), viết lớp JNI.~~ _(thay bằng bộ đọc Kotlin thuần `:parser:mobi`, xem [ADR 0004](../docs/adr/0004-mobi-reader-in-kotlin.md))_
+- [x] Chuyển MOBI/KF8 sang HTML, dùng lại pipeline của EPUB.
+- [x] Phát hiện file có DRM và báo "không hỗ trợ file có DRM". **Không** gỡ DRM. _(cả KFX/Topaz cũng báo chưa hỗ trợ)_
 
 ### Tuần 3 — Các định dạng khác
 - [ ] DOCX (parse `word/document.xml`), FB2 (XML), HTML, RTF.

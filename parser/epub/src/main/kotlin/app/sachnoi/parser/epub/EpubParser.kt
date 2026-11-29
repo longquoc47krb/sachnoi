@@ -235,7 +235,7 @@ private fun ZipFile.readText(path: String): String {
 }
 
 /** Converts XHTML into plain text: one paragraph per line. */
-internal object HtmlText {
+object HtmlText {
     private val BLOCK_TAGS =
         setOf(
             "p",
