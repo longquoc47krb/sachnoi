@@ -117,6 +117,11 @@ class OpenRouterClient
             return true
         }
 
+        fun clearKey() {
+            prefs.edit().remove(KEY).apply()
+            _settings.value = read()
+        }
+
         fun setAutoTransliterate(enabled: Boolean) {
             prefs.edit().putBoolean(AUTO, enabled).apply()
             _settings.value = read()

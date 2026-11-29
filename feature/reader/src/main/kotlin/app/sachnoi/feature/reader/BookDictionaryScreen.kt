@@ -59,7 +59,9 @@ import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.Pronunciation
 import app.sachnoi.core.data.PronunciationRepository
+import app.sachnoi.core.data.ai.AiActivity
 import app.sachnoi.core.data.ai.AiSettings
+import app.sachnoi.core.data.ai.AiTask
 import app.sachnoi.core.data.ai.OpenRouterClient
 import app.sachnoi.core.designsystem.SachNoiColors
 import app.sachnoi.core.model.ForeignTerm
@@ -161,9 +163,13 @@ class BookDictionaryViewModel
         private val scanner: BookForeignScanner,
         private val ai: OpenRouterClient,
         private val transliterator: BookTransliterator,
+        aiActivity: AiActivity,
         savedState: SavedStateHandle,
     ) : ViewModel() {
         val bookId: String = checkNotNull(savedState["bookId"])
+
+        /** AI work running now, for the progress bar at the top. */
+        val aiTask: StateFlow<AiTask?> = aiActivity.current
         private val local = MutableStateFlow(BookDictionaryState())
         private var preview: Job? = null
 
@@ -243,14 +249,6 @@ class BookDictionaryViewModel
             if (show) viewModelScope.launch { ai.refreshFreeModels() }
         }
 
-        fun saveAi(
-            key: String,
-            model: String,
-        ) {
-            ai.save(key, model)
-            local.update { it.copy(showAiForm = false) }
-        }
-
         fun setAutoTransliterate(enabled: Boolean) = ai.setAutoTransliterate(enabled)
 
         fun save(
@@ -300,6 +298,7 @@ class BookDictionaryViewModel
 @Composable
 fun BookDictionaryScreen(
     onBack: () -> Unit,
+    onOpenAiSettings: () -> Unit = {},
     viewModel: BookDictionaryViewModel = hiltViewModel(),
 ) {
     val s by viewModel.state.collectAsStateWithLifecycle()
@@ -346,166 +345,166 @@ fun BookDictionaryScreen(
             )
         },
     ) { padding ->
-        LazyColumn(
-            Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            item {
-                Text(
-                    "Cách đọc đặt ở đây chỉ dùng cho cuốn sách này (tên nhân vật, địa danh, từ nước ngoài) " +
-                        "và được ưu tiên hơn từ điển chung trong Cài đặt.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextField(
-                    value = s.query,
-                    onValueChange = viewModel::setQuery,
-                    placeholder = { Text("Tìm từ…") },
-                    leadingIcon = { Icon(Icons.Filled.Search, null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
-                    colors =
-                        TextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                        ),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                )
-                s.message?.let {
+        val aiTask by viewModel.aiTask.collectAsStateWithLifecycle()
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            aiTask?.let { AiProgressBar(it) }
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                item {
                     Text(
-                        it,
+                        "Cách đọc đặt ở đây chỉ dùng cho cuốn sách này (tên nhân vật, địa danh, từ nước ngoài) " +
+                            "và được ưu tiên hơn từ điển chung trong Cài đặt.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                if (s.transliterating) {
-                    LinearProgressIndicator(
-                        progress = { s.aiProgress },
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    TextField(
+                        value = s.query,
+                        onValueChange = viewModel::setQuery,
+                        placeholder = { Text("Tìm từ…") },
+                        leadingIcon = { Icon(Icons.Filled.Search, null) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(24.dp),
+                        colors =
+                            TextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                            ),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     )
-                    Text(
-                        "Đang phiên âm bằng AI (OpenRouter)… ${(s.aiProgress * 100).toInt()}%",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Tự phiên âm sách mới bằng AI", style = MaterialTheme.typography.bodyMedium)
+                    s.message?.let {
                         Text(
-                            if (s.ai.configured) {
-                                "Lần đầu mở sách, từ nước ngoài được gửi tới ${s.ai.model} để phiên âm. Bấm ✦ để phiên âm ngay."
-                            } else {
-                                "Cần khoá API OpenRouter (bấm ✦ để nhập)."
-                            },
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Tự phiên âm sách mới bằng AI", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                if (s.ai.configured) {
+                                    "Lần đầu mở sách, từ nước ngoài được gửi tới ${s.ai.model} để phiên âm. Bấm ✦ để phiên âm ngay."
+                                } else {
+                                    "Cần khoá API OpenRouter: Cá nhân › Trợ lý AI."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = s.ai.autoTransliterate, onCheckedChange = viewModel::setAutoTransliterate)
+                    }
+                }
+                item { Section("Cách đọc riêng của sách (${s.entries.size})") }
+                if (entries.isEmpty()) {
+                    item {
+                        Text(
+                            "Chưa có. Chọn một từ ở danh sách bên dưới hoặc bấm + để thêm.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(checked = s.ai.autoTransliterate, onCheckedChange = viewModel::setAutoTransliterate)
                 }
-            }
-            item { Section("Cách đọc riêng của sách (${s.entries.size})") }
-            if (entries.isEmpty()) {
-                item {
-                    Text(
-                        "Chưa có. Chọn một từ ở danh sách bên dưới hoặc bấm + để thêm.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            items(entries, key = { "own-" + it.term }) { e ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            editing =
-                                listOf(
-                                    e.term,
-                                    e.spoken,
-                                    "",
-                                )
-                        }.padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(e.term, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                        Text(
-                            "→ ${e.spoken}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    IconButton(onClick = { viewModel.speak(e.term) }, enabled = !s.previewing) {
-                        Icon(Icons.AutoMirrored.Filled.VolumeUp, "Nghe")
-                    }
-                    TextButton(onClick = { viewModel.delete(e.term) }) { Text("Xoá") }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            item {
-                Section("Từ nước ngoài và chữ viết tắt" + if (s.scanned) " (${s.found.size})" else "")
-                if (s.scanning) {
-                    LinearProgressIndicator(
-                        progress = { s.progress },
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    )
-                    Text("Đang quét sách… ${(s.progress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
-                } else if (s.scanned && s.found.isEmpty()) {
-                    Text("Không thấy từ nước ngoài hay chữ viết tắt nào.", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            items(found, key = { "found-" + it.term.term }) { f ->
-                val own = defined[PronunciationDictionary.key(f.term.term)]
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { editing = listOf(f.term.term, own?.spoken ?: f.autoReading, f.term.example) }
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                items(entries, key = { "own-" + it.term }) { e ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                editing =
+                                    listOf(
+                                        e.term,
+                                        e.spoken,
+                                        "",
+                                    )
+                            }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(e.term, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                             Text(
-                                f.term.term,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
+                                "→ ${e.spoken}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
                             )
-                            Text(
-                                "  ×${f.term.count}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (own != null) {
-                                Icon(
-                                    Icons.Filled.CheckCircle,
-                                    "Đã đặt",
-                                    tint = SachNoiColors.Done,
-                                    modifier = Modifier.padding(start = 6.dp).size(16.dp),
-                                )
-                            }
                         }
+                        IconButton(onClick = { viewModel.speak(e.term) }, enabled = !s.previewing) {
+                            Icon(Icons.AutoMirrored.Filled.VolumeUp, "Nghe")
+                        }
+                        TextButton(onClick = { viewModel.delete(e.term) }) { Text("Xoá") }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                item {
+                    Section("Từ nước ngoài và chữ viết tắt" + if (s.scanned) " (${s.found.size})" else "")
+                    if (s.scanning) {
+                        LinearProgressIndicator(
+                            progress = { s.progress },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        )
                         Text(
-                            if (own != null) "đọc là: ${own.spoken}" else "app đọc: ${f.autoReading}",
+                            "Đang quét sách… ${(s.progress * 100).toInt()}%",
                             style = MaterialTheme.typography.bodySmall,
-                            color =
-                                if (own !=
-                                    null
-                                ) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                        )
+                    } else if (s.scanned && s.found.isEmpty()) {
+                        Text(
+                            "Không thấy từ nước ngoài hay chữ viết tắt nào.",
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    IconButton(onClick = { viewModel.speak(f.term.term) }, enabled = !s.previewing) {
-                        Icon(Icons.AutoMirrored.Filled.VolumeUp, "Nghe")
-                    }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                items(found, key = { "found-" + it.term.term }) { f ->
+                    val own = defined[PronunciationDictionary.key(f.term.term)]
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { editing = listOf(f.term.term, own?.spoken ?: f.autoReading, f.term.example) }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    f.term.term,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    "  ×${f.term.count}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (own != null) {
+                                    Icon(
+                                        Icons.Filled.CheckCircle,
+                                        "Đã đặt",
+                                        tint = SachNoiColors.Done,
+                                        modifier = Modifier.padding(start = 6.dp).size(16.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                if (own != null) "đọc là: ${own.spoken}" else "app đọc: ${f.autoReading}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color =
+                                    if (own !=
+                                        null
+                                    ) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                            )
+                        }
+                        IconButton(onClick = { viewModel.speak(f.term.term) }, enabled = !s.previewing) {
+                            Icon(Icons.AutoMirrored.Filled.VolumeUp, "Nghe")
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
             }
         }
     }
@@ -513,15 +512,19 @@ fun BookDictionaryScreen(
     if (s.showAiForm) {
         AlertDialog(
             onDismissRequest = { viewModel.showAiForm(false) },
-            title = { Text("AI phiên âm (OpenRouter)") },
+            title = { Text("Cần khoá OpenRouter") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AiKeyForm(s.ai.configured, s.ai.model, s.freeModels, onSave = viewModel::saveAi, onCancel = {
-                        viewModel.showAiForm(false)
-                    })
-                }
+                Text(
+                    "Phiên âm bằng AI dùng model miễn phí của OpenRouter. Nhập khoá và chọn model trong Cài đặt AI.",
+                )
             },
-            confirmButton = {},
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.showAiForm(false)
+                    onOpenAiSettings()
+                }) { Text("Mở cài đặt AI") }
+            },
+            dismissButton = { TextButton(onClick = { viewModel.showAiForm(false) }) { Text("Huỷ") } },
         )
     }
 

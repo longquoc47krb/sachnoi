@@ -59,6 +59,7 @@ import app.sachnoi.tts.system.SystemTtsEngine
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
+    onOpenAi: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -68,6 +69,14 @@ fun SettingsScreen(
     ) {
         VoiceCard(state, viewModel)
         ImproveCard(state, viewModel)
+        SoftCard(onClick = onOpenAi, padding = 16.dp) {
+            Text("Trợ lý AI (OpenRouter)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Khoá API và model miễn phí cho soát chính tả và tự phiên âm từ nước ngoài, chữ viết tắt trong từ điển của sách.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = viewModel::resetVoiceSettings, modifier = Modifier.weight(1f)) { Text("Đặt lại") }
         }

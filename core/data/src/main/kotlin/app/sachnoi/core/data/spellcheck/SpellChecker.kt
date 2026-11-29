@@ -1,5 +1,6 @@
 package app.sachnoi.core.data.spellcheck
 
+import app.sachnoi.core.data.ai.AiActivity
 import app.sachnoi.core.data.ai.OpenRouterClient
 import kotlinx.coroutines.ensureActive
 import org.json.JSONObject
@@ -141,11 +142,23 @@ class SpellChecker
     @Inject
     constructor(
         private val ai: OpenRouterClient,
+        private val activity: AiActivity,
     ) {
         /** Checks [paragraphs] (one chapter, one paragraph each); [onProgress] gets 0..1. */
         suspend fun check(
             paragraphs: List<String>,
             onProgress: (Float) -> Unit = {},
+        ): SpellCheckResult =
+            activity.track("AI đang soát chính tả chương này…") { shown ->
+                checkChunks(paragraphs) { p ->
+                    shown(p)
+                    onProgress(p)
+                }
+            }
+
+        private suspend fun checkChunks(
+            paragraphs: List<String>,
+            onProgress: (Float) -> Unit,
         ): SpellCheckResult {
             val chunks = SpellFixes.chunks(paragraphs, MAX_CHARS_PER_REQUEST)
             val fixes = mutableListOf<SpellFix>()

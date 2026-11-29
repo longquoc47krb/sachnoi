@@ -1,6 +1,7 @@
 package app.sachnoi.feature.reader
 
 import app.sachnoi.core.data.PronunciationRepository
+import app.sachnoi.core.data.ai.AiActivity
 import app.sachnoi.core.data.ai.OpenRouterClient
 import app.sachnoi.core.model.ForeignTerm
 import app.sachnoi.text.normalizer.PronunciationDictionary
@@ -21,12 +22,25 @@ class BookTransliterator
     constructor(
         private val ai: OpenRouterClient,
         private val pronunciations: PronunciationRepository,
+        private val activity: AiActivity,
     ) {
         /** Transliterates [terms] not yet in the book's dictionary; returns how many were saved. */
         suspend fun transliterate(
             bookId: String,
             terms: List<ForeignTerm>,
             onProgress: (Float) -> Unit = {},
+        ): Int =
+            activity.track("AI đang phiên âm từ nước ngoài và chữ viết tắt…") { shown ->
+                transliterateAll(bookId, terms) { p ->
+                    shown(p)
+                    onProgress(p)
+                }
+            }
+
+        private suspend fun transliterateAll(
+            bookId: String,
+            terms: List<ForeignTerm>,
+            onProgress: (Float) -> Unit,
         ): Int {
             val defined =
                 pronunciations

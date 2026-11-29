@@ -15,6 +15,8 @@ import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.data.SentenceRepository
+import app.sachnoi.core.data.ai.AiActivity
+import app.sachnoi.core.data.ai.AiTask
 import app.sachnoi.core.data.ai.OpenRouterClient
 import app.sachnoi.core.data.ocr.Ocr
 import app.sachnoi.core.data.ocr.OcrStatus
@@ -141,6 +143,7 @@ class ReaderViewModel
         private val spellChecker: SpellChecker,
         private val ai: OpenRouterClient,
         private val transliterator: BookTransliterator,
+        aiActivity: AiActivity,
         private val foreignScanner: BookForeignScanner,
         savedState: SavedStateHandle,
     ) : ViewModel() {
@@ -281,6 +284,9 @@ class ReaderViewModel
             viewModelScope.launch { repository.saveEdit(bookId, _state.value.chapterIndex, text) }
 
         fun revertEdit() = viewModelScope.launch { repository.revertEdit(bookId, _state.value.chapterIndex) }
+
+        /** AI work running now (spelling check, transliteration), for the progress bar. */
+        val aiTask: StateFlow<AiTask?> = aiActivity.current
 
         private val _spell = MutableStateFlow(SpellCheckState())
         val spell: StateFlow<SpellCheckState> = _spell.asStateFlow()

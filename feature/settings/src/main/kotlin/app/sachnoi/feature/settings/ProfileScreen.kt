@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Edit
@@ -229,6 +230,7 @@ fun ProfileScreen(
     onStats: () -> Unit,
     onVoiceSettings: () -> Unit,
     onVoices: () -> Unit,
+    onAiSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
@@ -291,6 +293,7 @@ fun ProfileScreen(
         SoftCard(padding = 4.dp) {
             MenuRow(Icons.Outlined.Tune, "Cài đặt giọng đọc", onClick = onVoiceSettings)
             MenuRow(Icons.Outlined.RecordVoiceOver, "Quản lý giọng đọc", onClick = onVoices)
+            MenuRow(Icons.Outlined.AutoAwesome, "Trợ lý AI (OpenRouter)", onClick = onAiSettings)
             MenuRow(Icons.Outlined.Storage, "Dung lượng", value = mb(s.booksBytes + s.cacheBytes)) {
                 dialog =
                     ProfileDialog.STORAGE

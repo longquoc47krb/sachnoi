@@ -49,6 +49,7 @@ import app.sachnoi.feature.reader.MiniPlayer
 import app.sachnoi.feature.reader.NowPlayingViewModel
 import app.sachnoi.feature.reader.PlayerScreen
 import app.sachnoi.feature.reader.ReaderScreen
+import app.sachnoi.feature.settings.AiSettingsScreen
 import app.sachnoi.feature.settings.HistoryScreen
 import app.sachnoi.feature.settings.ProfileScreen
 import app.sachnoi.feature.settings.SettingsScreen
@@ -109,6 +110,9 @@ object VoiceLabRoute
 
 @Serializable
 object HistoryRoute
+
+@Serializable
+object AiSettingsRoute
 
 @Serializable
 object StatsRoute
@@ -240,12 +244,14 @@ private fun SachNoiApp() {
                         onStats = { nav.navigate(StatsRoute) },
                         onVoiceSettings = { nav.navigate(SettingsRoute) },
                         onVoices = { nav.navigate(VoicesRoute) },
+                        onAiSettings = { nav.navigate(AiSettingsRoute) },
                     )
                 }
                 composable<ReaderRoute> {
                     ReaderScreen(
                         onBack = { nav.popBackStack() },
                         onOpenDictionary = { nav.navigate(BookDictionaryRoute(it)) },
+                        onOpenAiSettings = { nav.navigate(AiSettingsRoute) },
                     )
                 }
                 composable<PlayerRoute> {
@@ -260,10 +266,18 @@ private fun SachNoiApp() {
                     )
                 }
                 composable<BookDictionaryRoute> {
-                    BookDictionaryScreen(onBack = { nav.popBackStack() })
+                    BookDictionaryScreen(
+                        onBack = { nav.popBackStack() },
+                        onOpenAiSettings = { nav.navigate(AiSettingsRoute) },
+                    )
                 }
                 composable<ImportRoute> {
                     ImportScreen(onBack = { nav.popBackStack() }, onOpenBook = openBook)
+                }
+                composable<AiSettingsRoute> {
+                    SubScreen("Trợ lý AI (OpenRouter)", onBack = {
+                        nav.popBackStack()
+                    }) { AiSettingsScreen(it) }
                 }
                 composable<HistoryRoute> {
                     HistoryScreen(onBack = { nav.popBackStack() }, onOpenBook = openBook)
@@ -280,7 +294,9 @@ private fun SachNoiApp() {
                     SubScreen("Đo hiệu năng giọng", onBack = { nav.popBackStack() }) { VoiceLabScreen(it) }
                 }
                 composable<SettingsRoute> {
-                    SubScreen("Cài đặt giọng đọc", onBack = { nav.popBackStack() }) { SettingsScreen(it) }
+                    SubScreen("Cài đặt giọng đọc", onBack = {
+                        nav.popBackStack()
+                    }) { SettingsScreen(it, onOpenAi = { nav.navigate(AiSettingsRoute) }) }
                 }
             }
         }

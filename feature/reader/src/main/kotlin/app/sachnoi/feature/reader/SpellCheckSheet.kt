@@ -2,8 +2,6 @@ package app.sachnoi.feature.reader
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -12,29 +10,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import app.sachnoi.core.data.ai.OpenRouterClient
 import app.sachnoi.core.data.spellcheck.SpellFix
 import app.sachnoi.core.data.spellcheck.SpellFixes
 
@@ -47,8 +39,8 @@ internal fun SpellCheckSheet(
     spell: SpellCheckState,
     viewModel: ReaderViewModel,
     onClose: () -> Unit,
+    onOpenAiSettings: () -> Unit,
 ) {
-    var editingKey by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -61,11 +53,13 @@ internal fun SpellCheckSheet(
             style = MaterialTheme.typography.bodySmall,
         )
         when {
-            !spell.configured || editingKey ->
-                AiKeyForm(spell.configured, spell.model, spell.freeModels, onSave = { key, model ->
-                    viewModel.saveAiSettings(key, model)
-                    editingKey = false
-                }, onCancel = if (spell.configured) ({ editingKey = false }) else null)
+            !spell.configured -> {
+                Text(
+                    "Chưa có khoá OpenRouter. Nhập khoá và chọn model miễn phí trong Cài đặt AI.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Button(onClick = onOpenAiSettings) { Text("Mở cài đặt AI") }
+            }
             spell.running -> {
                 LinearProgressIndicator(progress = { spell.progress }, modifier = Modifier.fillMaxWidth())
                 Text(
@@ -94,7 +88,7 @@ internal fun SpellCheckSheet(
                             },
                         )
                     }
-                    TextButton(onClick = { editingKey = true }) { Text("Khoá API / model") }
+                    TextButton(onClick = onOpenAiSettings) { Text("Cài đặt AI") }
                 }
             }
         }
@@ -107,63 +101,6 @@ internal fun SpellCheckSheet(
             )
         }
         TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) { Text("Đóng") }
-    }
-}
-
-/** OpenRouter key and a free model, shared by the spelling check and the book dictionary. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun AiKeyForm(
-    configured: Boolean,
-    currentModel: String,
-    freeModels: List<String>,
-    onSave: (String, String) -> Unit,
-    onCancel: (() -> Unit)?,
-) {
-    var key by rememberSaveable { mutableStateOf("") }
-    var model by rememberSaveable { mutableStateOf(currentModel) }
-    Text(
-        "Tạo khoá API tại openrouter.ai/keys (đăng ký miễn phí) rồi dán vào đây. Khoá chỉ lưu trên máy này. " +
-            "App chỉ dùng các model miễn phí của OpenRouter (đuôi “:free”).",
-        style = MaterialTheme.typography.bodySmall,
-    )
-    OutlinedTextField(
-        value = key,
-        onValueChange = { key = it },
-        label = { Text(if (configured) "Khoá API mới (để trống: giữ khoá cũ)" else "Khoá API OpenRouter") },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Text("Model miễn phí", style = MaterialTheme.typography.labelLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        freeModels.forEach { m ->
-            FilterChip(
-                selected = m == model,
-                onClick = { model = m },
-                label = {
-                    Text(
-                        m.removeSuffix(OpenRouterClient.FREE_SUFFIX),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                },
-            )
-        }
-    }
-    OutlinedTextField(
-        value = model,
-        onValueChange = { model = it.trim() },
-        label = { Text("Hoặc nhập tên model “…:free”") },
-        singleLine = true,
-        isError = !OpenRouterClient.isFree(model),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(
-            onClick = { onSave(key, model) },
-            enabled = (key.isNotBlank() || configured) && OpenRouterClient.isFree(model),
-        ) { Text("Lưu") }
-        onCancel?.let { TextButton(onClick = it) { Text("Huỷ") } }
     }
 }
 

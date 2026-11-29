@@ -152,6 +152,8 @@ fun ReaderScreen(
     onBack: () -> Unit,
     /** Opens this book's dictionary (⋮ › Từ điển). */
     onOpenDictionary: (bookId: String) -> Unit = {},
+    /** Opens the OpenRouter settings (key, free model). */
+    onOpenAiSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
@@ -311,6 +313,8 @@ fun ReaderScreen(
                 .nestedScroll(hideOnScroll),
         ) {
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            val aiTask by viewModel.aiTask.collectAsStateWithLifecycle()
+            aiTask?.let { AiProgressBar(it) }
             ChapterNav(state, viewModel, colors)
             OcrBanner(state, viewModel)
             if (state.bilingualDetected && state.bilingualMode == null) {
@@ -380,7 +384,10 @@ fun ReaderScreen(
         Sheet.SPELL ->
             ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
                 val spell by viewModel.spell.collectAsStateWithLifecycle()
-                SpellCheckSheet(spell, viewModel, onClose = { sheet = Sheet.NONE })
+                SpellCheckSheet(spell, viewModel, onClose = { sheet = Sheet.NONE }, onOpenAiSettings = {
+                    sheet = Sheet.NONE
+                    onOpenAiSettings()
+                })
             }
         Sheet.BILINGUAL ->
             ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
