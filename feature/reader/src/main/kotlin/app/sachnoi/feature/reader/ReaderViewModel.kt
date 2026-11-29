@@ -17,6 +17,9 @@ import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.data.SentenceRepository
 import app.sachnoi.core.data.ocr.Ocr
 import app.sachnoi.core.data.ocr.OcrStatus
+import app.sachnoi.core.data.spellcheck.GeminiSpellChecker
+import app.sachnoi.core.data.spellcheck.SpellFix
+import app.sachnoi.core.data.spellcheck.SpellFixes
 import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.Bookmark
 import app.sachnoi.core.model.CheckpointReason
@@ -45,6 +48,23 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+
+/** Gemini spelling check of the current chapter (see [ReaderViewModel.startSpellCheck]). */
+data class SpellCheckState(
+    val running: Boolean = false,
+    val progress: Float = 0f,
+    /** Suggestions found, or null before a check finished. */
+    val fixes: List<SpellFix>? = null,
+    /** Indexes into [fixes] the user accepts. */
+    val selected: Set<Int> = emptySet(),
+    /** The chapter's paragraphs the suggestions refer to. */
+    val paragraphs: List<String> = emptyList(),
+    val error: String? = null,
+    val configured: Boolean = false,
+    val model: String = GeminiSpellChecker.DEFAULT_MODEL,
+    /** Number of fixes applied by the last "Áp dụng". */
+    val applied: Int? = null,
+)
 
 data class ReaderUiState(
     val bookTitle: String = "",
@@ -103,6 +123,7 @@ class ReaderViewModel
         private val settings: PlaybackSettingsRepository,
         private val readerSettings: ReaderSettingsRepository,
         private val audioCache: AudioCache,
+        private val spellChecker: GeminiSpellChecker,
         savedState: SavedStateHandle,
     ) : ViewModel() {
         val bookId: String = checkNotNull(savedState["bookId"]) { "bookId missing" }
@@ -222,6 +243,102 @@ class ReaderViewModel
             viewModelScope.launch { repository.saveEdit(bookId, _state.value.chapterIndex, text) }
 
         fun revertEdit() = viewModelScope.launch { repository.revertEdit(bookId, _state.value.chapterIndex) }
+
+        private val _spell = MutableStateFlow(SpellCheckState())
+        val spell: StateFlow<SpellCheckState> = _spell.asStateFlow()
+        private var spellJob: Job? = null
+
+        /** Opens the spelling check: shows whether a Gemini key is set, without sending anything yet. */
+        fun openSpellCheck() {
+            if (_spell.value.running) return
+            _spell.value = SpellCheckState(configured = spellChecker.isConfigured, model = spellChecker.model)
+        }
+
+        fun saveGeminiSettings(
+            apiKey: String,
+            model: String,
+        ) {
+            if (apiKey.isNotBlank()) spellChecker.apiKey = apiKey
+            spellChecker.model = model
+            _spell.update { it.copy(configured = spellChecker.isConfigured, model = spellChecker.model, error = null) }
+        }
+
+        /** Sends the current chapter to Gemini and lists its suggestions, all selected. */
+        fun startSpellCheck() {
+            spellJob?.cancel()
+            spellJob =
+                viewModelScope.launch {
+                    _spell.update { it.copy(running = true, progress = 0f, fixes = null, error = null, applied = null) }
+                    try {
+                        val paragraphs = repository.chapterText(bookId, _state.value.chapterIndex).lines()
+                        val fixes = spellChecker.check(paragraphs) { p -> _spell.update { it.copy(progress = p) } }
+                        _spell.update {
+                            it.copy(
+                                running = false,
+                                fixes = fixes,
+                                paragraphs = paragraphs,
+                                selected = fixes.indices.toSet(),
+                            )
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        _spell.update { it.copy(running = false) }
+                        throw e
+                    } catch (e: Exception) {
+                        _spell.update { it.copy(running = false, error = e.message ?: e.javaClass.simpleName) }
+                    }
+                }
+        }
+
+        fun cancelSpellCheck() {
+            spellJob?.cancel()
+            _spell.update { it.copy(running = false) }
+        }
+
+        fun toggleFix(index: Int) =
+            _spell.update { s ->
+                s.copy(
+                    selected =
+                        if (index in
+                            s.selected
+                        ) {
+                            s.selected - index
+                        } else {
+                            s.selected + index
+                        },
+                )
+            }
+
+        fun selectAllFixes(all: Boolean) =
+            _spell.update { s ->
+                s.copy(
+                    selected =
+                        if (all) {
+                            s.fixes
+                                .orEmpty()
+                                .indices
+                                .toSet()
+                        } else {
+                            emptySet()
+                        },
+                )
+            }
+
+        /** Applies the accepted suggestions as a correction of this chapter (undo: "Sửa chữ chương này" › khôi phục). */
+        fun applyFixes() {
+            val s = _spell.value
+            val fixes = s.fixes ?: return
+            val accepted = fixes.filterIndexed { i, _ -> i in s.selected }
+            if (accepted.isEmpty()) return
+            viewModelScope.launch {
+                val chapter = _state.value.chapterIndex
+                if (repository.chapterText(bookId, chapter).lines() != s.paragraphs) {
+                    _spell.update { it.copy(error = "Chữ của chương đã đổi từ lúc kiểm tra. Hãy kiểm tra lại.") }
+                    return@launch
+                }
+                repository.saveEdit(bookId, chapter, SpellFixes.apply(s.paragraphs, accepted).joinToString("\n"))
+                _spell.update { it.copy(fixes = null, selected = emptySet(), applied = accepted.size) }
+            }
+        }
 
         /** Renders this chapter, or from it to the end of the book, the next time the phone charges. */
         fun prerender(wholeBook: Boolean) {

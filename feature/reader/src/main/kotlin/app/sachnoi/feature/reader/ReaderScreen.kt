@@ -186,6 +186,15 @@ fun ReaderScreen(
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text("Soát chính tả (Gemini)") },
+                                enabled = !state.loading && state.sentences.isNotEmpty(),
+                                onClick = {
+                                    menu = false
+                                    viewModel.openSpellCheck()
+                                    sheet = Sheet.SPELL
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Sửa chữ chương này") },
                                 enabled = !state.loading,
                                 onClick = {
@@ -255,6 +264,11 @@ fun ReaderScreen(
             ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
                 PrerenderOptions(state, viewModel)
             }
+        Sheet.SPELL ->
+            ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
+                val spell by viewModel.spell.collectAsStateWithLifecycle()
+                SpellCheckSheet(spell, viewModel, onClose = { sheet = Sheet.NONE })
+            }
         Sheet.NONE -> Unit
     }
     if (editing) EditChapterDialog(state, viewModel, onClose = { editing = false })
@@ -264,7 +278,7 @@ fun ReaderScreen(
 private const val FOLLOW_MARGIN_DP = 48
 private const val FOLLOW_BOTTOM_FRACTION = 0.75f
 
-private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER, OCR }
+private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER, OCR, SPELL }
 
 /** Scanned PDF: offer OCR, then show its progress until the pages are recognised. */
 @androidx.annotation.OptIn(UnstableApi::class)
