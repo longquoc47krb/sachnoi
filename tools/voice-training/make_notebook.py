@@ -77,6 +77,7 @@ BASE_CKPT = f"{BASE_DIR}/vais1000-medium.ckpt"
 BASE_CONFIG = f"{BASE_DIR}/vais1000-config.json"
 EXPORT_DIR = f"{DRIVE_DIR}/export"
 SAMPLE_RATE = 22050
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 print("Giọng:", VOICE_NAME)
 """, title="1")
 
@@ -190,6 +191,11 @@ else:
             traceback.print_exc()
         torch.cuda.empty_cache()
     print(f"Xong {ok} file, lỗi {failed}. Giọng đã tách nằm trong {VOCALS_DIR}: nghe thử vài file rồi chạy bước 4.")
+    # Free the GPU for Whisper (step 4) and training (step 6).
+    import gc
+    del model
+    gc.collect()
+    torch.cuda.empty_cache()
 """, title="3b")
 
 md(r"""
@@ -268,7 +274,16 @@ if not os.path.isfile(CSV_PATH):
     if not files:
         raise SystemExit(f"Chưa có audio trong {SOURCE_DIR}" + (" (chạy bước 3b trước)" if TACH_NHAC_NEN else ""))
     # Whisper on PyTorch (Transformers): matches Colab's CUDA, unlike faster-whisper's CTranslate2 build.
-    import torch
+    import gc, torch
+    # Models left on the GPU by earlier cells (Demucs) or failed runs would leave Whisper no room.
+    for leftover in ("model", "whisper", "asr", "tts"):
+        globals().pop(leftover, None)
+    gc.collect()
+    torch.cuda.empty_cache()
+    free, total = torch.cuda.mem_get_info()
+    print(f"GPU trống {free / 2**30:.1f}/{total / 2**30:.1f} GB")
+    if free < 6 * 2**30:
+        print("⚠ GPU còn ít bộ nhớ: nếu lỗi hết bộ nhớ, chọn Runtime → Restart session rồi chạy ô 1, 2, 4.")
     from transformers import pipeline
     asr = pipeline(
         "automatic-speech-recognition",
@@ -276,6 +291,7 @@ if not os.path.isfile(CSV_PATH):
         torch_dtype=torch.float16,
         device="cuda:0",
     )
+    ASR_BATCH = 4  # 30 s chunks transcribed together; halves itself when the GPU runs out of memory
     # Saved file by file: a disconnect only loses the file being transcribed.
     partial = CSV_PATH + ".partial"
     done_list = f"{DATASET_DIR}/.done-files.txt"
@@ -288,13 +304,24 @@ if not os.path.isfile(CSV_PATH):
             continue
         audio, _ = librosa.load(path, sr=SAMPLE_RATE, mono=True)
         audio16 = librosa.resample(audio, orig_sr=SAMPLE_RATE, target_sr=16000).astype(np.float32)
-        result = asr(
-            {"raw": audio16, "sampling_rate": 16000},
-            chunk_length_s=30,
-            batch_size=8,
-            return_timestamps=True,
-            generate_kwargs={"language": "vi", "task": "transcribe"},
-        )
+        result, batch = None, ASR_BATCH
+        while result is None:
+            try:
+                result = asr(
+                    {"raw": audio16, "sampling_rate": 16000},
+                    chunk_length_s=30,
+                    batch_size=batch,
+                    return_timestamps=True,
+                    generate_kwargs={"language": "vi", "task": "transcribe"},
+                )
+            except torch.cuda.OutOfMemoryError:
+                # Fewer 30 s chunks at a time: slower, same result.
+                gc.collect()
+                torch.cuda.empty_cache()
+                if batch == 1:
+                    raise
+                batch = max(1, batch // 2)
+                print(f"  hết bộ nhớ GPU, thử lại với batch {batch}", flush=True)
         rows = []
         for chunk in result["chunks"]:
             start, end = chunk["timestamp"]
