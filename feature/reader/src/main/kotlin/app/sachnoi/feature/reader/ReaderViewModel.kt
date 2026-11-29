@@ -32,6 +32,9 @@ import app.sachnoi.ocr.OcrLanguageData
 import app.sachnoi.ocr.OcrModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +42,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 data class ReaderUiState(
@@ -103,6 +108,14 @@ class ReaderViewModel
 
         private var chapterCount = 0
         private var controller: MediaController? = null
+        private val controllerReady = CompletableDeferred<MediaController?>()
+
+        /** Until the opening chapter is shown, the player must not move the view (see [follow]). */
+        private var restored = false
+        private var loadJob: Job? = null
+
+        /** First sentence of the paragraph at the top of the screen, while not listening. */
+        private var viewedSentence: Int? = null
 
         init {
             viewModelScope.launch {
@@ -117,8 +130,10 @@ class ReaderViewModel
                             toc = repository.toc(bookId),
                         )
                     }
-                    val start = repository.position(bookId) ?: ReadingPosition(firstChapterWithText(), 0)
-                    loadChapter(start.chapterIndex, highlight = start.sentenceIndex)
+                    val start = restorePosition()
+                    loadChapter(start.chapterIndex, highlight = start.sentenceIndex, stopPlayback = false).join()
+                    restored = true
+                    controller?.let(::follow)
                 } catch (e: Exception) {
                     Log.e(TAG, "open failed", e)
                     _state.update { it.copy(loading = false, message = "Không mở được sách: ${e.message}") }
@@ -231,7 +246,41 @@ class ReaderViewModel
                     ) = follow(player)
                 },
             )
+            controllerReady.complete(c)
             follow(c)
+        }
+
+        /**
+         * Where to open: the sentence the player is reading now if it is reading this book (the
+         * saved position may lag a sentence behind), otherwise the saved position.
+         */
+        private suspend fun restorePosition(): ReadingPosition {
+            val c = withTimeoutOrNull(CONTROLLER_WAIT_MS) { controllerReady.await() }
+            val live = c?.let { SentenceId.parse(it.currentMediaItem?.mediaId) }?.takeIf { it.bookId == bookId }
+            if (live != null && c.playWhenReady) return ReadingPosition(live.chapter, live.sentence)
+            return repository.position(bookId) ?: ReadingPosition(firstChapterWithText(), 0)
+        }
+
+        private fun playingThisBook(): Boolean =
+            controller?.let { c ->
+                c.playWhenReady && SentenceId.parse(c.currentMediaItem?.mediaId)?.bookId == bookId
+            } ==
+                true
+
+        /** The screen scrolled to paragraph [paragraph] of the current chapter. */
+        fun onViewedParagraph(paragraph: Int) {
+            if (!restored || playingThisBook()) return
+            viewedSentence = _state.value.paragraphStarts.getOrNull(paragraph)
+        }
+
+        /** Leaving the reader: remember where the reader was looking, unless the player is reading this book. */
+        fun onLeave() {
+            val sentence = viewedSentence ?: return
+            if (!restored || playingThisBook()) return
+            val chapter = _state.value.chapterIndex
+            viewModelScope.launch {
+                withContext(NonCancellable) { repository.savePosition(bookId, ReadingPosition(chapter, sentence)) }
+            }
         }
 
         /** Mirrors the service: highlight, play state, and the chapter it moved on to. */
@@ -242,7 +291,8 @@ class ReaderViewModel
                 return
             }
             val playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED
-            if (id.chapter != _state.value.chapterIndex && !_state.value.loading) {
+            if (playing) viewedSentence = null
+            if (restored && playing && id.chapter != _state.value.chapterIndex && !_state.value.loading) {
                 loadChapter(id.chapter, highlight = id.sentence, stopPlayback = false)
             }
             _state.update {
@@ -273,39 +323,43 @@ class ReaderViewModel
             index: Int,
             highlight: Int = -1,
             stopPlayback: Boolean = true,
-        ) {
-            if (index !in 0 until chapterCount) return
-            viewModelScope.launch {
-                _state.update { it.copy(loading = true) }
-                val chapter =
-                    try {
-                        sentenceRepository.chapter(bookId, index)
-                    } catch (e: Exception) {
-                        Log.e(TAG, "chapter $index failed", e)
-                        null
+        ): Job {
+            if (index !in 0 until chapterCount) return Job().apply { complete() }
+            // Only the newest request may change the screen: two loads finishing out of order showed the wrong chapter.
+            loadJob?.cancel()
+            viewedSentence = null
+            return viewModelScope
+                .launch {
+                    _state.update { it.copy(loading = true) }
+                    val chapter =
+                        try {
+                            sentenceRepository.chapter(bookId, index)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "chapter $index failed", e)
+                            null
+                        }
+                    val sentences = chapter?.sentences.orEmpty()
+                    if (stopPlayback) {
+                        controller?.takeIf { SentenceId.parse(it.currentMediaItem?.mediaId)?.bookId == bookId }?.run {
+                            stop()
+                            clearMediaItems()
+                        }
                     }
-                val sentences = chapter?.sentences.orEmpty()
-                if (stopPlayback) {
-                    controller?.takeIf { SentenceId.parse(it.currentMediaItem?.mediaId)?.bookId == bookId }?.run {
-                        stop()
-                        clearMediaItems()
+                    val current = highlight.takeIf { it in sentences.indices } ?: -1
+                    _state.update {
+                        it.copy(
+                            chapterIndex = index,
+                            sentences = sentences,
+                            paragraphStarts = chapter?.paragraphStarts.orEmpty(),
+                            heading = chapter?.let { c -> headingOf(index, c.sentences, c.paragraphStarts) },
+                            currentSentence = current,
+                            loading = false,
+                            message = if (sentences.isEmpty() && !it.scanned) NO_TEXT_MESSAGE else null,
+                            chapterEdited = repository.hasEdit(bookId, index),
+                        )
                     }
-                }
-                val current = highlight.takeIf { it in sentences.indices } ?: -1
-                _state.update {
-                    it.copy(
-                        chapterIndex = index,
-                        sentences = sentences,
-                        paragraphStarts = chapter?.paragraphStarts.orEmpty(),
-                        heading = chapter?.let { c -> headingOf(index, c.sentences, c.paragraphStarts) },
-                        currentSentence = current,
-                        loading = false,
-                        message = if (sentences.isEmpty() && !it.scanned) NO_TEXT_MESSAGE else null,
-                        chapterEdited = repository.hasEdit(bookId, index),
-                    )
-                }
-                if (stopPlayback) repository.savePosition(bookId, ReadingPosition(index, current.coerceAtLeast(0)))
-            }
+                    if (stopPlayback) repository.savePosition(bookId, ReadingPosition(index, current.coerceAtLeast(0)))
+                }.also { loadJob = it }
         }
 
         private fun headingOf(
@@ -358,7 +412,9 @@ class ReaderViewModel
             val ours = SentenceId.parse(c.currentMediaItem?.mediaId)?.bookId == bookId
             when {
                 ours && c.playWhenReady -> c.pause()
-                ours && c.playbackState != Player.STATE_ENDED -> c.play()
+                ours &&
+                    c.playbackState != Player.STATE_ENDED &&
+                    SentenceId.parse(c.currentMediaItem?.mediaId)?.chapter == _state.value.chapterIndex -> c.play()
                 else -> playFrom(_state.value.currentSentence.coerceAtLeast(0))
             }
         }
@@ -410,6 +466,7 @@ class ReaderViewModel
             const val MAX_FRONT_MATTER = 5
             const val EPSILON = 0.01f
             val QUICK_SPEEDS = listOf(0.8f, 1f, 1.2f, 1.5f, 2f, 2.5f, 3f)
+            const val CONTROLLER_WAIT_MS = 2_000L
             const val NO_TEXT_MESSAGE = "Chương này không có chữ để đọc (có thể là trang ảnh hoặc PDF scan)."
         }
     }

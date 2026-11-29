@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,6 +78,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import app.sachnoi.core.data.ReaderSettingsRepository
@@ -123,6 +128,12 @@ fun ReaderScreen(
     }
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) viewModel.onLeave() }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val colors = readerColors(state.readerPrefs.theme)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -188,7 +199,12 @@ fun ReaderScreen(
             state.message?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
             }
-            ChapterText(state, colors, onTapSentence = viewModel::playFrom)
+            ChapterText(
+                state,
+                colors,
+                onTapSentence = viewModel::playFrom,
+                onViewedParagraph = viewModel::onViewedParagraph,
+            )
         }
     }
 
@@ -499,6 +515,7 @@ private fun ChapterText(
     state: ReaderUiState,
     colors: ReaderColors,
     onTapSentence: (Int) -> Unit,
+    onViewedParagraph: (Int) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val layout = pageLayout(maxWidth)
@@ -512,6 +529,10 @@ private fun ChapterText(
             remember(state.currentSentence, starts) {
                 if (state.currentSentence < 0) -1 else starts.indexOfLast { it <= state.currentSentence }
             }
+        LaunchedEffect(listState, state.chapterIndex) {
+            snapshotFlow { listState.firstVisibleItemIndex }
+                .collect { onViewedParagraph((it - itemOffset).coerceAtLeast(0)) }
+        }
         // Text layout of each visible paragraph, to find the line of the sentence being read.
         val layouts = remember(state.chapterIndex) { HashMap<Int, TextLayoutResult>() }
         val density = LocalDensity.current
