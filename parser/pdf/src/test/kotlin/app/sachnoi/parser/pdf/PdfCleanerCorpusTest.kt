@@ -1,7 +1,6 @@
 package app.sachnoi.parser.pdf
 
 import org.apache.pdfbox.pdmodel.PDDocument
-import org.apache.pdfbox.text.PDFTextStripper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -16,20 +15,17 @@ import java.io.File
 class PdfCleanerCorpusTest {
     private val dir = System.getProperty("testdata.dir")?.let { File(it, "pdf") }
 
+    /** Pages as [PdfParser] produces them: glyph capture, [PdfLayout], document-level body size. */
     private fun pages(
         file: File,
         range: IntRange,
     ): List<String> =
         PDDocument.load(file).use { doc ->
+            val step = maxOf(1, doc.numberOfPages / 12)
+            val sample = (0 until doc.numberOfPages step step).take(12)
+            val body = PdfLayout.bodySize(sample.flatMap { DesktopLayoutStripper().page(doc, it).lines })
             range.filter { it < doc.numberOfPages }.map { i ->
-                PDFTextStripper()
-                    .apply {
-                        startPage = i + 1
-                        endPage = i + 1
-                        lineSeparator = NEWLINE
-                        paragraphEnd = PdfTextCleaner.PARAGRAPH_END.toString() + NEWLINE
-                        pageEnd = ""
-                    }.getText(doc)
+                PdfLayout.text(DesktopLayoutStripper().page(doc, i), body)
             }
         }
 
@@ -64,12 +60,17 @@ class PdfCleanerCorpusTest {
 
     @Test
     fun `two column report keeps text and drops page furniture`() {
-        val lines = PdfTextCleaner.clean(pages(pdf("02-"), 0 until 3)).lines()
+        val text = PdfTextCleaner.clean(pages(pdf("02-"), 0 until 4))
+        val lines = text.lines()
         println("02: ${lines.size} paragraphs; sample: ${lines.take(5).map { it.take(90) }}")
-        assertTrue(lines.size > 20)
-    }
-
-    private companion object {
-        val NEWLINE: String = Char(10).toString()
+        assertTrue(lines.size > 15)
+        // A footnote printed mid-paragraph is dropped and the paragraph joined across it.
+        assertTrue("91.8% among those aged 16–17 years" in text)
+        assertTrue("issued an interim recommendation" !in text)
+        // Superscript note markers are gone from author names.
+        assertTrue("Madeleine R. Valier, MPH;" in text)
+        // Table rows are not read.
+        assertTrue("59,502 52.9" !in text && "Unweighted" !in text)
+        assertTrue("Discussion" in lines)
     }
 }

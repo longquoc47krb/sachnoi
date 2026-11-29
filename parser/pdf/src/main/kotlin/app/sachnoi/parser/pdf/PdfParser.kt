@@ -5,6 +5,7 @@ import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.BookMetadata
 import app.sachnoi.core.model.TocEntry
 import app.sachnoi.parser.api.BookParser
+import app.sachnoi.parser.api.PagedBook
 import app.sachnoi.parser.api.ParsedBook
 import app.sachnoi.parser.api.UnsupportedBookException
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -13,7 +14,6 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineNode
-import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.File
 import java.io.IOException
 
@@ -22,7 +22,9 @@ import java.io.IOException
  *
  * Chapters come from the PDF outline (bookmarks). Without an outline the book is cut
  * into [pagesPerChunk]-page chunks. Lines inside a paragraph are joined so sentences
- * are not split at visual line breaks. Scanned PDFs yield empty text (OCR is Phase 3).
+ * are not split at visual line breaks. Page layout (columns, footnotes, tables, figure labels)
+ * is handled by [PdfLayout]. Scanned pages yield no text here; the app OCRs them through
+ * [PagedBook].
  */
 class PdfParser(
     context: Context,
@@ -56,7 +58,8 @@ private class PdfBook(
     private val document: PDDocument,
     fallbackTitle: String,
     pagesPerChunk: Int,
-) : ParsedBook {
+) : ParsedBook,
+    PagedBook {
     /** 0-based [first, last] page range of each chapter. */
     private val ranges: List<IntRange>
 
@@ -91,9 +94,18 @@ private class PdfBook(
         }
     }
 
-    override suspend fun chapterText(chapterIndex: Int): String {
+    override val pageCount: Int get() = document.numberOfPages
+
+    override fun pagesOf(chapterIndex: Int): IntRange = ranges[chapterIndex]
+
+    override suspend fun chapterText(chapterIndex: Int): String = chapterText(chapterIndex) { pageText(it) }
+
+    override suspend fun chapterText(
+        chapterIndex: Int,
+        pageText: suspend (pageIndex: Int) -> String,
+    ): String {
         val range = ranges[chapterIndex]
-        val pages = range.map(::pageText)
+        val pages = range.map { pageText(it) }
         // Too few pages to see a running header repeat: borrow neighbours for the statistics only.
         val context =
             if (range.count() >= MIN_PAGES_FOR_HEADERS) {
@@ -101,23 +113,29 @@ private class PdfBook(
             } else {
                 val before = (range.first - CONTEXT_PAGES).coerceAtLeast(0) until range.first
                 val after = (range.last + 1)..minOf(range.last + CONTEXT_PAGES, document.numberOfPages - 1)
-                (before + after).map(::pageText)
+                (before + after).map { pageText(it) }
             }
         return PdfTextCleaner.clean(pages, context)
     }
 
-    /** One page with line breaks between lines and [PdfTextCleaner.PARAGRAPH_END] after paragraphs. */
-    private fun pageText(pageIndex: Int): String =
-        synchronized(document) {
-            PDFTextStripper()
-                .apply {
-                    startPage = pageIndex + 1
-                    endPage = pageIndex + 1
-                    lineSeparator = NEWLINE
-                    paragraphEnd = PdfTextCleaner.PARAGRAPH_END.toString() + NEWLINE
-                    pageEnd = ""
-                }.getText(document)
-        }
+    /**
+     * Size of the body text, sampled over up to [BODY_SAMPLE_PAGES] pages spread through the
+     * book: a page that is mostly table or notes would mislead [PdfLayout] on its own.
+     */
+    private val bodySize: Float by lazy {
+        val step = maxOf(1, pageCount / BODY_SAMPLE_PAGES)
+        val sample = (0 until pageCount step step).take(BODY_SAMPLE_PAGES)
+        PdfLayout.bodySize(sample.flatMap { layout(it).lines })
+    }
+
+    private fun layout(pageIndex: Int): LayoutPage =
+        synchronized(document) { LayoutStripper().page(document, pageIndex) }
+
+    /** One page in reading order (see [PdfLayout]), in the line format [PdfTextCleaner] reads. */
+    override suspend fun pageText(pageIndex: Int): String {
+        val page = layout(pageIndex)
+        return PdfLayout.text(page, bodySize.takeIf { it > 0 } ?: PdfLayout.bodySize(page.lines))
+    }
 
     override fun close() = document.close()
 
@@ -150,6 +168,6 @@ private class PdfBook(
         const val MAX_TOC_DEPTH = 3
         const val MIN_PAGES_FOR_HEADERS = 6
         const val CONTEXT_PAGES = 3
-        val NEWLINE: String = Char(10).toString()
+        const val BODY_SAMPLE_PAGES = 12
     }
 }
