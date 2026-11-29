@@ -27,6 +27,7 @@ import app.sachnoi.core.model.TocEntry
 import app.sachnoi.parser.api.PagedBook
 import app.sachnoi.parser.api.ParsedBook
 import app.sachnoi.parser.pdf.PdfTextCleaner
+import app.sachnoi.text.normalizer.ChapterTitles
 import app.sachnoi.text.normalizer.UnicodeNormalizer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -148,29 +149,35 @@ class LibraryRepository
             chapter: Int,
         ): String =
             withContext(io) {
-                overrides.edit(bookId, chapter) ?: textStore.read(bookId, chapter) ?: run {
-                    val raw =
-                        sessionMutex.withLock {
-                            val book = session(bookId)
-                            if (book is PagedBook && overrides.ocrPageCount(bookId) > 0) {
-                                // OCR replaces the pages it covers; the rest keep their text layer.
-                                book.chapterText(chapter) { page ->
-                                    overrides.ocrPage(bookId, page) ?: book.pageText(page)
+                // A hand edit is the reader's own text: shown as written.
+                overrides.edit(bookId, chapter)?.let { return@withContext it }
+                val title = bookDao.chapters(bookId).getOrNull(chapter)?.title
+                val text =
+                    textStore.read(bookId, chapter) ?: run {
+                        val raw =
+                            sessionMutex.withLock {
+                                val book = session(bookId)
+                                if (book is PagedBook && overrides.ocrPageCount(bookId) > 0) {
+                                    // OCR replaces the pages it covers; the rest keep their text layer.
+                                    book.chapterText(chapter) { page ->
+                                        overrides.ocrPage(bookId, page) ?: book.pageText(page)
+                                    }
+                                } else {
+                                    book.chapterText(chapter)
                                 }
-                            } else {
-                                book.chapterText(chapter)
                             }
-                        }
-                    val clean =
-                        raw
-                            .lineSequence()
-                            .map(
-                                UnicodeNormalizer::normalize,
-                            ).filter { it.isNotEmpty() }
-                            .joinToString(LINE_BREAK)
-                    textStore.write(bookId, chapter, clean)
-                    clean
-                }
+                        val clean =
+                            raw
+                                .lineSequence()
+                                .map(
+                                    UnicodeNormalizer::normalize,
+                                ).filter { it.isNotEmpty() }
+                                .joinToString(LINE_BREAK)
+                        textStore.write(bookId, chapter, clean)
+                        clean
+                    }
+                // The title on a line of its own: shown as the heading, read with a pause after it.
+                ChapterTitles.separate(text, title)
             }
 
         /** Extracts every chapter in the background (slow formats such as PDF); progress in [preparation]. */
