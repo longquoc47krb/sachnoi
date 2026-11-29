@@ -64,3 +64,19 @@ Notebook được sinh từ [`make_notebook.py`](make_notebook.py). Sửa file n
 ```bash
 python tools/voice-training/make_notebook.py
 ```
+
+## Dùng giọng Piper có sẵn trên mạng
+
+App chỉ đọc đúng thanh điệu với giọng dùng âm vị espeak `vi` **có số thanh điệu** (2, 4, 5, 6 trong `tokens.txt`/`phoneme_id_map`), như `vi_VN-vais1000-medium`. Nơi tìm:
+
+- Giọng chính thức: <https://huggingface.co/rhasspy/piper-voices/tree/main/vi/vi_VN> (nghe thử: <https://rhasspy.github.io/piper-samples/>). Trong 3 giọng tiếng Việt, chỉ **vais1000** dùng được; `vivos` và `25hours_single` thiếu số thanh điệu.
+- Cộng đồng trên Hugging Face: tìm "piper vietnamese" / "piper vi_VN". **Đọc MODEL_CARD/README để biết giấy phép và nguồn dữ liệu train** trước khi dùng, nhất là khi phát hành app.
+
+Chuyển sang file nhập được vào app:
+
+```bash
+pip install onnx
+python tools/voice-training/piper_to_sachnoi.py duong/dan/vi_VN-ten-giong-medium.onnx
+```
+
+Script đọc `.onnx.json` đi kèm, thêm metadata sherpa-onnx, tạo `tokens.txt`, kiểm tra số thanh điệu và tạo `.zip` cạnh model. Giọng đã chuyển sẵn cho sherpa-onnx (thư mục `vits-piper-…` có `tokens.txt`) cũng dùng được lệnh này.
