@@ -58,10 +58,14 @@ MAX_EPOCHS = 1500  #@param {type:"integer"}
 BATCH_SIZE = 16  #@param {type:"integer"}
 #@markdown Model Whisper để chép lời tự động (large-v3 chính xác nhất cho tiếng Việt):
 WHISPER_MODEL = "large-v3"  #@param ["large-v3", "medium", "small"]
+#@markdown Audio có nhạc nền / tiếng ồn: tách lấy riêng giọng nói trước khi chép lời (Demucs, bước 3b):
+TACH_NHAC_NEN = False  #@param {type:"boolean"}
 
 import os, re
 VOICE_NAME = re.sub(r"[^a-z0-9-]+", "-", VOICE_NAME.lower()).strip("-") or "giong-cua-toi"
 RAW_DIR = f"{DRIVE_DIR}/raw"
+VOCALS_DIR = f"{DRIVE_DIR}/raw-vocals"          # voice separated from music (step 3b)
+SOURCE_DIR = VOCALS_DIR if TACH_NHAC_NEN else RAW_DIR
 DATASET_DIR = f"{DRIVE_DIR}/dataset"
 WAVS_DIR = f"{DATASET_DIR}/wavs"
 CSV_PATH = f"{DATASET_DIR}/metadata.csv"
@@ -86,7 +90,7 @@ print("GPU:", gpu.stdout.strip())
 
 from google.colab import drive
 drive.mount("/content/drive")
-for d in (RAW_DIR, WAVS_DIR, RUN_DIR, BASE_DIR, EXPORT_DIR, CACHE_DIR):
+for d in (RAW_DIR, VOCALS_DIR, WAVS_DIR, RUN_DIR, BASE_DIR, EXPORT_DIR, CACHE_DIR):
     os.makedirs(d, exist_ok=True)
 print("Thư mục làm việc:", DRIVE_DIR)
 """, title="2")
@@ -102,15 +106,52 @@ code(r"""
 !bash ./build_monotonic_align.sh
 !python3 setup.py -q build_ext --inplace
 !python3 -m pip install -q faster-whisper soundfile librosa onnx sherpa-onnx
+if TACH_NHAC_NEN:
+    !python3 -m pip install -q "audio-separator[gpu]"
 %cd /content
 !python3 -m piper.train fit --help > /dev/null && echo "✓ Piper train sẵn sàng"
 """, title="3")
+
+code(r"""
+#@title 3b. Tách giọng khỏi nhạc nền (khi bật TACH_NHAC_NEN) { display-mode: "form" }
+#@markdown Demucs `htdemucs_ft` (MIT) tách mỗi file trong `raw/` thành giọng nói và phần còn lại;
+#@markdown chỉ giữ giọng, lưu vào `raw-vocals/` trên Drive (file đã tách thì bỏ qua). Khoảng 1/10 thời lượng audio trên T4.
+#@markdown Giọng tách ra còn dư âm nhạc ở đoạn nhạc to: hãy nghe thử vài file trước khi train.
+import glob, shutil, subprocess
+AUDIO_EXT = (".wav", ".mp3", ".m4a", ".flac", ".ogg", ".aac", ".mp4")
+if not TACH_NHAC_NEN:
+    print("Bỏ qua: TACH_NHAC_NEN đang tắt (ô 1).")
+else:
+    files = sorted(f for f in glob.glob(f"{SOURCE_DIR}/**/*", recursive=True) if f.lower().endswith(AUDIO_EXT))
+    if not files:
+        raise SystemExit(f"Chưa có audio trong {SOURCE_DIR}" + (" (chạy bước 3b trước)" if TACH_NHAC_NEN else ""))
+    out_tmp = "/content/separated"
+    for path in files:
+        stem = os.path.splitext(os.path.basename(path))[0]
+        target = f"{VOCALS_DIR}/{stem}.wav"
+        if os.path.isfile(target):
+            continue
+        shutil.rmtree(out_tmp, ignore_errors=True)
+        os.makedirs(out_tmp)
+        r = subprocess.run(
+            ["audio-separator", path, "--model_filename", "htdemucs_ft.yaml",
+             "--single_stem", "Vocals", "--output_format", "WAV", "--output_dir", out_tmp],
+            capture_output=True, text=True,
+        )
+        produced = glob.glob(f"{out_tmp}/*.wav")
+        if r.returncode != 0 or not produced:
+            print(f"✗ {stem}: tách không được:", r.stderr[-800:])
+            continue
+        shutil.copy(produced[0], target)
+        print(f"✓ {stem}")
+    print(f"Giọng đã tách nằm trong {VOCALS_DIR}. Nghe thử vài file rồi chạy bước 4.")
+""", title="3b")
 
 md(r"""
 ## Bước 4 — Chuẩn bị dữ liệu
 
 - Nếu `dataset/metadata.csv` **đã có**, ô này chỉ kiểm tra, không làm lại.
-- Nếu chưa có: Whisper chép lời các file trong `raw/`, cắt thành câu dài 1–15 giây, đổi sang 22 050 Hz mono.
+- Nếu chưa có: Whisper chép lời các file trong `raw/` (hoặc `raw-vocals/` khi bật tách nhạc nền), cắt thành câu dài 1–15 giây, đổi sang 22 050 Hz mono.
 - **Sau khi chạy xong, mở `SachNoi-voice/dataset/metadata.csv` trên Drive và sửa lời sai** (giữ định dạng `ten_file.wav|Lời đọc`), rồi chạy lại ô này để kiểm tra.
 
 Số được đổi ra chữ ("1915" → "một nghìn chín trăm mười lăm") giống cách app đọc. Dòng có chữ viết tắt, ký hiệu lạ sẽ được liệt kê để bạn sửa tay.

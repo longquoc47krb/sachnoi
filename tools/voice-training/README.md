@@ -16,6 +16,12 @@ Notebook [`SachNoi_voice_training.ipynb`](SachNoi_voice_training.ipynb) train ti
 - Chép file (wav/mp3/m4a/flac) vào Google Drive: `MyDrive/SachNoi-voice/raw/`.
 - Đã có đoạn cắt sẵn kèm lời? Chép vào `MyDrive/SachNoi-voice/dataset/wavs/` và tạo `dataset/metadata.csv`, mỗi dòng `ten_file.wav|Lời đọc` (không có dòng tiêu đề).
 
+## Audio có nhạc nền
+
+Bật **TACH_NHAC_NEN** ở ô 1 rồi chạy ô 3b: Demucs (`htdemucs_ft`, giấy phép MIT, qua thư viện `audio-separator`) tách giọng nói khỏi nhạc và tiếng ồn, lưu vào `MyDrive/SachNoi-voice/raw-vocals/`; ô 4 dùng thư mục này thay cho `raw/`.
+
+Giọng tách ra thường còn chút dư âm nhạc và hơi méo ở đoạn nhạc to, nên giọng train ra kém hơn khi dùng bản thu sạch. Nghe thử vài file trong `raw-vocals/`; đoạn nào còn nhạc rõ thì xoá dòng tương ứng trong `metadata.csv` sau bước 4.
+
 ## Các bước trong notebook
 
 | Ô | Việc | Thời gian |
@@ -23,6 +29,7 @@ Notebook [`SachNoi_voice_training.ipynb`](SachNoi_voice_training.ipynb) train ti
 | 1 | Cấu hình: tên giọng, số epoch, batch size | — |
 | 2 | Kiểm tra GPU, kết nối Drive | 1 phút |
 | 3 | Cài Piper train (piper1-gpl), Whisper, sherpa-onnx | 5–10 phút/phiên |
+| 3b | *(tuỳ chọn)* Tách giọng khỏi nhạc nền bằng Demucs → `raw-vocals/` | ~1/10 thời lượng audio |
 | 4 | Whisper chép lời, cắt câu 1–15 giây, đổi số ra chữ, kiểm tra lời | ~1/5 thời lượng audio |
 | 5 | Tải checkpoint gốc VAIS-1000 (849 MB, lưu trên Drive) | 1 lần |
 | 6 | Train | nhiều giờ |
