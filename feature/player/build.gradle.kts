@@ -10,6 +10,7 @@ dependencies {
     api(project(":audio:cache"))
     implementation(libs.androidx.work.runtime)
     implementation(project(":text:normalizer-vi"))
+    implementation(project(":text:phonemizer-vi"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.guava)

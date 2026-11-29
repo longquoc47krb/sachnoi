@@ -64,7 +64,7 @@ class TtsPlayer(
             scope,
             engines,
             PipelineListener(),
-            speechText = SpeechText.of { dictionary },
+            plan = SpeechText.planner({ dictionary }),
             cache = cache,
         )
     private val audioManager = context.getSystemService(AudioManager::class.java)

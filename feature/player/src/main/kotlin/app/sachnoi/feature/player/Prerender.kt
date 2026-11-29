@@ -155,7 +155,7 @@ class PrerenderWorker(
                 val audio =
                     SentenceAudio(
                         engines,
-                        speechText = SpeechText.of { dictionary },
+                        plan = SpeechText.planner({ dictionary }),
                         cache = cache,
                         scope = this,
                     )
@@ -176,7 +176,13 @@ class PrerenderWorker(
                         }
                         try {
                             withTimeout(SENTENCE_TIMEOUT_MS) {
-                                audio.prerender(sentence, voices[i], prefs.speed, prefs.pitch)
+                                audio.prerender(
+                                    sentence,
+                                    voices[i],
+                                    prefs.speed,
+                                    prefs.pitch,
+                                    prefs.englishVoiceId.takeIf { prefs.autoLanguage },
+                                )
                             }
                         } catch (e: TimeoutCancellationException) {
                             Log.w(TAG, "sentence $chapter/$i timed out", e)

@@ -3,12 +3,15 @@ package app.sachnoi.feature.player
 import android.util.Log
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.text.normalizer.LanguageGuesser
+import app.sachnoi.text.normalizer.MixedLanguage
 import app.sachnoi.text.normalizer.PauseRules
 import app.sachnoi.text.normalizer.PronunciationDictionary
 import app.sachnoi.text.normalizer.VietnameseNormalizer
+import app.sachnoi.text.phonemizer.VietnamesePhonemizer
 import app.sachnoi.tts.api.PcmAudio
 import app.sachnoi.tts.api.TtsEngine
 import app.sachnoi.tts.api.Voice
+import app.sachnoi.tts.onnx.SherpaPiperEngine
 import app.sachnoi.tts.system.SystemTtsEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,11 +38,14 @@ class SpeechPipeline(
     private val engines: EngineHolder,
     private val listener: Listener,
     /** What the engine should say for a displayed sentence (numbers, dates, abbreviations → words). */
-    speechText: (text: String, voiceId: String) -> String = { text, _ -> VietnameseNormalizer.normalize(text) },
+    plan: (text: String, voiceId: String, englishVoiceId: String?) -> List<SpeechPart> =
+        SpeechText.planner({ PronunciationDictionary.EMPTY }),
     /** Sentences heard before or pre-rendered are played from here instead of being synthesized. */
     cache: AudioCache? = null,
 ) {
-    private val audio = SentenceAudio(engines, speechText, cache, scope)
+    private val audio = SentenceAudio(engines, plan, cache, scope)
+
+    @Volatile private var englishVoice: String? = null
 
     interface Listener {
         /** Main thread. The sentence at [index] starts playing. */
@@ -75,6 +81,7 @@ class SpeechPipeline(
         paused = false
         if (from !in sentences.indices) return
         val voices = LanguageVoices.assign(sentences, voiceId, englishVoiceId)
+        englishVoice = englishVoiceId
         job =
             scope.launch {
                 val chunks = Channel<Pair<Int, PcmAudio?>>(PREFETCH)
@@ -143,7 +150,7 @@ class SpeechPipeline(
         repeat(ATTEMPTS) { attempt ->
             try {
                 return withTimeout(WATCHDOG_MS) {
-                    val (pcm, engineSpeed) = audio.engineAudio(text, voiceId, speed, pitch)
+                    val (pcm, engineSpeed) = audio.engineAudio(text, voiceId, speed, pitch, englishVoice)
                     if (speed > engineSpeed) TimeStretch.apply(pcm, speed / engineSpeed) else pcm
                 }
             } catch (e: TimeoutCancellationException) {
@@ -170,14 +177,21 @@ class SpeechPipeline(
     }
 }
 
+/** One piece of a sentence and the voice that says it. */
+data class SpeechPart(
+    val spoken: String,
+    val voiceId: String,
+)
+
 /**
  * Audio for one displayed sentence at the engine's speed: from [cache] when it was heard or
  * pre-rendered before, otherwise synthesized and then cached. Shared by playback and pre-rendering
- * so both compute the same cache key.
+ * so both compute the same cache key. A sentence can be spoken by several voices (English terms
+ * inside Vietnamese text); the parts are synthesized one by one and joined.
  */
 class SentenceAudio(
     private val engines: EngineHolder,
-    private val speechText: (text: String, voiceId: String) -> String,
+    private val plan: (text: String, voiceId: String, englishVoiceId: String?) -> List<SpeechPart>,
     private val cache: AudioCache?,
     /** Where cache writes run without holding up playback. */
     private val scope: CoroutineScope,
@@ -188,15 +202,14 @@ class SentenceAudio(
         voiceId: String,
         speed: Float,
         pitch: Float,
+        englishVoiceId: String? = null,
     ): Pair<PcmAudio, Float> {
-        val spoken = speechText(text, voiceId).ifBlank { text }
-        val engine = engines.get(voiceId)
-        // Above what the engine does naturally, synthesize at its limit and time-stretch the rest.
-        val engineSpeed = speed.coerceAtMost(engine.maxSpeed)
-        val c = cache?.takeIf { it.enabled } ?: return engine.synthesize(spoken, engineSpeed, pitch) to engineSpeed
-        val key = c.key(spoken, voiceId, engineSpeed, pitch)
+        val parts = plan(text, voiceId, englishVoiceId)
+        val engineSpeed = engineSpeed(parts, speed)
+        val c = cache?.takeIf { it.enabled } ?: return synthesize(parts, engineSpeed, pitch) to engineSpeed
+        val key = key(c, parts, engineSpeed, pitch)
         c.get(key)?.let { return it to engineSpeed }
-        val pcm = engine.synthesize(spoken, engineSpeed, pitch)
+        val pcm = synthesize(parts, engineSpeed, pitch)
         scope.launch { c.put(key, pcm) }
         return pcm to engineSpeed
     }
@@ -207,15 +220,57 @@ class SentenceAudio(
         voiceId: String,
         speed: Float,
         pitch: Float,
+        englishVoiceId: String? = null,
     ): Boolean {
         val c = cache?.takeIf { it.enabled } ?: return false
-        val spoken = speechText(text, voiceId).ifBlank { text }
-        val engine = engines.get(voiceId)
-        val engineSpeed = speed.coerceAtMost(engine.maxSpeed)
-        val key = c.key(spoken, voiceId, engineSpeed, pitch)
+        val parts = plan(text, voiceId, englishVoiceId)
+        val engineSpeed = engineSpeed(parts, speed)
+        val key = key(c, parts, engineSpeed, pitch)
         if (c.contains(key)) return false
-        c.put(key, engine.synthesize(spoken, engineSpeed, pitch))
+        c.put(key, synthesize(parts, engineSpeed, pitch))
         return true
+    }
+
+    /** Above what an engine does naturally, synthesize at its limit and time-stretch the rest. */
+    private suspend fun engineSpeed(
+        parts: List<SpeechPart>,
+        speed: Float,
+    ): Float = parts.map { it.voiceId }.distinct().minOf { speed.coerceAtMost(engines.get(it).maxSpeed) }
+
+    private fun key(
+        c: AudioCache,
+        parts: List<SpeechPart>,
+        engineSpeed: Float,
+        pitch: Float,
+    ): String =
+        if (parts.size == 1) {
+            c.key(parts[0].spoken, parts[0].voiceId, engineSpeed, pitch)
+        } else {
+            c.key(
+                parts.joinToString(PART_SEPARATOR) { it.voiceId + VOICE_SEPARATOR + it.spoken },
+                MIXED,
+                engineSpeed,
+                pitch,
+            )
+        }
+
+    private suspend fun synthesize(
+        parts: List<SpeechPart>,
+        engineSpeed: Float,
+        pitch: Float,
+    ): PcmAudio {
+        if (parts.size == 1) return engines.get(parts[0].voiceId).synthesize(parts[0].spoken, engineSpeed, pitch)
+        val pieces = parts.map { engines.get(it.voiceId).synthesize(it.spoken, engineSpeed, pitch) }
+        val primary = parts.first().voiceId
+        val secondary = parts.map { it.voiceId != primary }
+        return PcmJoin.join(pieces, secondary, gapMs = (PART_GAP_MS / engineSpeed).toInt())
+    }
+
+    private companion object {
+        const val MIXED = "mixed"
+        const val PART_SEPARATOR = "\u0001"
+        const val VOICE_SEPARATOR = "\u0002"
+        const val PART_GAP_MS = 70f
     }
 }
 
@@ -267,6 +322,38 @@ object SpeechText {
         { text, voiceId ->
             val t = dictionary().apply(text)
             if (SystemTtsEngine.isEnglish(voiceId)) t else VietnameseNormalizer.normalize(t)
+        }
+
+    /**
+     * Parts of a sentence for [SentenceAudio]. With a Piper voice and an English voice available,
+     * English names and terms inside Vietnamese text go to the English voice: Piper's Vietnamese
+     * phonemizer could only spell them letter by letter. Android TTS voices handle them themselves.
+     */
+    fun planner(
+        dictionary: () -> PronunciationDictionary,
+        isSyllable: (String) -> Boolean = { VietnamesePhonemizer.instance.isFullyKnown(it) },
+    ): (String, String, String?) -> List<SpeechPart> =
+        { text, voiceId, englishVoiceId ->
+            val t = dictionary().apply(text)
+            val mixed =
+                englishVoiceId != null &&
+                    voiceId.startsWith(SherpaPiperEngine.VOICE_PREFIX) &&
+                    !SystemTtsEngine.isEnglish(voiceId)
+            val segments = if (mixed) MixedLanguage.split(t, isSyllable) else emptyList()
+            if (segments.size > 1 && englishVoiceId != null) {
+                segments
+                    .map { seg ->
+                        if (seg.english) {
+                            SpeechPart(seg.text.trim(), englishVoiceId)
+                        } else {
+                            SpeechPart(VietnameseNormalizer.normalize(seg.text).ifBlank { seg.text }, voiceId)
+                        }
+                    }.filter { part -> part.spoken.any { it.isLetterOrDigit() } }
+                    .ifEmpty { listOf(SpeechPart(t, voiceId)) }
+            } else {
+                val spoken = if (SystemTtsEngine.isEnglish(voiceId)) t else VietnameseNormalizer.normalize(t)
+                listOf(SpeechPart(spoken.ifBlank { text }, voiceId))
+            }
         }
 }
 
