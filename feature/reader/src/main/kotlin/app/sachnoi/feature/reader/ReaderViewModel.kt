@@ -137,6 +137,7 @@ class ReaderViewModel
         private val readerSettings: ReaderSettingsRepository,
         private val audioCache: AudioCache,
         private val spellChecker: GeminiSpellChecker,
+        private val foreignScanner: BookForeignScanner,
         savedState: SavedStateHandle,
     ) : ViewModel() {
         val bookId: String = checkNotNull(savedState["bookId"]) { "bookId missing" }
@@ -160,6 +161,10 @@ class ReaderViewModel
                 try {
                     val meta = checkNotNull(repository.book(bookId)) { "Sách không còn trong thư viện" }
                     repository.markOpened(bookId)
+                    // First opening: find the book's foreign words in the background for its dictionary.
+                    if (!foreignScanner.hasScan(bookId)) {
+                        viewModelScope.launch { runCatching { foreignScanner.scan(bookId) } }
+                    }
                     chapterCount = meta.chapterCount
                     _state.update {
                         it.copy(

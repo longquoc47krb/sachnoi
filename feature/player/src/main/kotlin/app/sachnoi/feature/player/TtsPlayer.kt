@@ -76,8 +76,25 @@ class TtsPlayer(
     @Volatile private var tuning = PiperTuning.DEFAULT
     private val engines = EngineHolder({ voiceId -> Engines.create(context, voiceId, tuning) }, Engines::engineIdOf)
 
-    /** User pronunciations, applied before the normalizer; edits take effect from the next sentence synthesized. */
-    @Volatile private var dictionary = PronunciationDictionary.EMPTY
+    // User pronunciations: the global ones, and each book's own (which win for that book). Edits
+    // take effect from the next sentence synthesized.
+    @Volatile private var globalEntries: Map<String, String> = emptyMap()
+
+    @Volatile private var bookEntries: Map<String, Map<String, String>> = emptyMap()
+
+    /** Book being read, for its own dictionary (set from the playlist). */
+    @Volatile private var dictionaryBook: String? = null
+
+    @Volatile private var dictionaryCache: Pair<String?, PronunciationDictionary>? = null
+
+    private val dictionary: PronunciationDictionary
+        get() {
+            val book = dictionaryBook
+            dictionaryCache?.takeIf { it.first == book }?.let { return it.second }
+            val merged = PronunciationDictionary(globalEntries + (book?.let { bookEntries[it] }.orEmpty()))
+            dictionaryCache = book to merged
+            return merged
+        }
     private val pipeline =
         SpeechPipeline(
             scope,
@@ -144,7 +161,18 @@ class TtsPlayer(
     }
 
     init {
-        scope.launch { pronunciations.dictionary.collect { dictionary = it } }
+        scope.launch {
+            pronunciations.entries.collect { list ->
+                globalEntries = list.associate { it.term to it.spoken }
+                dictionaryCache = null
+            }
+        }
+        scope.launch {
+            pronunciations.allBooks.collect {
+                bookEntries = it
+                dictionaryCache = null
+            }
+        }
         scope.launch {
             settings.prefs.collect { p ->
                 val changed = p != prefs
@@ -351,6 +379,7 @@ class TtsPlayer(
                     .orEmpty()
             }
         val first = SentenceId.parse(items.first().mediaId)
+        dictionaryBook = first?.bookId
         val paragraphStarts = items.indices.filter { i -> i == 0 || ChapterQueue.isParagraphStart(items[i]) }
         val bilingual = BilingualPlan.of(texts, paragraphStarts, first?.bookId?.let { prefs.bilingual[it] })
         val gaps =

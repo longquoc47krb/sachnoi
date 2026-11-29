@@ -112,6 +112,21 @@ data class CheckpointWithTitle(
     val bookTitle: String,
 )
 
+/** A pronunciation for one book only (names, foreign words of that book); wins over the global one. */
+@Entity(
+    tableName = "book_pronunciations",
+    primaryKeys = ["bookId", "termKey"],
+    foreignKeys = [ForeignKey(BookEntity::class, ["id"], ["bookId"], onDelete = ForeignKey.CASCADE)],
+)
+data class BookPronunciationEntity(
+    val bookId: String,
+    /** Normalized lookup key (NFC, lower case). */
+    val termKey: String,
+    val term: String,
+    val spoken: String,
+    val addedAtMillis: Long,
+)
+
 /** A user pronunciation: [term] as written in books is read as [spoken]. */
 @Entity(
     tableName = "pronunciations",

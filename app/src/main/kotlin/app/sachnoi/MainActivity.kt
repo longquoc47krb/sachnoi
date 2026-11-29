@@ -44,6 +44,7 @@ import app.sachnoi.feature.library.HomeScreen
 import app.sachnoi.feature.library.ImportScreen
 import app.sachnoi.feature.library.LibraryScreen
 import app.sachnoi.feature.library.Shelf
+import app.sachnoi.feature.reader.BookDictionaryScreen
 import app.sachnoi.feature.reader.MiniPlayer
 import app.sachnoi.feature.reader.NowPlayingViewModel
 import app.sachnoi.feature.reader.PlayerScreen
@@ -87,6 +88,12 @@ data class ReaderRoute(
 
 @Serializable
 object PlayerRoute
+
+/** `bookId` lands in the dictionary's SavedStateHandle. */
+@Serializable
+data class BookDictionaryRoute(
+    val bookId: String,
+)
 
 @Serializable
 object ImportRoute
@@ -236,7 +243,10 @@ private fun SachNoiApp() {
                     )
                 }
                 composable<ReaderRoute> {
-                    ReaderScreen(onBack = { nav.popBackStack() })
+                    ReaderScreen(
+                        onBack = { nav.popBackStack() },
+                        onOpenDictionary = { nav.navigate(BookDictionaryRoute(it)) },
+                    )
                 }
                 composable<PlayerRoute> {
                     PlayerScreen(
@@ -248,6 +258,9 @@ private fun SachNoiApp() {
                         },
                         onOpenVoiceSettings = { nav.navigate(SettingsRoute) },
                     )
+                }
+                composable<BookDictionaryRoute> {
+                    BookDictionaryScreen(onBack = { nav.popBackStack() })
                 }
                 composable<ImportRoute> {
                     ImportScreen(onBack = { nav.popBackStack() }, onOpenBook = openBook)

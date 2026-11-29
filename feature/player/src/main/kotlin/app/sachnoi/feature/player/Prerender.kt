@@ -145,7 +145,7 @@ class PrerenderWorker(
         val from = inputData.getInt(KEY_FROM, 0).coerceIn(0, book.chapterCount - 1)
         val to = inputData.getInt(KEY_TO, book.chapterCount - 1).coerceIn(from, book.chapterCount - 1)
         val prefs = deps.settings().prefs.first()
-        val dictionary = deps.pronunciations().dictionary.first()
+        val dictionary = deps.pronunciations().dictionaryFor(bookId).first()
         runCatching { setForeground(foregroundInfo(book.title, 0f)) }
             .onFailure { Log.i(TAG, "running without a foreground notification", it) }
 

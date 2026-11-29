@@ -412,6 +412,7 @@ class LibraryRepository
                 File(booksDir, book.fileName).delete()
                 book.coverFileName?.let { File(coversDir, it).delete() }
                 book.customCoverFileName?.let { File(coversDir, it).delete() }
+                File(context.filesDir, "foreign/$id.tsv").delete()
             }
 
         /** Renames a book and sets its authors (one per line or separated by commas). */

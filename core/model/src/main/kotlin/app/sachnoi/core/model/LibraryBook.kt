@@ -242,6 +242,14 @@ enum class ReadingRhythm(
     ) = kotlin.math.abs(a - b) < 0.01f
 }
 
+/** A foreign word or phrase found in a book (Từ điển của sách), most frequent first. */
+data class ForeignTerm(
+    val term: String,
+    val count: Int,
+    /** A sentence where it appears, to judge how it should be said. */
+    val example: String,
+)
+
 /** What a pronunciation entry is, to sort and filter the dictionary. */
 enum class PronunciationCategory(
     val label: String,

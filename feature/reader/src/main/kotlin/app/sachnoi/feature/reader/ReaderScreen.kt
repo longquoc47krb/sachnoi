@@ -150,6 +150,8 @@ private fun readerColors(theme: ReaderTheme): ReaderColors {
 @Composable
 fun ReaderScreen(
     onBack: () -> Unit,
+    /** Opens this book's dictionary (⋮ › Từ điển). */
+    onOpenDictionary: (bookId: String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
@@ -228,6 +230,10 @@ fun ReaderScreen(
                             var menu by remember { mutableStateOf(false) }
                             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Thêm") }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text("Từ điển") }, onClick = {
+                                    menu = false
+                                    onOpenDictionary(viewModel.bookId)
+                                })
                                 DropdownMenuItem(text = { Text("Hẹn giờ ngủ") }, onClick = {
                                     menu = false
                                     sheet = Sheet.SLEEP

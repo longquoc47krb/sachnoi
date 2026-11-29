@@ -163,4 +163,20 @@ interface PronunciationDao {
 
     @Query("DELETE FROM pronunciations WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM book_pronunciations WHERE bookId = :bookId ORDER BY term COLLATE NOCASE")
+    fun observeBook(bookId: String): Flow<List<BookPronunciationEntity>>
+
+    /** Every book's own pronunciations (a few dozen per book at most). */
+    @Query("SELECT * FROM book_pronunciations")
+    fun observeAllBooks(): Flow<List<BookPronunciationEntity>>
+
+    @Upsert
+    suspend fun upsertBook(entry: BookPronunciationEntity)
+
+    @Query("DELETE FROM book_pronunciations WHERE bookId = :bookId AND termKey = :termKey")
+    suspend fun deleteBook(
+        bookId: String,
+        termKey: String,
+    )
 }
