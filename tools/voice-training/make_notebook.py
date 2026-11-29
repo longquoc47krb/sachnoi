@@ -272,7 +272,9 @@ if not os.path.isfile(CSV_PATH):
     rows, kept, dropped, idx = [], 0.0, 0.0, 0
     for path in files:
         audio, _ = librosa.load(path, sr=SAMPLE_RATE, mono=True)
-        segments, _ = whisper.transcribe(path, language="vi", vad_filter=True, beam_size=5)
+        # Whisper gets samples, not the path: its own decoder (PyAV) breaks with recent PyAV releases.
+        audio16 = librosa.resample(audio, orig_sr=SAMPLE_RATE, target_sr=16000).astype(np.float32)
+        segments, _ = whisper.transcribe(audio16, language="vi", vad_filter=True, beam_size=5)
         for seg in segments:
             dur = seg.end - seg.start
             if dur < 1.0 or dur > 15.0 or seg.avg_logprob < -0.7 or seg.no_speech_prob > 0.5:
