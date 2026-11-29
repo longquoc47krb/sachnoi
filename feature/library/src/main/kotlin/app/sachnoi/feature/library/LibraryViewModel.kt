@@ -65,7 +65,11 @@ class LibraryViewModel
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ui.value)
 
         init {
-            viewModelScope.launch { repository.resumePreparation() }
+            viewModelScope.launch {
+                repository.resumePreparation()
+                // Label scanned PDFs (books added before the label existed are checked once).
+                repository.detectScannedBooks()
+            }
         }
 
         val pickerMimeTypes: Array<String> get() = repository.pickerMimeTypes
@@ -91,6 +95,7 @@ class LibraryViewModel
                 ui.update { it.copy(importing = true, importMessage = null) }
                 val results = repository.importBooks(uris)
                 ui.update { it.copy(importing = false, importMessage = summarize(results)) }
+                repository.detectScannedBooks()
             }
         }
 

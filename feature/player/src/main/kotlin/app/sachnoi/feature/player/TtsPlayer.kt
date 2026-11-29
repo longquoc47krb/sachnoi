@@ -459,7 +459,7 @@ class TtsPlayer(
         if (id == lastSaved) return
         lastSaved = id
         // App scope: a write started here must finish even if the service is going away.
-        library.savePositionDetached(id.bookId, ReadingPosition(id.chapter, id.sentence))
+        library.savePositionDetached(id.bookId, ReadingPosition(id.chapter, id.sentence), (index + 1f) / items.size)
     }
 
     private var lastPeriodicCheckpoint = System.currentTimeMillis()

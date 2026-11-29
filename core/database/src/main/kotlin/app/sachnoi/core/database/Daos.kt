@@ -60,6 +60,16 @@ interface BookDao {
         title: String,
     )
 
+    @Query("UPDATE books SET scanned = :scanned WHERE id = :id")
+    suspend fun setScanned(
+        id: String,
+        scanned: Boolean,
+    )
+
+    /** PDFs not yet checked for being scans. */
+    @Query("SELECT id FROM books WHERE format = 'PDF' AND scanned IS NULL")
+    suspend fun uncheckedPdfs(): List<String>
+
     @Query("UPDATE books SET lastOpenedAtMillis = :at WHERE id = :id")
     suspend fun markOpened(
         id: String,

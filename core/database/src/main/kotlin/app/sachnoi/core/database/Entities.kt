@@ -27,6 +27,8 @@ data class BookEntity(
     val chapterCount: Int,
     val addedAtMillis: Long,
     val lastOpenedAtMillis: Long?,
+    /** A PDF made of page images (needs OCR); null until checked. */
+    val scanned: Boolean? = null,
 )
 
 @Entity(
@@ -64,6 +66,8 @@ data class ReadingPositionEntity(
     val chapterIndex: Int,
     val sentenceIndex: Int,
     val updatedAtMillis: Long,
+    /** Share of the whole book read, 0..1, by characters; null for positions saved before it existed. */
+    val progress: Float? = null,
 )
 
 @Entity(

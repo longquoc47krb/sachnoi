@@ -227,6 +227,10 @@ class LibraryRepository
             synchronized(scanned) { scanned[bookId] }?.let { return it }
             val book = bookDao.get(bookId)?.book ?: return false
             if (book.format != BookFormat.PDF.name) return false
+            book.scanned?.let { stored ->
+                synchronized(scanned) { scanned[bookId] = stored }
+                return stored
+            }
             val pages = pageCount(bookId) ?: return false
             if (pages == 0) return false
             val step = maxOf(1, pages / SCAN_SAMPLE_PAGES)
@@ -234,7 +238,19 @@ class LibraryRepository
             val empty = sample.count { layerLetters(bookId, it) < MIN_LAYER_LETTERS }
             val result = empty * 2 >= sample.size
             synchronized(scanned) { scanned[bookId] = result }
+            bookDao.setScanned(bookId, result)
             return result
+        }
+
+        /** Checks the PDFs not yet known to be scans or not, so the library can label them. */
+        suspend fun detectScannedBooks() {
+            for (id in bookDao.uncheckedPdfs()) {
+                runCatching {
+                    isScanned(
+                        id,
+                    )
+                }.onFailure { android.util.Log.w("LibraryRepository", "scan check failed for $id", it) }
+            }
         }
 
         fun ocrPageCount(bookId: String): Int = overrides.ocrPageCount(bookId)
@@ -391,12 +407,48 @@ class LibraryRepository
                 book.coverFileName?.let { File(coversDir, it).delete() }
             }
 
+        /** [chapterFraction]: how far into the chapter [position] is (0..1), for the book's % read. */
         suspend fun savePosition(
             bookId: String,
             position: ReadingPosition,
+            chapterFraction: Float? = null,
         ) = readingDao.savePosition(
-            ReadingPositionEntity(bookId, position.chapterIndex, position.sentenceIndex, System.currentTimeMillis()),
+            ReadingPositionEntity(
+                bookId,
+                position.chapterIndex,
+                position.sentenceIndex,
+                System.currentTimeMillis(),
+                progressOf(bookId, position, chapterFraction),
+            ),
         )
+
+        /**
+         * Share of the book before [position], weighted by each chapter's length in characters (a
+         * short preface counts less than a long chapter); by chapter count until the text is extracted.
+         */
+        private suspend fun progressOf(
+            bookId: String,
+            position: ReadingPosition,
+            chapterFraction: Float?,
+        ): Float? {
+            val count =
+                bookDao
+                    .get(bookId)
+                    ?.book
+                    ?.chapterCount
+                    ?.takeIf { it > 0 } ?: return null
+            val chapter = position.chapterIndex.coerceIn(0, count - 1)
+            val f = (chapterFraction ?: 0f).coerceIn(0f, 1f)
+            val sizes = withContext(io) { textStore.sizes(bookId, count) }
+            val total = sizes?.sum() ?: 0L
+            val progress =
+                if (sizes == null || total == 0L) {
+                    (chapter + f) / count
+                } else {
+                    (sizes.take(chapter).sum() + f * sizes[chapter]) / total
+                }
+            return progress.coerceIn(0f, 1f)
+        }
 
         /**
          * Saves the position on the app scope: callers that are being torn down (the player when the
@@ -405,8 +457,9 @@ class LibraryRepository
         fun savePositionDetached(
             bookId: String,
             position: ReadingPosition,
+            chapterFraction: Float? = null,
         ) {
-            appScope.launch(io + NonCancellable) { savePosition(bookId, position) }
+            appScope.launch(io + NonCancellable) { savePosition(bookId, position, chapterFraction) }
         }
 
         suspend fun position(bookId: String): ReadingPosition? =
@@ -523,6 +576,8 @@ class LibraryRepository
                 "application/epub+zip" -> BookFormat.EPUB
                 "application/pdf" -> BookFormat.PDF
                 "text/plain" -> BookFormat.TXT
+                BookParsers.DOCX_MIME -> BookFormat.DOCX
+                "text/html", "application/xhtml+xml" -> BookFormat.HTML
                 "application/x-mobipocket-ebook",
                 "application/vnd.amazon.ebook",
                 "application/vnd.amazon.mobi8-ebook",
@@ -544,6 +599,11 @@ class LibraryRepository
                 addedAtMillis = book.addedAtMillis,
                 lastOpenedAtMillis = book.lastOpenedAtMillis,
                 position = position?.let { ReadingPosition(it.chapterIndex, it.sentenceIndex) },
+                progress =
+                    position?.let { p ->
+                        p.progress ?: (p.chapterIndex.toFloat() / book.chapterCount.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    },
+                scanned = book.scanned == true,
             )
 
         private companion object {

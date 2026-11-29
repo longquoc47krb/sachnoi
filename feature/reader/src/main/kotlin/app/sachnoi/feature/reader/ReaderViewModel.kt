@@ -435,12 +435,18 @@ class ReaderViewModel
             viewedSentence = _state.value.paragraphStarts.getOrNull(paragraph)
         }
 
+        /** How far into the loaded chapter [sentence] is (counts the sentence as read). */
+        private fun chapterFraction(sentence: Int): Float? =
+            _state.value.sentences.size
+                .takeIf { it > 0 }
+                ?.let { (sentence + 1f) / it }
+
         /** Leaving the reader: remember where the reader was looking, unless the player is reading this book. */
         fun onLeave() {
             if (!restored || playingThisBook()) return
             val here = currentSpot() ?: return
             val (position, excerpt) = here
-            repository.savePositionDetached(bookId, position)
+            repository.savePositionDetached(bookId, position, chapterFraction(position.sentenceIndex))
             repository.checkpoint(bookId, position, excerpt, CheckpointReason.LEAVE)
         }
 
@@ -541,7 +547,10 @@ class ReaderViewModel
                             ),
                         )
                     }
-                    if (stopPlayback) repository.savePosition(bookId, ReadingPosition(index, current.coerceAtLeast(0)))
+                    if (stopPlayback) {
+                        val sentence = current.coerceAtLeast(0)
+                        repository.savePosition(bookId, ReadingPosition(index, sentence), chapterFraction(sentence))
+                    }
                 }.also { loadJob = it }
         }
 

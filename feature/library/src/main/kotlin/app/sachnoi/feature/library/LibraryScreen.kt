@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -191,6 +193,7 @@ private fun BookGrid(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Cover(book, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+                ReadProgress(book)
                 Text(
                     book.title,
                     style = MaterialTheme.typography.bodyMedium,
@@ -240,10 +243,31 @@ private fun BookList(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    ReadProgress(book, Modifier.padding(top = 4.dp))
                 }
             }
         }
     }
+}
+
+/** A thin bar of how much of the book was read; nothing for a book never opened. */
+@Composable
+private fun ReadProgress(
+    book: LibraryBook,
+    modifier: Modifier = Modifier,
+) {
+    val progress = book.progress ?: return
+    LinearProgressIndicator(
+        progress = { progress },
+        modifier = modifier.fillMaxWidth().height(3.dp),
+        drawStopIndicator = {},
+    )
+}
+
+/** "37%" ("100%" only when the end is reached; "<1%" just after starting). */
+internal fun percent(progress: Float): String {
+    val p = (progress * 100).toInt()
+    return if (p == 0 && progress > 0f) "<1%" else "$p%"
 }
 
 private fun subtitle(
@@ -252,7 +276,7 @@ private fun subtitle(
 ): String {
     if (prepared != null) return "Đang chuẩn bị ${(prepared * 100).toInt()}%"
     val author = book.authors.firstOrNull() ?: book.format.name
-    val progress = book.position?.let { " · chương ${it.chapterIndex + 1}/${book.chapterCount}" }.orEmpty()
+    val progress = book.progress?.let { " · đã đọc ${percent(it)}" }.orEmpty()
     return author + progress
 }
 
@@ -272,23 +296,52 @@ private fun Cover(
     }
     val shape = RoundedCornerShape(6.dp)
     val image = bitmap
-    if (image != null) {
-        Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.clip(shape))
-    } else {
-        Box(
-            modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer).padding(8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                book.title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                textAlign = TextAlign.Center,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
+    Box(modifier) {
+        if (image != null) {
+            Image(
+                image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize().clip(shape),
             )
+        } else {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clip(
+                        shape,
+                    ).background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    book.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    textAlign = TextAlign.Center,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
+        if (book.scanned) ScanBadge(Modifier.align(Alignment.TopStart).padding(4.dp))
     }
+}
+
+/** Marks a scanned book (page images: its text comes from OCR, which may have mistakes). */
+@Composable
+private fun ScanBadge(modifier: Modifier) {
+    Text(
+        "SCAN",
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onTertiary,
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(MaterialTheme.colorScheme.tertiary)
+                .padding(horizontal = 4.dp, vertical = 1.dp),
+    )
 }
 
 @Composable
@@ -300,7 +353,7 @@ private fun EmptyLibrary(onImport: () -> Unit) {
     ) {
         Text("Chưa có sách nào", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Thêm file EPUB hoặc PDF từ máy. Sách được chép vào app nên vẫn đọc được khi bạn xoá hay di chuyển file gốc.",
+            "Thêm sách EPUB, PDF, MOBI/AZW3, Word (DOCX), TXT hoặc HTML từ máy. Sách được chép vào app nên vẫn đọc được khi bạn xoá hay di chuyển file gốc.",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(vertical = 12.dp),

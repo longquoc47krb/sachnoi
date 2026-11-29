@@ -16,6 +16,10 @@ data class LibraryBook(
     val addedAtMillis: Long,
     val lastOpenedAtMillis: Long?,
     val position: ReadingPosition?,
+    /** Share of the book read, 0..1, or null if never opened. */
+    val progress: Float? = null,
+    /** A scanned PDF (page images; read through OCR). */
+    val scanned: Boolean = false,
 )
 
 data class Bookmark(

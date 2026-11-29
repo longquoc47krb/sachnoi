@@ -44,6 +44,12 @@ class ChapterTextStore
             }
         }
 
+        /** Size of each of [count] chapters, or null while any is not extracted yet. */
+        fun sizes(
+            bookId: String,
+            count: Int,
+        ): List<Long>? = (0 until count).map { file(bookId, it).takeIf { f -> f.isFile }?.length() ?: return null }
+
         fun cachedChapters(bookId: String): Int = File(root, bookId).listFiles { f -> f.extension == "txt" }?.size ?: 0
 
         fun delete(bookId: String) {
