@@ -39,7 +39,8 @@ def main() -> None:
         if config_path.is_file():
             config = json.loads(config_path.read_text(encoding="utf-8"))
             id_map = config["phoneme_id_map"]
-            with open(out_tokens, "w", encoding="utf-8") as f:
+            # Unix line ends only: sherpa-onnx reads "0\r" as a broken id and exits (Windows text mode writes \r\n).
+            with open(out_tokens, "w", encoding="utf-8", newline="\n") as f:
                 for symbol, ids in id_map.items():
                     f.write(f"{symbol} {ids[0]}\n")
             if not has_meta:
