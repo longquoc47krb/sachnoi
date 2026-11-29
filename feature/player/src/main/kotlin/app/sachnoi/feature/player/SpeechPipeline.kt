@@ -2,6 +2,7 @@ package app.sachnoi.feature.player
 
 import android.util.Log
 import app.sachnoi.audio.cache.AudioCache
+import app.sachnoi.text.english.EnglishToVietnamese
 import app.sachnoi.text.normalizer.LanguageGuesser
 import app.sachnoi.text.normalizer.MixedLanguage
 import app.sachnoi.text.normalizer.PauseRules
@@ -355,16 +356,19 @@ object SpeechText {
      */
     fun planner(
         dictionary: () -> PronunciationDictionary,
+        /** Piper keeps its own voice for English words, said the Vietnamese way (see [vietnamize]). */
+        vietnamizeEnglish: () -> Boolean = { false },
         isSyllable: (String) -> Boolean = { VietnamesePhonemizer.instance.isFullyKnown(it) },
     ): (String, String, String?) -> List<SpeechPart> =
         { text, voiceId, englishVoiceId ->
             val t = dictionary().apply(text)
-            val mixed =
-                englishVoiceId != null &&
-                    voiceId.startsWith(SherpaPiperEngine.VOICE_PREFIX) &&
-                    !SystemTtsEngine.isEnglish(voiceId)
+            val piper = voiceId.startsWith(SherpaPiperEngine.VOICE_PREFIX)
+            val mixed = englishVoiceId != null && piper && !SystemTtsEngine.isEnglish(voiceId)
             val segments = if (mixed) MixedLanguage.split(t, isSyllable) else emptyList()
-            if (segments.size > 1 && englishVoiceId != null) {
+            if (vietnamizeEnglish() && piper) {
+                // One voice, one synthesis: English words become Vietnamese syllables in place.
+                listOf(SpeechPart(VietnameseNormalizer.normalize(vietnamize(t, isSyllable)).ifBlank { text }, voiceId))
+            } else if (segments.size > 1 && englishVoiceId != null) {
                 segments
                     .map { seg ->
                         if (seg.english) {
@@ -379,6 +383,23 @@ object SpeechText {
                 listOf(SpeechPart(spoken.ifBlank { text }, voiceId))
             }
         }
+}
+
+/** English words of [text] (see [MixedLanguage]) rewritten as Vietnamese syllables: "machine" → "mơ sin". */
+fun vietnamize(
+    text: String,
+    isSyllable: (String) -> Boolean = { VietnamesePhonemizer.instance.isFullyKnown(it) },
+): String {
+    val segments = MixedLanguage.split(text, isSyllable)
+    if (segments.none { it.english }) return text
+    return segments.joinToString("") { if (it.english) EnglishVoice.vietnamizer.text(it.text) else it.text }
+}
+
+/** Shared English → Vietnamese converter (its dictionary loads on first use). */
+object EnglishVoice {
+    val vietnamizer: EnglishToVietnamese by lazy {
+        EnglishToVietnamese({ VietnamesePhonemizer.instance.isFullyKnown(it) })
+    }
 }
 
 /** Which voice reads each sentence: English sentences go to [english] when it is set. */

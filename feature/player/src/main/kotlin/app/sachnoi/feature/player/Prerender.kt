@@ -156,7 +156,7 @@ class PrerenderWorker(
                 val audio =
                     SentenceAudio(
                         engines,
-                        plan = SpeechText.planner({ dictionary }),
+                        plan = SpeechText.planner({ dictionary }, vietnamizeEnglish = { prefs.vietnamizeEnglish }),
                         cache = cache,
                         scope = this,
                         cacheTag = { tuning.cacheTag },
@@ -168,7 +168,7 @@ class PrerenderWorker(
                         LanguageVoices.assign(
                             sentences,
                             prefs.voiceId,
-                            prefs.englishVoiceId.takeIf { prefs.autoLanguage },
+                            englishVoiceFor(prefs),
                         )
                     sentences.forEachIndexed { i, sentence ->
                         if (isStopped) return@coroutineScope Result.success()
@@ -183,7 +183,7 @@ class PrerenderWorker(
                                     voices[i],
                                     prefs.speed,
                                     prefs.pitch,
-                                    prefs.englishVoiceId.takeIf { prefs.autoLanguage },
+                                    englishVoiceFor(prefs),
                                 )
                             }
                         } catch (e: TimeoutCancellationException) {

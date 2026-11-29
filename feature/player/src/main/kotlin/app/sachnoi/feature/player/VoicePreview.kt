@@ -7,13 +7,15 @@ import app.sachnoi.text.normalizer.ProsodyAnalyzer
 import app.sachnoi.text.normalizer.ProsodyStyle
 import app.sachnoi.text.normalizer.SentenceSplitter
 import app.sachnoi.tts.api.Voice
+import app.sachnoi.tts.onnx.SherpaPiperEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Speaks a short sample with any voice id (Piper or Android TTS), outside the reading pipeline. */
 object VoicePreview {
     const val ENGLISH_SAMPLE = "Hello. This is the voice that will read the English passages of your books."
-    const val SAMPLE = "Xin chào. Đây là giọng đọc sách của bạn, đọc thử ngày 27/11/2026 lúc 20h30."
+    const val MIXED_SAMPLE = "Tôi đang học machine learning bằng Python, rồi đọc Alice in Wonderland trên laptop."
+    const val SAMPLE = "Xin chào anh Long. Giọng đọc này đọc vào ngày 27/11/2026 lúc 20h30."
 
     /** Narration, dialogue, a question, an exclamation, emotions and a trailing-off line. */
     const val EXPRESSIVE_SAMPLE =
@@ -36,6 +38,7 @@ object VoicePreview {
         text: String = SAMPLE,
         dictionary: PronunciationDictionary = PronunciationDictionary.EMPTY,
         expressiveness: Int = 0,
+        vietnamizeEnglish: Boolean = false,
     ) {
         val engine = Engines.create(context, voiceId, Expressiveness.piperTuning(expressiveness))
         try {
@@ -55,7 +58,15 @@ object VoicePreview {
             var out: PcmStreamPlayer? = null
             try {
                 sentences.forEachIndexed { i, sentence ->
-                    val raw = engine.synthesize(speech(sentence, voiceId), engineSpeed, pitch)
+                    val said =
+                        if (vietnamizeEnglish &&
+                            voiceId.startsWith(SherpaPiperEngine.VOICE_PREFIX)
+                        ) {
+                            vietnamize(sentence)
+                        } else {
+                            sentence
+                        }
+                    val raw = engine.synthesize(speech(said, voiceId), engineSpeed, pitch)
                     val pcm =
                         TimeStretch.process(
                             raw,

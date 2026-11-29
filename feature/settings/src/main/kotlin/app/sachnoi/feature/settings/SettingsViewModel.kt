@@ -98,6 +98,11 @@ class SettingsViewModel
 
         fun selectEnglishVoice(id: String) = viewModelScope.launch { settings.setEnglishVoice(id) }
 
+        fun setVietnamizeEnglish(enabled: Boolean) = viewModelScope.launch { settings.setVietnamizeEnglish(enabled) }
+
+        /** A Vietnamese sentence with English terms, read the way the book would be. */
+        fun previewMixed() = speak(VoicePreview.MIXED_SAMPLE)
+
         fun setExpressiveness(level: Int) = viewModelScope.launch { settings.setExpressiveness(level) }
 
         /** Reads a short scene with dialogue and emotions at the chosen expressiveness. */
@@ -124,6 +129,7 @@ class SettingsViewModel
                             text,
                             pronunciations.dictionary.first(),
                             expressiveness = p.expressiveness,
+                            vietnamizeEnglish = p.vietnamizeEnglish,
                         )
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.CancellationException) throw e

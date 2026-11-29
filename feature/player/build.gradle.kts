@@ -11,6 +11,7 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(project(":text:normalizer-vi"))
     implementation(project(":text:phonemizer-vi"))
+    implementation(project(":text:english-vi"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.guava)

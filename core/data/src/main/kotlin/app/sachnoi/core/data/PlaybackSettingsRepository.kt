@@ -34,6 +34,7 @@ class PlaybackSettingsRepository
                         pitch = (p[PITCH] ?: 1f).coerceIn(MIN_PITCH, MAX_PITCH),
                         autoLanguage = p[AUTO_LANGUAGE] ?: PlaybackPrefs().autoLanguage,
                         englishVoiceId = p[ENGLISH_VOICE] ?: PlaybackPrefs().englishVoiceId,
+                        vietnamizeEnglish = p[VIETNAMIZE_ENGLISH] ?: PlaybackPrefs().vietnamizeEnglish,
                         expressiveness = (p[EXPRESSIVENESS] ?: PlaybackPrefs().expressiveness).coerceIn(0, 3),
                     )
                 }.distinctUntilChanged()
@@ -48,6 +49,10 @@ class PlaybackSettingsRepository
 
         suspend fun setAutoLanguage(enabled: Boolean) {
             context.playbackStore.edit { it[AUTO_LANGUAGE] = enabled }
+        }
+
+        suspend fun setVietnamizeEnglish(enabled: Boolean) {
+            context.playbackStore.edit { it[VIETNAMIZE_ENGLISH] = enabled }
         }
 
         suspend fun setExpressiveness(level: Int) {
@@ -75,5 +80,6 @@ class PlaybackSettingsRepository
             private val AUTO_LANGUAGE = booleanPreferencesKey("auto_language")
             private val ENGLISH_VOICE = stringPreferencesKey("english_voice")
             private val EXPRESSIVENESS = intPreferencesKey("expressiveness")
+            private val VIETNAMIZE_ENGLISH = booleanPreferencesKey("vietnamize_english")
         }
     }

@@ -67,7 +67,7 @@ class TtsPlayer(
             scope,
             engines,
             PipelineListener(),
-            plan = SpeechText.planner({ dictionary }),
+            plan = SpeechText.planner({ dictionary }, vietnamizeEnglish = { prefs.vietnamizeEnglish }),
             cache = cache,
         )
     private val audioManager = context.getSystemService(AudioManager::class.java)
@@ -323,7 +323,7 @@ class TtsPlayer(
             prefs.voiceId,
             prefs.speed,
             prefs.pitch,
-            englishVoiceId = prefs.englishVoiceId.takeIf { prefs.autoLanguage },
+            englishVoiceId = englishVoiceFor(prefs),
             expressiveness = Expressiveness.intensity(prefs.expressiveness),
         )
     }
@@ -510,3 +510,11 @@ class TtsPlayer(
                 ).build()
     }
 }
+
+/** The English voice to switch to, or null when English is read by the main voice (off, or Piper "Việt hoá"). */
+internal fun englishVoiceFor(prefs: PlaybackPrefs): String? =
+    when {
+        !prefs.autoLanguage -> null
+        prefs.vietnamizeEnglish && prefs.voiceId.startsWith(app.sachnoi.tts.onnx.SherpaPiperEngine.VOICE_PREFIX) -> null
+        else -> prefs.englishVoiceId
+    }

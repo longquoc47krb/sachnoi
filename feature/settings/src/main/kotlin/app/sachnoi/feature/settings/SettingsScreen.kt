@@ -182,13 +182,43 @@ private fun EnglishSection(
         Column(Modifier.weight(1f)) {
             Text("Đoạn tiếng Anh", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Tự nhận câu tiếng Anh trong sách và đọc bằng giọng tiếng Anh của Android.",
+                "Tự nhận từ và câu tiếng Anh trong sách (tên riêng, thuật ngữ, đoạn trích) để đọc cho đúng.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
         Switch(checked = state.prefs.autoLanguage, onCheckedChange = viewModel::setAutoLanguage)
     }
     if (!state.prefs.autoLanguage) return
+    val piper = state.prefs.voiceId.startsWith("piper:")
+    if (piper) {
+        Text("Với giọng Piper, từ và đoạn tiếng Anh:", style = MaterialTheme.typography.bodyMedium)
+        listOf(
+            true to "Giữ giọng Piper, đọc kiểu Việt hoá (“mơ sin lơ ninh”)",
+            false to "Đổi sang giọng tiếng Anh của Android",
+        ).forEach { (value, label) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = state.prefs.vietnamizeEnglish == value,
+                            onClick = { viewModel.setVietnamizeEnglish(value) },
+                        ),
+            ) {
+                RadioButton(
+                    selected = state.prefs.vietnamizeEnglish == value,
+                    onClick = { viewModel.setVietnamizeEnglish(value) },
+                )
+                Text(label)
+            }
+        }
+        OutlinedButton(
+            onClick = viewModel::previewMixed,
+            enabled = !state.previewing,
+        ) { Text("Nghe thử câu có tiếng Anh") }
+        if (state.prefs.vietnamizeEnglish) return
+    }
     val options =
         listOf(SystemTtsEngine.ENGLISH_DEFAULT to "Tự chọn giọng tiếng Anh") +
             state.englishVoices.map { it.id to it.displayName }

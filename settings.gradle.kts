@@ -50,3 +50,4 @@ include(":tts:onnx")
 
 include(":text:normalizer-vi")
 include(":text:phonemizer-vi")
+include(":text:english-vi")

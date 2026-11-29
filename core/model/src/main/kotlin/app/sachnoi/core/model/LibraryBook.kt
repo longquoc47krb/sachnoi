@@ -40,6 +40,8 @@ data class PlaybackPrefs(
     val autoLanguage: Boolean = true,
     /** Android TTS English voice ("en:<name>", or "en:default" for the engine's best). */
     val englishVoiceId: String = "en:default",
+    /** With a Piper voice: say English the Vietnamese way in the same voice instead of switching to [englishVoiceId]. */
+    val vietnamizeEnglish: Boolean = true,
     /** Expressive reading: 0 off, 1 light, 2 medium, 3 strong. */
     val expressiveness: Int = 1,
 )
