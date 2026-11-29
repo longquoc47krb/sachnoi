@@ -1,0 +1,51 @@
+# Train giọng đọc cá nhân trên Google Colab
+
+Notebook [`SachNoi_voice_training.ipynb`](SachNoi_voice_training.ipynb) train tiếp (fine-tune) giọng Piper `vi_VN-vais1000-medium` bằng audio của bạn, rồi xuất file `.zip` để nhập vào app: **Giọng đọc → Thêm giọng từ file (.zip)**.
+
+> Chỉ dùng giọng của chính bạn, hoặc của người đã đồng ý bằng văn bản.
+
+## Mở notebook
+
+1. Vào <https://colab.research.google.com> → **File → Upload notebook** → chọn `tools/voice-training/SachNoi_voice_training.ipynb`.
+   (Repo đang riêng tư nên link "Open in Colab" từ GitHub chỉ chạy khi bạn cho Colab quyền đọc repo riêng tư: tab *GitHub* → tích *Include private repos*.)
+2. **Runtime → Change runtime type → T4 GPU**.
+
+## Chuẩn bị audio
+
+- Một người đọc, phòng yên tĩnh, không nhạc nền, micro cố định. Tối thiểu 30–60 phút, tốt hơn 2–3 giờ.
+- Chép file (wav/mp3/m4a/flac) vào Google Drive: `MyDrive/SachNoi-voice/raw/`.
+- Đã có đoạn cắt sẵn kèm lời? Chép vào `MyDrive/SachNoi-voice/dataset/wavs/` và tạo `dataset/metadata.csv`, mỗi dòng `ten_file.wav|Lời đọc` (không có dòng tiêu đề).
+
+## Các bước trong notebook
+
+| Ô | Việc | Thời gian |
+|---|---|---|
+| 1 | Cấu hình: tên giọng, số epoch, batch size | — |
+| 2 | Kiểm tra GPU, kết nối Drive | 1 phút |
+| 3 | Cài Piper train (piper1-gpl), Whisper, sherpa-onnx | 5–10 phút/phiên |
+| 4 | Whisper chép lời, cắt câu 1–15 giây, đổi số ra chữ, kiểm tra lời | ~1/5 thời lượng audio |
+| 5 | Tải checkpoint gốc VAIS-1000 (849 MB, lưu trên Drive) | 1 lần |
+| 6 | Train | nhiều giờ |
+| 7 | Xuất `.onnx` + `tokens.txt` → `SachNoi-voice/export/<tên>.zip` | 1–2 phút |
+| 8 | Nghe thử ngay trong Colab | — |
+
+**Sau ô 4:** mở `SachNoi-voice/dataset/metadata.csv` trên Drive, sửa chỗ Whisper nghe sai, rồi chạy lại ô 4 để kiểm tra. Lời đúng quan trọng hơn số giờ audio.
+
+**Colab ngắt giữa chừng** (bản miễn phí thường vài giờ): mở lại notebook, chạy ô 1, 2, 3 rồi ô 6. Checkpoint nằm trên Drive (`SachNoi-voice/training/`) nên train tự tiếp tục từ `last.ckpt`.
+
+**Khi nào dừng:** chạy ô 7 và 8 bất cứ lúc nào để nghe thử. Giọng ổn thì dừng, chưa ổn thì chạy tiếp ô 6 (tăng `MAX_EPOCHS` nếu đã chạy hết).
+
+## Vì sao làm như vậy
+
+- **Train tiếp từ VAIS-1000, âm vị espeak `vi`:** app tự chuyển chữ thành âm vị theo đúng bộ ký hiệu đó (có số thanh điệu 2, 4, 5, 6), nên giọng mới đọc đúng thanh điệu, và cần ít dữ liệu hơn nhiều so với train từ đầu. Ô 7 kiểm tra điều này giống như app.
+- **Đổi số ra chữ khi chuẩn bị lời:** app đọc "1915" thành "một nghìn chín trăm mười lăm"; lời train cũng phải viết như vậy.
+- **File xuất:** `.onnx` có metadata mà sherpa-onnx cần (`model_type=vits`, `comment=piper`, `sample_rate`…) và `tokens.txt` sinh từ `phoneme_id_map`, theo đúng script của sherpa-onnx.
+- Công cụ train (piper1-gpl) theo giấy phép GPL, chỉ chạy trên Colab, không đóng gói vào app. Model bạn train ra thuộc về bạn.
+
+## Sửa notebook
+
+Notebook được sinh từ [`make_notebook.py`](make_notebook.py). Sửa file này rồi chạy lại:
+
+```bash
+python tools/voice-training/make_notebook.py
+```

@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+"""Generates SachNoi_voice_training.ipynb (Google Colab). Edit the cells here, then run:
+
+    python tools/voice-training/make_notebook.py
+"""
+import json
+from pathlib import Path
+
+cells = []
+
+
+def md(text: str) -> None:
+    cells.append({"cell_type": "markdown", "metadata": {}, "source": text.strip("\n").splitlines(keepends=True)})
+
+
+def code(text: str, title: str | None = None) -> None:
+    meta = {"cellView": "form"} if title else {}
+    cells.append(
+        {
+            "cell_type": "code",
+            "execution_count": None,
+            "metadata": meta,
+            "outputs": [],
+            "source": text.strip("\n").splitlines(keepends=True),
+        }
+    )
+
+
+md(r"""
+# Sách Nói — Train giọng đọc cá nhân (Piper, tiếng Việt)
+
+Notebook này **train tiếp (fine-tune)** giọng `vi_VN-vais1000-medium` của Piper bằng audio của bạn, rồi xuất file **.zip** để nhập vào app (*Giọng đọc → Thêm giọng từ file (.zip)*).
+
+**Cần có**
+- Audio **một người đọc**, phòng yên tĩnh, không nhạc nền: tối thiểu 30–60 phút, tốt hơn 2–3 giờ.
+- Google Drive còn trống ~3 GB (checkpoint, dữ liệu).
+- **Chỉ dùng giọng của chính bạn, hoặc của người đã đồng ý bằng văn bản.**
+
+**Cách dùng**
+1. *Runtime → Change runtime type → **T4 GPU*** (hoặc GPU mạnh hơn nếu có).
+2. Tạo thư mục `SachNoi-voice/raw` trong Google Drive, chép các file audio (wav/mp3/m4a/flac) vào.
+   Nếu bạn **đã có** các đoạn đã cắt sẵn kèm lời: chép vào `SachNoi-voice/dataset/wavs/` và file `SachNoi-voice/dataset/metadata.csv` (mỗi dòng `ten_file.wav|Lời đọc`), rồi bỏ qua bước 3.
+3. Chạy lần lượt từng ô (▶). Ở bước 4, **mở `metadata.csv` trên Drive và sửa lời** chỗ Whisper nghe sai: chất lượng giọng phụ thuộc nhiều vào lời đúng.
+4. Bước 6 (train) chạy nhiều giờ. Colab miễn phí sẽ ngắt sau vài giờ: **chạy lại từ bước 1, 2, rồi bước 6** — train tự tiếp tục từ checkpoint đã lưu trên Drive.
+5. Bước 7 tạo file `.zip` trong `SachNoi-voice/export/`. Tải về điện thoại và nhập vào app.
+
+Vì sao train tiếp từ VAIS-1000: giọng mới dùng **cùng bộ âm vị** (espeak `vi`, có số thanh điệu) mà app đọc được, và cần ít dữ liệu hơn nhiều so với train từ đầu.
+""")
+
+code(r"""
+#@title 1. Cấu hình { display-mode: "form" }
+VOICE_NAME = "giong-cua-toi"  #@param {type:"string"}
+#@markdown Thư mục làm việc trong Google Drive:
+DRIVE_DIR = "/content/drive/MyDrive/SachNoi-voice"  #@param {type:"string"}
+#@markdown Số epoch train (dưới 5 giờ audio: 1000–2000; Colab miễn phí có thể phải chạy nhiều phiên):
+MAX_EPOCHS = 1500  #@param {type:"integer"}
+#@markdown Batch size: 16 cho T4 (16 GB); 32 nếu GPU từ 24 GB.
+BATCH_SIZE = 16  #@param {type:"integer"}
+#@markdown Model Whisper để chép lời tự động (large-v3 chính xác nhất cho tiếng Việt):
+WHISPER_MODEL = "large-v3"  #@param ["large-v3", "medium", "small"]
+
+import os, re
+VOICE_NAME = re.sub(r"[^a-z0-9-]+", "-", VOICE_NAME.lower()).strip("-") or "giong-cua-toi"
+RAW_DIR = f"{DRIVE_DIR}/raw"
+DATASET_DIR = f"{DRIVE_DIR}/dataset"
+WAVS_DIR = f"{DATASET_DIR}/wavs"
+CSV_PATH = f"{DATASET_DIR}/metadata.csv"
+CACHE_DIR = "/content/piper-cache"            # phonemes, trimmed audio (rebuilt each session)
+RUN_DIR = f"{DRIVE_DIR}/training"             # checkpoints survive disconnects
+CONFIG_PATH = f"{RUN_DIR}/config.json"
+BASE_DIR = f"{DRIVE_DIR}/base"
+BASE_CKPT = f"{BASE_DIR}/vais1000-medium.ckpt"
+BASE_CONFIG = f"{BASE_DIR}/vais1000-config.json"
+EXPORT_DIR = f"{DRIVE_DIR}/export"
+SAMPLE_RATE = 22050
+print("Giọng:", VOICE_NAME)
+""", title="1")
+
+code(r"""
+#@title 2. Kết nối GPU và Google Drive { display-mode: "form" }
+import subprocess
+gpu = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"], capture_output=True, text=True)
+if gpu.returncode != 0:
+    raise SystemExit("Chưa có GPU: Runtime → Change runtime type → T4 GPU, rồi chạy lại.")
+print("GPU:", gpu.stdout.strip())
+
+from google.colab import drive
+drive.mount("/content/drive")
+for d in (RAW_DIR, WAVS_DIR, RUN_DIR, BASE_DIR, EXPORT_DIR, CACHE_DIR):
+    os.makedirs(d, exist_ok=True)
+print("Thư mục làm việc:", DRIVE_DIR)
+""", title="2")
+
+code(r"""
+#@title 3. Cài Piper (train) và công cụ { display-mode: "form" }
+#@markdown Mất khoảng 5–10 phút mỗi phiên Colab.
+%cd /content
+!apt-get -qq install -y build-essential cmake ninja-build espeak-ng > /dev/null
+![ -d piper1-gpl ] || git clone -q https://github.com/OHF-voice/piper1-gpl.git
+%cd /content/piper1-gpl
+!python3 -m pip install -q -e '.[train]'
+!bash ./build_monotonic_align.sh
+!python3 setup.py -q build_ext --inplace
+!python3 -m pip install -q faster-whisper soundfile librosa onnx sherpa-onnx
+%cd /content
+!python3 -m piper.train fit --help > /dev/null && echo "✓ Piper train sẵn sàng"
+""", title="3")
+
+md(r"""
+## Bước 4 — Chuẩn bị dữ liệu
+
+- Nếu `dataset/metadata.csv` **đã có**, ô này chỉ kiểm tra, không làm lại.
+- Nếu chưa có: Whisper chép lời các file trong `raw/`, cắt thành câu dài 1–15 giây, đổi sang 22 050 Hz mono.
+- **Sau khi chạy xong, mở `SachNoi-voice/dataset/metadata.csv` trên Drive và sửa lời sai** (giữ định dạng `ten_file.wav|Lời đọc`), rồi chạy lại ô này để kiểm tra.
+
+Số được đổi ra chữ ("1915" → "một nghìn chín trăm mười lăm") giống cách app đọc. Dòng có chữ viết tắt, ký hiệu lạ sẽ được liệt kê để bạn sửa tay.
+""")
+
+code(r"""
+#@title 4. Cắt audio, chép lời, kiểm tra { display-mode: "form" }
+import csv, glob, re, unicodedata
+import numpy as np, soundfile as sf, librosa
+
+DIGITS = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"]
+
+def read_triple(n, full):
+    # Reads 0..999 the Vietnamese way ("mười lăm", "hai mươi mốt", "một trăm linh năm").
+    h, t, u = n // 100, (n // 10) % 10, n % 10
+    out = []
+    if full or h:
+        out += [DIGITS[h], "trăm"]
+    if t == 0:
+        if u and (full or h):
+            out.append("linh")
+    elif t == 1:
+        out.append("mười")
+    else:
+        out += [DIGITS[t], "mươi"]
+    if u:
+        if u == 1 and t > 1:
+            out.append("mốt")
+        elif u == 5 and t > 0:
+            out.append("lăm")
+        elif u == 4 and t > 1:
+            out.append("tư")
+        else:
+            out.append(DIGITS[u])
+    return out
+
+def read_number(n):
+    if n == 0:
+        return "không"
+    units = ["", "nghìn", "triệu", "tỷ"]
+    groups = []
+    while n:
+        groups.append(n % 1000)
+        n //= 1000
+    words = []
+    for i in range(len(groups) - 1, -1, -1):
+        g = groups[i]
+        if g == 0:
+            continue
+        words += read_triple(g, full=i < len(groups) - 1)
+        if units[i % 4]:
+            words.append(units[i % 4])
+    return " ".join(words)
+
+def normalize_text(text):
+    text = unicodedata.normalize("NFC", text).strip()
+    text = re.sub(r"(\d+)[.,](\d{3})\b", r"\1\2", text)  # 1.000 → 1000
+    text = re.sub(r"\d+", lambda m: read_number(int(m.group())), text)
+    return re.sub(r"\s+", " ", text)
+
+VIET_OK = re.compile(r"^[\w\s.,!?;:…\-–—'\"“”‘’()]+$")
+AUDIO_EXT = (".wav", ".mp3", ".m4a", ".flac", ".ogg", ".aac", ".mp4")
+
+if not os.path.isfile(CSV_PATH):
+    files = sorted(f for f in glob.glob(f"{RAW_DIR}/**/*", recursive=True) if f.lower().endswith(AUDIO_EXT))
+    if not files:
+        raise SystemExit(f"Chưa có audio trong {RAW_DIR}")
+    from faster_whisper import WhisperModel
+    whisper = WhisperModel(WHISPER_MODEL, device="cuda", compute_type="float16")
+    rows, kept, dropped, idx = [], 0.0, 0.0, 0
+    for path in files:
+        audio, _ = librosa.load(path, sr=SAMPLE_RATE, mono=True)
+        segments, _ = whisper.transcribe(path, language="vi", vad_filter=True, beam_size=5)
+        for seg in segments:
+            dur = seg.end - seg.start
+            if dur < 1.0 or dur > 15.0 or seg.avg_logprob < -0.7 or seg.no_speech_prob > 0.5:
+                dropped += max(dur, 0)
+                continue
+            a = audio[int(max(0, seg.start - 0.05) * SAMPLE_RATE): int((seg.end + 0.15) * SAMPLE_RATE)]
+            peak = float(np.max(np.abs(a))) or 1.0
+            a = a / peak * 0.95
+            name = f"{idx:05d}.wav"
+            sf.write(f"{WAVS_DIR}/{name}", a, SAMPLE_RATE, subtype="PCM_16")
+            rows.append((name, normalize_text(seg.text)))
+            kept += dur
+            idx += 1
+        print(f"✓ {os.path.basename(path)}: {idx} đoạn tới giờ")
+    with open(CSV_PATH, "w", encoding="utf-8", newline="") as f:
+        for name, text in rows:
+            f.write(f"{name}|{text}\n")
+    print(f"Giữ {kept / 60:.1f} phút, bỏ {dropped / 60:.1f} phút (quá ngắn/dài hoặc Whisper không chắc).")
+
+# Check (also for hand-made datasets).
+rows, problems, seconds = [], [], 0.0
+with open(CSV_PATH, encoding="utf-8") as f:
+    for line_no, line in enumerate(f, 1):
+        line = line.rstrip("\n")
+        if not line:
+            continue
+        if "|" not in line:
+            problems.append((line_no, "thiếu dấu |", line))
+            continue
+        name, text = line.split("|", 1)
+        wav = f"{WAVS_DIR}/{name}"
+        if not os.path.isfile(wav):
+            problems.append((line_no, "không thấy file audio", name))
+            continue
+        seconds += sf.info(wav).duration
+        fixed = normalize_text(text)
+        if not VIET_OK.match(fixed):
+            problems.append((line_no, "ký tự lạ", fixed))
+        elif re.search(r"\b[A-ZĐ]{2,}\b", fixed):
+            problems.append((line_no, "có chữ viết tắt (hãy viết ra cách đọc)", fixed))
+        rows.append((name, fixed))
+with open(CSV_PATH, "w", encoding="utf-8", newline="") as f:
+    for name, text in rows:
+        f.write(f"{name}|{text}\n")
+print(f"{len(rows)} câu, {seconds / 60:.1f} phút audio.")
+if seconds < 30 * 60:
+    print("⚠ Ít hơn 30 phút: giọng sẽ kém ổn định. Nên thu thêm.")
+for p in problems[:50]:
+    print(f"  dòng {p[0]}: {p[1]} → {p[2][:90]}")
+if problems:
+    print(f"⚠ {len(problems)} dòng cần xem lại trong {CSV_PATH} (sửa rồi chạy lại ô này).")
+else:
+    print("✓ Dữ liệu ổn")
+""", title="4")
+
+code(r"""
+#@title 5. Tải checkpoint gốc VAIS-1000 (849 MB, lưu trên Drive) { display-mode: "form" }
+BASE_URL = "https://huggingface.co/datasets/rhasspy/piper-checkpoints/resolve/main/vi/vi_VN/vais1000/medium"
+if not os.path.isfile(BASE_CKPT):
+    !wget -q --show-progress -O "{BASE_CKPT}.part" "{BASE_URL}/epoch%3D1499-step%3D90000.ckpt" && mv "{BASE_CKPT}.part" "{BASE_CKPT}"
+if not os.path.isfile(BASE_CONFIG):
+    !wget -q -O "{BASE_CONFIG}" "{BASE_URL}/config.json"
+print("✓ Checkpoint:", BASE_CKPT, f"({os.path.getsize(BASE_CKPT) / 1e6:.0f} MB)")
+""", title="5")
+
+code(r"""
+#@title 6. Train (chạy lại ô này sau khi Colab ngắt: tự train tiếp) { display-mode: "form" }
+import glob, subprocess, sys
+lasts = sorted(glob.glob(f"{RUN_DIR}/lightning_logs/version_*/checkpoints/last.ckpt"), key=os.path.getmtime)
+cmd = [
+    sys.executable, "-m", "piper.train", "fit",
+    "--data.voice_name", VOICE_NAME,
+    "--data.csv_path", CSV_PATH,
+    "--data.audio_dir", WAVS_DIR,
+    "--model.sample_rate", str(SAMPLE_RATE),
+    "--data.espeak_voice", "vi",
+    "--data.cache_dir", CACHE_DIR,
+    "--data.config_path", CONFIG_PATH,
+    "--data.batch_size", str(BATCH_SIZE),
+    "--trainer.max_epochs", str(MAX_EPOCHS),
+    "--trainer.default_root_dir", RUN_DIR,
+]
+if lasts:
+    # Resume this voice: epoch counter, optimizer and weights from the last session.
+    cmd += ["--ckpt_path", lasts[-1]]
+    print("Train tiếp từ", lasts[-1])
+else:
+    # First session: start from VAIS-1000's weights (same phoneme set as the app), epochs from 0.
+    cmd += ["--model.warmstart_ckpt", BASE_CKPT]
+    print("Bắt đầu từ giọng VAIS-1000")
+print(" ".join(cmd))
+proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd="/content")
+for line in proc.stdout:
+    # Lightning's progress bars are noisy in Colab: print epoch summaries and errors.
+    if "Epoch" in line and "it/s" in line and not line.rstrip().endswith("]"):
+        continue
+    print(line, end="")
+print("Kết thúc với mã", proc.wait())
+""", title="6")
+
+code(r"""
+#@title 7. Xuất giọng cho Sách Nói (.zip) { display-mode: "form" }
+#@markdown Dùng checkpoint mới nhất. Có thể chạy giữa chừng để nghe thử rồi train tiếp.
+import json, shutil, zipfile, onnx
+
+ckpts = sorted(glob.glob(f"{RUN_DIR}/lightning_logs/version_*/checkpoints/last.ckpt"), key=os.path.getmtime)
+if not ckpts:
+    raise SystemExit("Chưa có checkpoint: chạy bước 6 trước.")
+ckpt = ckpts[-1]
+out_dir = f"/content/export/vi_VN-{VOICE_NAME}-medium"
+shutil.rmtree(out_dir, ignore_errors=True)
+os.makedirs(out_dir)
+onnx_path = f"{out_dir}/vi_VN-{VOICE_NAME}-medium.onnx"
+!python3 -m piper.train.export_onnx --checkpoint "{ckpt}" --output-file "{onnx_path}"
+
+config = json.load(open(CONFIG_PATH, encoding="utf-8"))
+id_map = config["phoneme_id_map"]
+
+# tokens.txt exactly like sherpa-onnx's piper script: "<symbol> <id>" per line.
+with open(f"{out_dir}/tokens.txt", "w", encoding="utf-8") as f:
+    for symbol, ids in id_map.items():
+        f.write(f"{symbol} {ids[0]}\n")
+
+# Metadata sherpa-onnx reads from Piper models.
+model = onnx.load(onnx_path)
+meta = {
+    "model_type": "vits",
+    "comment": "piper",
+    "language": (config.get("language") or {}).get("name_english", "Vietnamese"),
+    "voice": (config.get("espeak") or {}).get("voice", "vi"),
+    "has_espeak": 1,
+    "n_speakers": config.get("num_speakers", 1),
+    "sample_rate": (config.get("audio") or {}).get("sample_rate", SAMPLE_RATE),
+}
+for k, v in meta.items():
+    p = model.metadata_props.add()
+    p.key, p.value = k, str(v)
+onnx.save(model, onnx_path)
+
+# Same check the app makes: tone digits must be phoneme symbols, and ids must match VAIS-1000.
+missing = [d for d in "2456" if d not in id_map]
+base_map = json.load(open(BASE_CONFIG, encoding="utf-8"))["phoneme_id_map"]
+differ = [s for s in base_map if id_map.get(s) != base_map[s]]
+if missing:
+    raise SystemExit(f"✗ Bộ âm vị thiếu thanh điệu {missing}: app sẽ không nhận giọng này.")
+if differ:
+    print(f"⚠ {len(differ)} ký hiệu âm vị có id khác VAIS-1000 (ví dụ {differ[:5]}). App vẫn dùng tokens.txt của giọng này.")
+
+zip_path = f"{EXPORT_DIR}/{VOICE_NAME}.zip"
+with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+    z.write(onnx_path, os.path.basename(onnx_path))
+    z.write(f"{out_dir}/tokens.txt", "tokens.txt")
+print(f"✓ {zip_path} ({os.path.getsize(zip_path) / 1e6:.0f} MB), từ {os.path.basename(os.path.dirname(os.path.dirname(ckpt)))}/{os.path.basename(ckpt)}")
+print("Tải file này về điện thoại → Sách Nói → Giọng đọc → Thêm giọng từ file (.zip).")
+""", title="7")
+
+code(r"""
+#@title 8. Nghe thử trong Colab (tuỳ chọn) { display-mode: "form" }
+TEXT = "Xin chào. Đây là giọng đọc của tôi, được train cho ứng dụng Sách Nói."  #@param {type:"string"}
+import sherpa_onnx, soundfile as sf
+from IPython.display import Audio
+if not os.path.isdir("/content/espeak-ng-data"):
+    !wget -q https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/espeak-ng-data.tar.bz2 -O /content/espeak.tar.bz2 && tar xf /content/espeak.tar.bz2 -C /content
+tts = sherpa_onnx.OfflineTts(
+    sherpa_onnx.OfflineTtsConfig(
+        model=sherpa_onnx.OfflineTtsModelConfig(
+            vits=sherpa_onnx.OfflineTtsVitsModelConfig(
+                model=onnx_path, tokens=f"{out_dir}/tokens.txt", data_dir="/content/espeak-ng-data"
+            ),
+            num_threads=2,
+        )
+    )
+)
+audio = tts.generate(TEXT, sid=0, speed=1.0)
+sf.write("/content/test.wav", audio.samples, audio.sample_rate)
+Audio("/content/test.wav")
+""", title="8")
+
+notebook = {
+    "nbformat": 4,
+    "nbformat_minor": 0,
+    "metadata": {
+        "colab": {"provenance": [], "gpuType": "T4", "toc_visible": True},
+        "kernelspec": {"name": "python3", "display_name": "Python 3"},
+        "language_info": {"name": "python"},
+        "accelerator": "GPU",
+    },
+    "cells": cells,
+}
+out = Path(__file__).with_name("SachNoi_voice_training.ipynb")
+out.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+print("wrote", out)
