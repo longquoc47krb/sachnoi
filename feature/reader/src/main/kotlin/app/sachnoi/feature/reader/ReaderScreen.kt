@@ -834,7 +834,6 @@ private const val HEADING_SCALE = 1.4f
 private const val HEADING_LINE_HEIGHT = 1.3f
 private const val HEADING_TOP_EM = 1.5f
 private const val HEADING_BOTTOM_LINES = 1.2f
-private const val PARAGRAPH_GAP_EM = 0.75f
 
 private fun paragraphText(
     sentences: List<String>,
