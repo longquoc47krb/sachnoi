@@ -25,7 +25,9 @@ import app.sachnoi.core.data.SentenceRepository
 import app.sachnoi.core.model.CheckpointReason
 import app.sachnoi.core.model.PlaybackPrefs
 import app.sachnoi.core.model.ReadingPosition
+import app.sachnoi.text.normalizer.PauseKind
 import app.sachnoi.text.normalizer.PronunciationDictionary
+import app.sachnoi.text.normalizer.RepeatedHeadings
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +72,9 @@ class TtsPlayer(
             PipelineListener(),
             plan = SpeechText.planner({ dictionary }, vietnamizeEnglish = { prefs.vietnamizeEnglish }),
             cache = cache,
+            innerPauses = {
+                prefs.pauses.takeIf { it.innerPauses }?.let { p -> { kind: PauseKind -> ReadingGaps.msFor(p, kind) } }
+            },
         )
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val wakeLock =
@@ -156,7 +161,7 @@ class TtsPlayer(
             .setPlaybackState(state)
             .setPlaylist(playlist)
             .setCurrentMediaItemIndex(if (items.isEmpty()) 0 else index.coerceIn(0, items.lastIndex))
-            .setPlaybackParameters(PlaybackParameters(prefs.speed, prefs.pitch))
+            .setPlaybackParameters(PlaybackParameters(prefs.speedFor(currentBookId()), prefs.pitch))
             .build()
     }
 
@@ -250,8 +255,9 @@ class TtsPlayer(
 
     override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {
         // Persisted; the settings flow applies it (and restarts the sentence) here and in the UI.
+        val bookId = currentBookId()
         scope.launch {
-            settings.setSpeed(playbackParameters.speed)
+            settings.setSpeedFor(bookId, playbackParameters.speed)
             settings.setPitch(playbackParameters.pitch)
         }
         return Futures.immediateVoidFuture()
@@ -323,16 +329,40 @@ class TtsPlayer(
                     ?.toString()
                     .orEmpty()
             }
+        val first = SentenceId.parse(items.first().mediaId)
+        val gaps =
+            ReadingGaps.of(
+                texts,
+                { i -> items.getOrNull(i)?.let(ChapterQueue::isParagraphStart) == true },
+                prefs.pauses,
+            )
+        val skip =
+            if (prefs.skipRepeatedHeadings) {
+                val bookTitle =
+                    items
+                        .first()
+                        .mediaMetadata.artist
+                        ?.toString()
+                // The sentence the listener chose is always read, even a repeated heading.
+                RepeatedHeadings.skipped(texts, bookTitle, firstChapter = first?.chapter == 0) - index
+            } else {
+                emptySet()
+            }
         pipeline.start(
             texts,
             index,
             prefs.voiceId,
-            prefs.speed,
+            prefs.speedFor(first?.bookId),
             prefs.pitch,
             englishVoiceId = englishVoiceFor(prefs),
             expressiveness = Expressiveness.intensity(prefs.expressiveness),
+            gaps = gaps,
+            skip = skip,
+            volume = prefs.volume,
         )
     }
+
+    private fun currentBookId(): String? = SentenceId.parse(items.getOrNull(index)?.mediaId)?.bookId
 
     private inner class PipelineListener : SpeechPipeline.Listener {
         override fun onSentenceStart(index: Int) {
@@ -385,9 +415,17 @@ class TtsPlayer(
                 val titles = library.chapterTitles(last.bookId)
                 var next = last.chapter + 1
                 while (book != null && next < book.chapterCount) {
-                    val sentences = sentenceRepository.sentences(last.bookId, next)
-                    if (sentences.isNotEmpty()) {
-                        items = ChapterQueue.items(last.bookId, next, sentences, book.title, titles.getOrNull(next))
+                    val chapter = sentenceRepository.chapter(last.bookId, next)
+                    if (chapter.sentences.isNotEmpty()) {
+                        items =
+                            ChapterQueue.items(
+                                last.bookId,
+                                next,
+                                chapter.sentences,
+                                book.title,
+                                titles.getOrNull(next),
+                                chapter.paragraphStarts,
+                            )
                         index = 0
                         if (autoPlay && playWhenReady) startPipeline() else pipeline.stop()
                         invalidateState()

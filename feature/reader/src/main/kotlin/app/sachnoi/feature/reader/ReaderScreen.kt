@@ -171,6 +171,21 @@ fun ReaderScreen(
                                 })
                             }
                             DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (state.ownSpeed) {
+                                            "Dùng tốc độ chung (đang riêng ${"%.1f".format(state.speed)}x)"
+                                        } else {
+                                            "Tốc độ riêng cho sách này"
+                                        },
+                                    )
+                                },
+                                onClick = {
+                                    menu = false
+                                    viewModel.toggleOwnSpeed()
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Sửa chữ chương này") },
                                 enabled = !state.loading,
                                 onClick = {
@@ -674,12 +689,24 @@ private fun PlayerBar(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         ) {
+            TextButton(
+                onClick = { viewModel.previousParagraph() },
+                contentPadding = PaddingValues(horizontal = 4.dp),
+            ) { Text("«") }
             OutlinedButton(onClick = { viewModel.previous() }) { Text("⏮") }
             Button(onClick = viewModel::togglePlay, enabled = state.sentences.isNotEmpty()) {
                 Text(if (state.isPlaying) "Tạm dừng" else "Đọc")
             }
             OutlinedButton(onClick = { viewModel.next() }) { Text("⏭") }
-            TextButton(onClick = viewModel::cycleSpeed) { Text("${"%.1f".format(state.speed)}x") }
+            TextButton(
+                onClick = { viewModel.nextParagraph() },
+                contentPadding = PaddingValues(horizontal = 4.dp),
+            ) { Text("»") }
+            TextButton(onClick = viewModel::cycleSpeed) {
+                Text(
+                    "${"%.1f".format(state.speed)}x" + if (state.ownSpeed) "•" else "",
+                )
+            }
             TextButton(onClick = onSleep, modifier = Modifier.weight(1f)) {
                 Text(sleepLabel(state.sleep), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

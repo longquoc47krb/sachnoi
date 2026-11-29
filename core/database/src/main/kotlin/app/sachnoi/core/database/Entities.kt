@@ -110,4 +110,6 @@ data class PronunciationEntity(
     val term: String,
     val spoken: String,
     val addedAtMillis: Long,
+    /** [app.sachnoi.core.model.PronunciationCategory] name. */
+    @androidx.room.ColumnInfo(defaultValue = "OTHER") val category: String = "OTHER",
 )

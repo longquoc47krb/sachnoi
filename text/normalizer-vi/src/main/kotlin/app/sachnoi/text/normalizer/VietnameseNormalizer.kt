@@ -47,7 +47,9 @@ object VietnameseNormalizer {
     private val ROMAN_ALONE = Regex("""^\s*([IVXLCDM]+)\s*[.:]?\s*$""")
 
     private val ALNUM_ACRONYM = Regex("""(?<![$L\d])(?=[A-ZĐ\d]*[A-ZĐ])(?=[A-ZĐ\d]*\d)[A-ZĐ\d]{2,8}(?![$L\d])""")
-    private val FRACTION = Regex("""(?<![\d/])(\d+)/(\d+)(?![\d/])""")
+
+    /** "3/4", and decimals on either side ("9,75/10" is a score, not "9" then "75/10"). */
+    private val FRACTION = Regex("""(?<![\d/,.])(\d+(?:,\d+)?)/(\d+(?:,\d+)?)(?![\d/,])""")
     private val TIMES = Regex("""(\d)\s*[x×]\s*(\d)""")
     private val PLUS = Regex("""(\d)\s*\+\s*(\d)""")
     private val EQUALS = Regex("""(\d)\s*=\s*(\d)""")

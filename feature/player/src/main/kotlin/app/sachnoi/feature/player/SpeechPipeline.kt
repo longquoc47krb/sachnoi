@@ -3,8 +3,10 @@ package app.sachnoi.feature.player
 import android.util.Log
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.text.english.EnglishToVietnamese
+import app.sachnoi.text.normalizer.Clauses
 import app.sachnoi.text.normalizer.LanguageGuesser
 import app.sachnoi.text.normalizer.MixedLanguage
+import app.sachnoi.text.normalizer.PauseKind
 import app.sachnoi.text.normalizer.PauseRules
 import app.sachnoi.text.normalizer.PronunciationDictionary
 import app.sachnoi.text.normalizer.ProsodyAnalyzer
@@ -47,8 +49,10 @@ class SpeechPipeline(
         SpeechText.planner({ PronunciationDictionary.EMPTY }),
     /** Sentences heard before or pre-rendered are played from here instead of being synthesized. */
     cache: AudioCache? = null,
+    /** See [SentenceAudio]: the app's inner pauses, or null for the engine's own. */
+    innerPauses: () -> ((PauseKind) -> Int)? = { null },
 ) {
-    private val audio = SentenceAudio(engines, plan, cache, scope) { cacheTag }
+    private val audio = SentenceAudio(engines, plan, cache, scope, { cacheTag }, innerPauses)
 
     /** Set by the owner when the Piper tuning changes (see [PiperTuning.cacheTag]). */
     @Volatile var cacheTag: String = ""
@@ -86,6 +90,12 @@ class SpeechPipeline(
         englishVoiceId: String? = null,
         /** Expressive reading strength (0 = flat), see [ProsodyStyle.scaled]. */
         expressiveness: Float = 0f,
+        /** Pause after each sentence in ms at normal speed (see [ReadingGaps]); default: by punctuation. */
+        gaps: List<Int>? = null,
+        /** Sentences not to read (repeated headings); they are still reported as reached. */
+        skip: Set<Int> = emptySet(),
+        /** Loudness the app applies on top of the prosody. */
+        volume: Float = 1f,
     ) {
         stop()
         paused = false
@@ -104,7 +114,11 @@ class SpeechPipeline(
                 val producer =
                     launch(Dispatchers.Default) {
                         for (i in from until sentences.size) {
-                            chunks.send(i to synthesize(i, sentences[i], voices[i], speed, pitch, styles[i]))
+                            if (i in skip) {
+                                chunks.send(i to null)
+                                continue
+                            }
+                            chunks.send(i to synthesize(i, sentences[i], voices[i], speed, pitch, styles[i], volume))
                         }
                         chunks.close()
                     }
@@ -118,7 +132,14 @@ class SpeechPipeline(
                                 if (pcm == null || pcm.samples.isEmpty()) continue
                                 if (!writeOrRetry(pcm)) return@withContext false
                                 player?.writeSilence(
-                                    (PauseRules.gapAfterMs(sentences[i]) * styles[i].pauseAfter / speed).toInt(),
+                                    (
+                                        (
+                                            gaps?.getOrNull(
+                                                i,
+                                            ) ?: PauseRules.gapAfterMs(sentences[i])
+                                        ) * styles[i].pauseAfter /
+                                            speed
+                                    ).toInt(),
                                 )
                             }
                             player?.drain()
@@ -181,6 +202,7 @@ class SpeechPipeline(
         speed: Float,
         pitch: Float,
         style: ProsodyStyle = ProsodyStyle.NEUTRAL,
+        volume: Float = 1f,
     ): PcmAudio? {
         var lastError: Throwable? = null
         repeat(ATTEMPTS) { attempt ->
@@ -192,7 +214,7 @@ class SpeechPipeline(
                         pcm,
                         tempo = speed / engineSpeed * style.speed,
                         pitch = style.pitch,
-                        gain = style.volume,
+                        gain = style.volume * volume,
                     )
                 }
             } catch (e: TimeoutCancellationException) {
@@ -239,6 +261,12 @@ class SentenceAudio(
     private val scope: CoroutineScope,
     /** Extra cache-key text for engine settings that change the sound (Piper noise scales). */
     private val cacheTag: () -> String = { "" },
+    /**
+     * The app's pause after inner punctuation, or null to leave inner pauses to the engine. When set,
+     * a sentence is spoken clause by clause (each cached on its own, so changing a pause keeps the
+     * cache) and the clauses are joined with these pauses.
+     */
+    private val innerPauses: () -> ((PauseKind) -> Int)? = { null },
 ) {
     /** Returns the audio and the speed it was made at (above the engine's limit the caller time-stretches). */
     suspend fun engineAudio(
@@ -248,14 +276,31 @@ class SentenceAudio(
         pitch: Float,
         englishVoiceId: String? = null,
     ): Pair<PcmAudio, Float> {
-        val parts = plan(text, voiceId, englishVoiceId)
-        val engineSpeed = engineSpeed(parts, speed)
-        val c = cache?.takeIf { it.enabled } ?: return synthesize(parts, engineSpeed, pitch) to engineSpeed
+        val pauses = innerPauses()
+        val clauses = if (pauses != null) Clauses.split(text) else emptyList()
+        if (pauses == null || clauses.size < 2) {
+            val parts = plan(text, voiceId, englishVoiceId)
+            val engineSpeed = engineSpeed(parts, speed)
+            return audioOf(parts, engineSpeed, pitch) to engineSpeed
+        }
+        val plans = clauses.map { plan(it.text, voiceId, englishVoiceId) }
+        val engineSpeed = engineSpeed(plans.flatten(), speed)
+        val pieces = plans.map { audioOf(it, engineSpeed, pitch) }
+        val gaps = clauses.dropLast(1).map { (pauses(it.pause ?: PauseKind.COMMA) / engineSpeed).toInt() }
+        return PcmJoin.join(pieces, List(pieces.size) { false }, gaps) to engineSpeed
+    }
+
+    private suspend fun audioOf(
+        parts: List<SpeechPart>,
+        engineSpeed: Float,
+        pitch: Float,
+    ): PcmAudio {
+        val c = cache?.takeIf { it.enabled } ?: return synthesize(parts, engineSpeed, pitch)
         val key = key(c, parts, engineSpeed, pitch)
-        c.get(key)?.let { return it to engineSpeed }
+        c.get(key)?.let { return it }
         val pcm = synthesize(parts, engineSpeed, pitch)
         scope.launch { c.put(key, pcm) }
-        return pcm to engineSpeed
+        return pcm
     }
 
     /** Synthesizes and caches [text] unless it is cached already; true if it had to be synthesized. */
@@ -267,12 +312,22 @@ class SentenceAudio(
         englishVoiceId: String? = null,
     ): Boolean {
         val c = cache?.takeIf { it.enabled } ?: return false
-        val parts = plan(text, voiceId, englishVoiceId)
-        val engineSpeed = engineSpeed(parts, speed)
-        val key = key(c, parts, engineSpeed, pitch)
-        if (c.contains(key)) return false
-        c.put(key, synthesize(parts, engineSpeed, pitch))
-        return true
+        val clauses = if (innerPauses() != null) Clauses.split(text).map { it.text } else emptyList()
+        val plans =
+            if (clauses.size < 2) {
+                listOf(plan(text, voiceId, englishVoiceId))
+            } else {
+                clauses.map { plan(it, voiceId, englishVoiceId) }
+            }
+        val engineSpeed = engineSpeed(plans.flatten(), speed)
+        var made = false
+        for (parts in plans) {
+            val key = key(c, parts, engineSpeed, pitch)
+            if (c.contains(key)) continue
+            c.put(key, synthesize(parts, engineSpeed, pitch))
+            made = true
+        }
+        return made
     }
 
     /** Above what an engine does naturally, synthesize at its limit and time-stretch the rest. */

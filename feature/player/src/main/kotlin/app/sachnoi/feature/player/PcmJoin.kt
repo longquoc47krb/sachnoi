@@ -22,6 +22,13 @@ object PcmJoin {
         pieces: List<PcmAudio>,
         secondary: List<Boolean>,
         gapMs: Int,
+    ): PcmAudio = join(pieces, secondary, List((pieces.size - 1).coerceAtLeast(0)) { gapMs })
+
+    /** [gapsMs] has one pause per join (pieces.size - 1). */
+    fun join(
+        pieces: List<PcmAudio>,
+        secondary: List<Boolean>,
+        gapsMs: List<Int>,
     ): PcmAudio {
         require(pieces.isNotEmpty())
         val rate = pieces.first().sampleRate
@@ -29,14 +36,17 @@ object PcmJoin {
         val mainRms = rms(trimmed.filterIndexed { i, _ -> !secondary[i] })
         val otherRms = rms(trimmed.filterIndexed { i, _ -> secondary[i] })
         val gain = if (mainRms > 0 && otherRms > 0) (mainRms / otherRms).coerceIn(MIN_GAIN, MAX_GAIN) else 1f
-        val gap = rate * gapMs / 1000
-        val total = trimmed.sumOf { it.samples.size } + gap * (trimmed.size - 1)
+        val gaps =
+            trimmed.indices.map { i ->
+                if (i < trimmed.lastIndex) rate * (gapsMs.getOrNull(i) ?: 0).coerceAtLeast(0) / 1000 else 0
+            }
+        val total = trimmed.sumOf { it.samples.size } + gaps.sum()
         val out = FloatArray(total)
         var at = 0
         trimmed.forEachIndexed { i, p ->
             val g = if (secondary[i]) gain else 1f
             for (s in p.samples) out[at++] = (s * g).coerceIn(-1f, 1f)
-            if (i < trimmed.lastIndex) at += gap
+            at += gaps[i]
         }
         return PcmAudio(out, rate)
     }

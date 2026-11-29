@@ -160,6 +160,11 @@ class PrerenderWorker(
                         cache = cache,
                         scope = this,
                         cacheTag = { tuning.cacheTag },
+                        innerPauses = {
+                            prefs.pauses.takeIf { it.innerPauses }?.let { p ->
+                                { kind: app.sachnoi.text.normalizer.PauseKind -> ReadingGaps.msFor(p, kind) }
+                            }
+                        },
                     )
                 val chapters = to - from + 1
                 for (chapter in from..to) {
@@ -181,7 +186,7 @@ class PrerenderWorker(
                                 audio.prerender(
                                     sentence,
                                     voices[i],
-                                    prefs.speed,
+                                    prefs.speedFor(bookId),
                                     prefs.pitch,
                                     englishVoiceFor(prefs),
                                 )

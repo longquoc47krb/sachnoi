@@ -2,6 +2,8 @@ package app.sachnoi.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +37,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.PlaybackSettingsRepository
+import app.sachnoi.core.model.PauseType
+import app.sachnoi.core.model.PronunciationCategory
+import app.sachnoi.core.model.ReadingRhythm
 import app.sachnoi.feature.player.Expressiveness
 import app.sachnoi.tts.system.SystemTtsEngine
 
@@ -72,6 +77,13 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+        val current = state.voices.firstOrNull { it.id == state.prefs.voiceId }
+        Text(
+            "Ngôn ngữ: " + (current?.language ?: "vi-VN") +
+                " · Giọng nhận tốc độ, cao độ; âm lượng và khoảng nghỉ do app điều chỉnh.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         ValueSlider(
             label = "Tốc độ",
@@ -85,6 +97,12 @@ fun SettingsScreen(
             range = PlaybackSettingsRepository.MIN_PITCH..PlaybackSettingsRepository.MAX_PITCH,
             onCommit = viewModel::setPitch,
         )
+        ValueSlider(
+            label = "Âm lượng",
+            value = state.prefs.volume,
+            range = PlaybackSettingsRepository.MIN_VOLUME..PlaybackSettingsRepository.MAX_VOLUME,
+            onCommit = viewModel::setVolume,
+        )
         Button(onClick = viewModel::previewVoice, enabled = !state.previewing) {
             Text(if (state.previewing) "Đang đọc thử…" else "Nghe thử")
         }
@@ -92,6 +110,15 @@ fun SettingsScreen(
             "Đổi giọng, tốc độ hay cao độ khi đang nghe sẽ đọc lại câu hiện tại với cài đặt mới.",
             style = MaterialTheme.typography.bodySmall,
         )
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        RhythmSection(state, viewModel)
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        PauseSection(state, viewModel)
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        ProfileSection(state, viewModel)
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         ExpressiveSection(state, viewModel)
@@ -104,6 +131,147 @@ fun SettingsScreen(
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         CacheSection(state, viewModel)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RhythmSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    Text("Nhịp đọc", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Chọn nhanh tốc độ, cao độ, âm lượng, khoảng nghỉ và mức biểu cảm. Sau đó vẫn chỉnh từng mục được. " +
+            "Mỗi cuốn sách có thể có tốc độ riêng (màn đọc › ⋮).",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ReadingRhythm.entries.forEach { r ->
+            FilterChip(
+                selected = r.matches(state.prefs),
+                onClick = { viewModel.applyRhythm(r) },
+                label = { Text(r.label) },
+            )
+        }
+    }
+    if (ReadingRhythm.entries.none { it.matches(state.prefs) }) {
+        Text("Đang dùng cài đặt tuỳ chỉnh.", style = MaterialTheme.typography.bodySmall)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text("Không đọc lại tiêu đề lặp", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Bỏ qua tiêu đề đã đọc trong chương (tiêu đề in lại ở mỗi trang, tên sách lặp lại). Chữ vẫn hiện trên màn hình.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Switch(checked = state.prefs.skipRepeatedHeadings, onCheckedChange = viewModel::setSkipRepeatedHeadings)
+    }
+}
+
+@Composable
+private fun PauseSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val pauses = state.prefs.pauses
+    Text("Khoảng nghỉ", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Thời gian nghỉ sau từng loại dấu câu, khi sang đoạn và sang chương " +
+            "(ở tốc độ 1x; đọc nhanh thì nghỉ ngắn lại). Mỗi mục có giới hạn để không nghỉ quá lâu.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text("Nghỉ theo dấu câu trong câu", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Bật: dấu , ; : … giữa câu nghỉ đúng như cài dưới đây (câu được đọc theo từng vế). " +
+                    "Tắt: giọng đọc tự ngắt giữa câu, tự nhiên hơn với giọng Piper.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Switch(checked = pauses.innerPauses, onCheckedChange = viewModel::setInnerPauses)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { open = !open }) { Text(if (open) "Ẩn chi tiết" else "Chỉnh từng loại") }
+        OutlinedButton(onClick = viewModel::previewPauses, enabled = !state.previewing) { Text("Nghe thử") }
+        if (!pauses.isDefault) TextButton(onClick = viewModel::resetPauses) { Text("Mặc định") }
+    }
+    if (!open) return
+    PauseType.entries.forEach { type ->
+        PauseSlider(type, pauses[type]) { viewModel.setPause(type, it) }
+    }
+}
+
+/** One pause in ms, saved on release; 20 ms steps. */
+@Composable
+private fun PauseSlider(
+    type: PauseType,
+    value: Int,
+    onCommit: (Int) -> Unit,
+) {
+    var dragging by remember(value) { mutableFloatStateOf(value.toFloat()) }
+    Column {
+        Text("${type.label}: ${dragging.toInt()} ms" + if (dragging.toInt() == type.defaultMs) " (mặc định)" else "")
+        @Suppress("DEPRECATION")
+        Slider(
+            value = dragging,
+            onValueChange = { dragging = ((it / PAUSE_STEP_MS).toInt() * PAUSE_STEP_MS).toFloat() },
+            onValueChangeFinished = { onCommit(dragging.toInt()) },
+            valueRange = 0f..type.maxMs.toFloat(),
+        )
+    }
+}
+
+private const val PAUSE_STEP_MS = 20
+
+@Composable
+private fun ProfileSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    Text("Cấu hình giọng đã lưu", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Lưu giọng, tốc độ, cao độ, âm lượng, khoảng nghỉ, biểu cảm và cách đọc tiếng Anh hiện tại " +
+            "thành một cấu hình để đổi nhanh (vd: “Truyện kiếm hiệp”, “Sách khoa học”).",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (state.profiles.isEmpty()) Text("Chưa lưu cấu hình nào.", style = MaterialTheme.typography.bodySmall)
+    state.profiles.forEach { profile ->
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                Text(profile.name, style = MaterialTheme.typography.bodyLarge)
+                val voice = viewModel.voiceName(profile.voiceId).ifEmpty { "giọng đã gỡ" }
+                Text(
+                    "$voice · ${"%.1f".format(
+                        profile.speed,
+                    )}x · cao độ ${"%.1f".format(profile.pitch)} · âm lượng ${"%.1f".format(profile.volume)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = { viewModel.applyProfile(profile) }) { Text("Dùng") }
+            TextButton(onClick = { viewModel.deleteProfile(profile.name) }) { Text("Xoá") }
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Tên cấu hình") },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        Button(
+            onClick = {
+                viewModel.saveProfile(name)
+                name = ""
+            },
+            enabled = name.isNotBlank(),
+        ) { Text("Lưu") }
     }
 }
 
@@ -259,9 +427,12 @@ private fun PronunciationSection(
 ) {
     var term by rememberSaveable { mutableStateOf("") }
     var spoken by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf(PronunciationCategory.CHARACTER) }
+    var filter by rememberSaveable { mutableStateOf<PronunciationCategory?>(null) }
     Text("Từ điển phát âm", style = MaterialTheme.typography.titleMedium)
     Text(
-        "Dạy app đọc tên riêng, từ mượn hay viết tắt theo ý bạn. Chỉ đổi cách đọc, chữ trong sách giữ nguyên.",
+        "Dạy app đọc tên nhân vật, địa danh, thuật ngữ hay sửa từ đọc sai. Dùng chung cho mọi sách; " +
+            "chỉ thay nguyên từ (“An” không đổi chữ “An” trong “Anh”), chữ trong sách giữ nguyên.",
         style = MaterialTheme.typography.bodySmall,
     )
     OutlinedTextField(
@@ -278,10 +449,11 @@ private fun PronunciationSection(
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
+    CategoryChips(selected = category, onSelect = { category = it ?: PronunciationCategory.OTHER }, withAll = false)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = {
-                viewModel.addPronunciation(term, spoken)
+                viewModel.addPronunciation(term, spoken, category)
                 term = ""
                 spoken = ""
             },
@@ -294,19 +466,36 @@ private fun PronunciationSection(
     }
     if (state.pronunciations.isEmpty()) {
         Text("Chưa có từ nào.", style = MaterialTheme.typography.bodySmall)
+    } else {
+        CategoryChips(selected = filter, onSelect = { filter = it }, withAll = true)
     }
-    state.pronunciations.forEach { entry ->
+    state.pronunciations.filter { filter == null || it.category == filter }.forEach { entry ->
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
                 Text(entry.term, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "→ ${entry.spoken}",
+                    "→ ${entry.spoken} · ${entry.category.label}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             TextButton(onClick = { viewModel.speak(entry.term) }, enabled = !state.previewing) { Text("Nghe") }
             TextButton(onClick = { viewModel.deletePronunciation(entry.id) }) { Text("Xoá") }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CategoryChips(
+    selected: PronunciationCategory?,
+    onSelect: (PronunciationCategory?) -> Unit,
+    withAll: Boolean,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (withAll) FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("Tất cả") })
+        PronunciationCategory.entries.forEach { c ->
+            FilterChip(selected = selected == c, onClick = { onSelect(c) }, label = { Text(c.label) })
         }
     }
 }

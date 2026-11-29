@@ -2,30 +2,123 @@ package app.sachnoi.text.normalizer
 
 import java.text.Normalizer
 
+/** What ends a piece of text, which decides the pause after it (see [PauseRules]). */
+enum class PauseKind {
+    COMMA,
+    SEMICOLON,
+    COLON,
+    PERIOD,
+    ELLIPSIS,
+    QUESTION,
+    EXCLAMATION,
+
+    /** No final punctuation and short: a title or heading ("Chương I", "Phần hai"). */
+    HEADING,
+}
+
 /** Pause after a sentence, by how it ends (the engine adds little silence of its own). */
 object PauseRules {
     const val HEADING_MS = 700
-    private const val ELLIPSIS_MS = 500
-    private const val QUESTION_MS = 380
-    private const val STOP_MS = 320
-    private const val CLAUSE_MS = 220
-    private const val COMMA_MS = 140
     private const val MAX_HEADING_CHARS = 60
 
-    /** Milliseconds of silence after [sentence] at normal speed. */
-    fun gapAfterMs(sentence: String): Int {
-        val s = sentence.trimEnd().trimEnd('"', '”', '’', '»', ')', ']')
+    /** Default pause after each kind, in milliseconds at normal speed. */
+    val DEFAULT_MS: Map<PauseKind, Int> =
+        mapOf(
+            PauseKind.COMMA to 140,
+            PauseKind.SEMICOLON to 220,
+            PauseKind.COLON to 220,
+            PauseKind.PERIOD to 320,
+            PauseKind.ELLIPSIS to 500,
+            PauseKind.QUESTION to 380,
+            PauseKind.EXCLAMATION to 380,
+            PauseKind.HEADING to HEADING_MS,
+        )
+
+    /** How [text] ends: its last punctuation mark, closing quotes and brackets ignored. */
+    fun kindOf(text: String): PauseKind {
+        val s = text.trimEnd().trimEnd('"', '”', '’', '»', ')', ']')
         return when {
-            s.endsWith("…") || s.endsWith("...") -> ELLIPSIS_MS
-            s.endsWith('?') || s.endsWith('!') -> QUESTION_MS
-            s.endsWith('.') -> STOP_MS
-            s.endsWith(';') || s.endsWith(':') -> CLAUSE_MS
-            s.endsWith(',') || s.endsWith('—') || s.endsWith('–') -> COMMA_MS
-            // No final punctuation and short: a title or heading ("Chương I", "Phần hai").
-            s.length <= MAX_HEADING_CHARS -> HEADING_MS
-            else -> STOP_MS
+            s.endsWith("…") || s.endsWith("...") -> PauseKind.ELLIPSIS
+            s.endsWith('?') -> PauseKind.QUESTION
+            s.endsWith('!') -> PauseKind.EXCLAMATION
+            s.endsWith('.') -> PauseKind.PERIOD
+            s.endsWith(';') -> PauseKind.SEMICOLON
+            s.endsWith(':') -> PauseKind.COLON
+            s.endsWith(',') || s.endsWith('—') || s.endsWith('–') -> PauseKind.COMMA
+            s.length <= MAX_HEADING_CHARS -> PauseKind.HEADING
+            else -> PauseKind.PERIOD
         }
     }
+
+    /** Milliseconds of silence after [sentence] at normal speed, with the default pauses. */
+    fun gapAfterMs(sentence: String): Int = DEFAULT_MS.getValue(kindOf(sentence))
+}
+
+/**
+ * Splits a sentence at its inner punctuation (`, ; : …` and a spaced dash) so the app can put its
+ * own pause there instead of the engine's. A mark only splits when a space follows it ("3,5" and
+ * "10:30" stay whole), and a piece of fewer than [MIN_WORDS] words is kept with the next one so
+ * short fragments ("Ừ,") do not sound clipped.
+ */
+object Clauses {
+    data class Clause(
+        val text: String,
+        /** How the clause ends; null for the last one (the sentence's own pause follows it). */
+        val pause: PauseKind?,
+    )
+
+    private const val MIN_WORDS = 2
+    private val BREAK = Regex("""(?:\.\.\.|[,;:…]|\s[—–])["”’»)\]]*(?=\s)""")
+    private val WORD = Regex("""[\p{L}\p{N}]+""")
+
+    fun split(sentence: String): List<Clause> {
+        val text = sentence.trim()
+        val cuts = BREAK.findAll(text).map { it.range.last + 1 }.toList()
+        if (cuts.isEmpty()) return listOf(Clause(text, null))
+        val out = mutableListOf<Clause>()
+        var start = 0
+        for (cut in cuts) {
+            val piece = text.substring(start, cut).trim()
+            if (WORD.findAll(piece).count() < MIN_WORDS) continue
+            if (WORD.findAll(text.substring(cut)).count() < MIN_WORDS) break
+            out += Clause(piece, PauseRules.kindOf(piece))
+            start = cut
+        }
+        val rest = text.substring(start).trim()
+        if (rest.isNotEmpty()) out += Clause(rest, null)
+        return out.ifEmpty { listOf(Clause(text, null)) }
+    }
+}
+
+/**
+ * Headings the listener has already heard: a heading-like sentence (see [PauseKind.HEADING]) that
+ * repeats an earlier heading of the chapter (a running header on every PDF page, "CHƯƠNG 1" then
+ * "Chương 1"), or the book's title outside the first chapter. The text stays on screen; only the
+ * reading skips it. Comparison ignores case, accents' composition, spacing and punctuation.
+ */
+object RepeatedHeadings {
+    fun skipped(
+        sentences: List<String>,
+        bookTitle: String?,
+        firstChapter: Boolean,
+    ): Set<Int> {
+        val book = bookTitle?.let(::key).orEmpty()
+        val seen = HashSet<String>()
+        val out = HashSet<Int>()
+        sentences.forEachIndexed { i, s ->
+            if (PauseRules.kindOf(s) != PauseKind.HEADING) return@forEachIndexed
+            val k = key(s)
+            if (k.isEmpty()) return@forEachIndexed
+            if (!seen.add(k) || (k == book && !firstChapter)) out += i
+        }
+        return out
+    }
+
+    private fun key(s: String): String =
+        java.text.Normalizer
+            .normalize(s, java.text.Normalizer.Form.NFC)
+            .lowercase()
+            .filter { it.isLetterOrDigit() }
 }
 
 /**

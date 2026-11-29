@@ -59,6 +59,8 @@ data class ReaderUiState(
     val currentSentence: Int = -1,
     val isPlaying: Boolean = false,
     val speed: Float = 1f,
+    /** The book has its own speed (not the default one). */
+    val ownSpeed: Boolean = false,
     val loading: Boolean = true,
     val message: String? = null,
     /** The book's own table of contents (may be nested); falls back to chapter titles when empty. */
@@ -141,7 +143,11 @@ class ReaderViewModel
                     _state.update { it.copy(loading = false, message = "Không mở được sách: ${e.message}") }
                 }
             }
-            viewModelScope.launch { settings.prefs.collect { p -> _state.update { it.copy(speed = p.speed) } } }
+            viewModelScope.launch {
+                settings.prefs.collect { p ->
+                    _state.update { it.copy(speed = p.speedFor(bookId), ownSpeed = bookId in p.bookSpeeds) }
+                }
+            }
             viewModelScope.launch { readerSettings.prefs.collect { p -> _state.update { it.copy(readerPrefs = p) } } }
             viewModelScope.launch {
                 repository.observeBookmarks(bookId).collect { b ->
@@ -424,6 +430,7 @@ class ReaderViewModel
                         s.sentences,
                         s.bookTitle,
                         s.chapterTitles.getOrNull(s.chapterIndex),
+                        s.paragraphStarts,
                     )
                 c.setMediaItems(items, sentenceIndex, 0)
             }
@@ -451,7 +458,35 @@ class ReaderViewModel
         fun cycleSpeed() {
             val speeds = QUICK_SPEEDS
             val next = speeds.firstOrNull { it > _state.value.speed + EPSILON } ?: speeds.first()
-            viewModelScope.launch { settings.setSpeed(next) }
+            viewModelScope.launch { settings.setSpeedFor(bookId, next) }
+        }
+
+        /** Gives this book its own speed (starting from the current one), or back to the default speed. */
+        fun toggleOwnSpeed() {
+            val s = _state.value
+            viewModelScope.launch { settings.setBookSpeed(bookId, if (s.ownSpeed) null else s.speed) }
+        }
+
+        /** Jumps to the start of the next paragraph. */
+        fun nextParagraph() = jumpParagraph(+1)
+
+        /** Jumps to the start of this paragraph, or of the previous one when already at its start. */
+        fun previousParagraph() = jumpParagraph(-1)
+
+        private fun jumpParagraph(direction: Int) {
+            val s = _state.value
+            if (s.paragraphStarts.isEmpty()) return
+            val here = s.currentSentence.coerceAtLeast(0)
+            val p = s.paragraphStarts.indexOfLast { it <= here }.coerceAtLeast(0)
+            val target =
+                if (direction > 0) {
+                    s.paragraphStarts.getOrNull(p + 1) ?: return
+                } else if (here > s.paragraphStarts[p]) {
+                    s.paragraphStarts[p]
+                } else {
+                    s.paragraphStarts.getOrNull(p - 1) ?: s.paragraphStarts[0]
+                }
+            playFrom(target)
         }
 
         /** Bookmarks the sentence being read (or the first one shown). */

@@ -8,7 +8,11 @@ import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.Pronunciation
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.voices.VoiceLabels
+import app.sachnoi.core.model.PauseType
 import app.sachnoi.core.model.PlaybackPrefs
+import app.sachnoi.core.model.PronunciationCategory
+import app.sachnoi.core.model.ReadingRhythm
+import app.sachnoi.core.model.VoiceProfile
 import app.sachnoi.feature.player.Engines
 import app.sachnoi.feature.player.VoicePreview
 import app.sachnoi.tts.api.Voice
@@ -36,6 +40,8 @@ data class SettingsUiState(
     val cacheSupported: Boolean = true,
     /** Offline English voices of Android TTS, for English passages. */
     val englishVoices: List<Voice> = emptyList(),
+    /** Saved voice setups. */
+    val profiles: List<VoiceProfile> = emptyList(),
 )
 
 @HiltViewModel
@@ -57,6 +63,7 @@ class SettingsViewModel
 
         init {
             viewModelScope.launch { settings.prefs.collect { p -> _state.update { it.copy(prefs = p) } } }
+            viewModelScope.launch { settings.profiles.collect { list -> _state.update { it.copy(profiles = list) } } }
             _state.update { it.copy(cacheSupported = audioCache.enabled) }
             viewModelScope.launch {
                 audioCache.refresh()
@@ -103,6 +110,43 @@ class SettingsViewModel
 
         fun previewVoice() = speak(SAMPLE)
 
+        fun setVolume(volume: Float) = viewModelScope.launch { settings.setVolume(volume) }
+
+        fun applyRhythm(rhythm: ReadingRhythm) = viewModelScope.launch { settings.applyRhythm(rhythm) }
+
+        fun setPause(
+            type: PauseType,
+            ms: Int,
+        ) = viewModelScope.launch { settings.setPause(type, ms) }
+
+        fun setInnerPauses(enabled: Boolean) = viewModelScope.launch { settings.setInnerPauses(enabled) }
+
+        fun resetPauses() = viewModelScope.launch { settings.resetPauses() }
+
+        fun setSkipRepeatedHeadings(enabled: Boolean) =
+            viewModelScope.launch { settings.setSkipRepeatedHeadings(enabled) }
+
+        /** Reads a passage with every kind of pause, with the current pause settings. */
+        fun previewPauses() = speak(VoicePreview.PAUSE_SAMPLE)
+
+        fun saveProfile(name: String) =
+            viewModelScope.launch { if (name.isNotBlank()) settings.saveProfile(name, _state.value.prefs) }
+
+        fun applyProfile(profile: VoiceProfile) = viewModelScope.launch { settings.applyProfile(profile) }
+
+        fun deleteProfile(name: String) = viewModelScope.launch { settings.deleteProfile(name) }
+
+        /** Name of a saved voice, for the profile list ("" when it is no longer installed). */
+        fun voiceName(voiceId: String): String =
+            when (voiceId) {
+                SystemTtsEngine.DEFAULT_VOICE_ID -> "Android TTS · tự chọn giọng"
+                else ->
+                    _state.value.voices
+                        .firstOrNull { it.id == voiceId }
+                        ?.displayName
+                        .orEmpty()
+            }
+
         fun setAutoLanguage(enabled: Boolean) = viewModelScope.launch { settings.setAutoLanguage(enabled) }
 
         fun selectEnglishVoice(id: String) = viewModelScope.launch { settings.setEnglishVoice(id) }
@@ -139,6 +183,8 @@ class SettingsViewModel
                             pronunciations.dictionary.first(),
                             expressiveness = p.expressiveness,
                             vietnamizeEnglish = p.vietnamizeEnglish,
+                            volume = p.volume,
+                            pauses = p.pauses,
                         )
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
@@ -152,8 +198,9 @@ class SettingsViewModel
         fun addPronunciation(
             term: String,
             spoken: String,
+            category: PronunciationCategory = PronunciationCategory.OTHER,
         ) = viewModelScope.launch {
-            if (term.isNotBlank() && spoken.isNotBlank()) pronunciations.put(term, spoken)
+            if (term.isNotBlank() && spoken.isNotBlank()) pronunciations.put(term, spoken, category)
         }
 
         fun setCacheLimit(bytes: Long) {

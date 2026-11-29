@@ -1,0 +1,113 @@
+## van-xuoi.txt
+¶ HEADING | Chương 1
+    đọc: Chương một
+¶ PERIOD | Mùa thu năm ấy, làng tôi chìm trong sương sớm.
+    vế: Mùa thu năm ấy, <COMMA> / làng tôi chìm trong sương sớm.
+    đọc: Mùa thu năm ấy, làng tôi chìm trong sương sớm.
+  PERIOD | Những mái nhà lợp ngói đỏ ẩn hiện sau hàng tre, khói bếp bay lên chậm rãi rồi tan vào bầu trời xám nhạt.
+    vế: Những mái nhà lợp ngói đỏ ẩn hiện sau hàng tre, <COMMA> / khói bếp bay lên chậm rãi rồi tan vào bầu trời xám nhạt.
+    đọc: Những mái nhà lợp ngói đỏ ẩn hiện sau hàng tre, khói bếp bay lên chậm rãi rồi tan vào bầu trời xám nhạt.
+¶ PERIOD | Mẹ tôi dậy từ lúc gà gáy canh tư; bà nhóm lửa, nấu nồi cơm, rồi ra đồng khi trời còn chưa sáng hẳn.
+    vế: Mẹ tôi dậy từ lúc gà gáy canh tư; <SEMICOLON> / bà nhóm lửa, <COMMA> / nấu nồi cơm, <COMMA> / rồi ra đồng khi trời còn chưa sáng hẳn.
+    đọc: Mẹ tôi dậy từ lúc gà gáy canh tư; bà nhóm lửa, nấu nồi cơm, rồi ra đồng khi trời còn chưa sáng hẳn.
+  PERIOD | Tôi nằm nghe tiếng bước chân bà xa dần trên con đường đất.
+    đọc: Tôi nằm nghe tiếng bước chân bà xa dần trên con đường đất.
+¶ PERIOD | Đến trưa, nắng bắt đầu gắt.
+    vế: Đến trưa, <COMMA> / nắng bắt đầu gắt.
+    đọc: Đến trưa, nắng bắt đầu gắt.
+  PERIOD | Lũ trẻ trong xóm kéo nhau ra bờ sông tắm, tiếng cười vang cả một khúc sông dài.
+    vế: Lũ trẻ trong xóm kéo nhau ra bờ sông tắm, <COMMA> / tiếng cười vang cả một khúc sông dài.
+    đọc: Lũ trẻ trong xóm kéo nhau ra bờ sông tắm, tiếng cười vang cả một khúc sông dài.
+
+## hoi-thoai.txt
+¶ PERIOD | – Ai đấy? – bà cụ hỏi vọng ra.
+    vế: – Ai đấy? – <COMMA> / bà cụ hỏi vọng ra.
+    đọc: – Ai đấy? – bà cụ hỏi vọng ra.
+¶ EXCLAMATION | – Cháu đây ạ!
+    đọc: – Cháu đây ạ!
+  EXCLAMATION | Cháu về rồi!
+    đọc: Cháu về rồi!
+¶ PERIOD | Bà thì thầm: “Vào đi con, khẽ thôi kẻo em thức.”
+    vế: Bà thì thầm: <COLON> / “Vào đi con, <COMMA> / khẽ thôi kẻo em thức.”
+    đọc: Bà thì thầm: “Vào đi con, khẽ thôi kẻo em thức.”
+¶ PERIOD | “Sao giờ này mới về?” ông quát.
+    đọc: “Sao giờ này mới về?” ông quát.
+  QUESTION | “Có biết cả nhà lo thế nào không?”
+    đọc: “Có biết cả nhà lo thế nào không?”
+¶ PERIOD | – Dạ… cháu xin lỗi.
+    đọc: – Dạ… cháu xin lỗi.
+  PERIOD | Xe hỏng giữa đường, cháu phải đi bộ gần mười cây số.
+    vế: Xe hỏng giữa đường, <COMMA> / cháu phải đi bộ gần mười cây số.
+    đọc: Xe hỏng giữa đường, cháu phải đi bộ gần mười cây số.
+¶ PERIOD | Ông im lặng một lúc, rồi khẽ gật đầu: “Thôi, đi rửa mặt rồi ăn cơm.”
+    vế: Ông im lặng một lúc, <COMMA> / rồi khẽ gật đầu: <COLON> / “Thôi, đi rửa mặt rồi ăn cơm.”
+    đọc: Ông im lặng một lúc, rồi khẽ gật đầu: “Thôi, đi rửa mặt rồi ăn cơm.”
+
+## ten-rieng.txt
+¶ PERIOD | Trần Hưng Đạo đánh tan quân Nguyên trên sông Bạch Đằng năm 1288.
+    đọc: Trần Hưng Đạo đánh tan quân Nguyên trên sông Bạch Đằng năm một nghìn hai trăm tám mươi tám.
+¶ PERIOD | Lệnh Hồ Xung và Nhậm Doanh Doanh rời Hắc Mộc Nhai, đi về phía Hoa Sơn.
+    vế: Lệnh Hồ Xung và Nhậm Doanh Doanh rời Hắc Mộc Nhai, <COMMA> / đi về phía Hoa Sơn.
+    đọc: Lệnh Hồ Xung và Nhậm Doanh Doanh rời Hắc Mộc Nhai, đi về phía Hoa Sơn.
+¶ PERIOD | Bác sĩ Nguyễn Thị An làm việc ở Bệnh viện Chợ Rẫy, TP. Hồ Chí Minh.
+    vế: Bác sĩ Nguyễn Thị An làm việc ở Bệnh viện Chợ Rẫy, <COMMA> / TP. Hồ Chí Minh.
+    đọc: Bác sĩ Nguyễn Thị Ân làm việc ở Bệnh viện Chợ Rẫy, thành phố Hồ Chí Minh.
+¶ PERIOD | Anh ấy học machine learning ở Stanford, rồi về làm cho Google tại Hà Nội.
+    vế: Anh ấy học machine learning ở Stanford, <COMMA> / rồi về làm cho Google tại Hà Nội.
+    đọc: Anh ấy học machine learning ở Xten-pho, rồi về làm cho gu gồ tại Hà Nội.
+¶ PERIOD | GS. Trần Văn Minh và PGS.TS Lê Hoàng Anh cùng dự hội thảo về COVID-19.
+    đọc: giáo sư Trần Văn Minh và phó giáo sư tiến sĩ Lê Hoàng Anh cùng dự hội thảo về cô vít mười chín.
+
+## so-ky-hieu.txt
+¶ PERIOD | Ngày 27/11/2026, lúc 20h30, giá vàng tăng 2,5% lên 85.000.000 đồng/lượng.
+    vế: Ngày 27/11/2026, <COMMA> / lúc 20h30, <COMMA> / giá vàng tăng 2,5% lên 85.000.000 đồng/lượng.
+    đọc: ngày hai mươi bảy tháng mười một năm hai nghìn không trăm hai mươi sáu, lúc hai mươi giờ ba mươi phút, giá vàng tăng hai phẩy năm phần trăm lên tám mươi lăm triệu đồng/lượng.
+¶ PERIOD | Căn phòng rộng 25 m2, cao 3,2 m, nhiệt độ trong phòng là 28°C.
+    vế: Căn phòng rộng 25 m2, <COMMA> / cao 3,2 m, <COMMA> / nhiệt độ trong phòng là 28°C.
+    đọc: Căn phòng rộng hai mươi lăm mét vuông, cao ba phẩy hai mét, nhiệt độ trong phòng là hai mươi tám độ xê.
+¶ PERIOD | Điểm thi của em là 9,75/10; xếp hạng 3 trên 120 thí sinh.
+    vế: Điểm thi của em là 9,75/10; <SEMICOLON> / xếp hạng 3 trên 120 thí sinh.
+    đọc: Điểm thi của em là chín phẩy bảy mươi lăm phần mười; xếp hạng ba trên một trăm hai mươi thí sinh.
+¶ PERIOD | Thế kỷ XX chứng kiến hai cuộc chiến tranh thế giới (1914–1918 và 1939–1945).
+    đọc: Thế kỷ hai mươi chứng kiến hai cuộc chiến tranh thế giới (một nghìn chín trăm mười bốn đến một nghìn chín trăm mười tám và một nghìn chín trăm ba mươi chín đến một nghìn chín trăm bốn mươi lăm).
+¶ PERIOD | Liên hệ: 0912 345 678 hoặc email lienhe@example.com trước 17:00 thứ Sáu.
+    vế: Liên hệ: <COLON> / 0912 345 678 hoặc email lienhe@example.com trước 17:00 thứ Sáu.
+    đọc: Liên hệ: không chín một hai ba trăm bốn mươi lăm sáu trăm bảy mươi tám hoặc i meo lienhe a còng example.com trước mười bảy giờ không phút thứ Sáu.
+
+## dau-cau.txt
+¶ PERIOD | Anh đi đâu, về đâu, làm gì; chẳng ai biết cả.
+    vế: Anh đi đâu, <COMMA> / về đâu, <COMMA> / làm gì; <SEMICOLON> / chẳng ai biết cả.
+    đọc: Anh đi đâu, về đâu, làm gì; chẳng ai biết cả.
+¶ PERIOD | Cô ấy có ba điều mong ước: một mái nhà, một công việc, và một người thương.
+    vế: Cô ấy có ba điều mong ước: <COLON> / một mái nhà, <COMMA> / một công việc, <COMMA> / và một người thương.
+    đọc: Cô ấy có ba điều mong ước: một mái nhà, một công việc, và một người thương.
+¶ EXCLAMATION | Trời ơi!
+    đọc: Trời ơi!
+  EXCLAMATION | Sao lại thế này?!
+    đọc: Sao lại thế này?!
+¶ PERIOD | Hắn đứng đó… im lặng… rồi bỏ đi — không một lời từ biệt.
+    vế: Hắn đứng đó… <ELLIPSIS> / im lặng… <ELLIPSIS> / rồi bỏ đi — <COMMA> / không một lời từ biệt.
+    đọc: Hắn đứng đó… im lặng… rồi bỏ đi — không một lời từ biệt.
+¶ EXCLAMATION | “Đừng!” – nàng kêu lên – “Đừng bỏ em lại một mình!”
+    vế: “Đừng!” – nàng kêu lên – <COMMA> / “Đừng bỏ em lại một mình!”
+    đọc: “Đừng!” – nàng kêu lên – “Đừng bỏ em lại một mình!”
+¶ PERIOD | Ừ, thì thôi vậy.
+    đọc: Ừ, thì thôi vậy.
+
+## xuong-dong.txt
+¶ HEADING | PHẦN MỘT
+    đọc: PHẦN MỘT
+¶ HEADING | CHƯƠNG I
+    đọc: CHƯƠNG một
+¶ HEADING | Gặp gỡ
+    đọc: Gặp gỡ
+¶ PERIOD | Buổi sáng hôm ấy trời trong xanh.
+    đọc: Buổi sáng hôm ấy trời trong xanh.
+¶ PERIOD | Họ gặp nhau ở ga Hàng Cỏ.
+    đọc: Họ gặp nhau ở ga Hàng Cỏ.
+¶ PERIOD | Ga đông người.
+    đọc: Ga đông người.
+¶ HEADING [bỏ qua: tiêu đề lặp] | CHƯƠNG I
+    đọc: CHƯƠNG một
+¶ PERIOD | Không ai để ý đến hai người khách lạ.
+    đọc: Không ai để ý đến hai người khách lạ.

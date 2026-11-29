@@ -76,6 +76,126 @@ data class PlaybackPrefs(
     val vietnamizeEnglish: Boolean = true,
     /** Expressive reading: 0 off, 1 light, 2 medium, 3 strong. */
     val expressiveness: Int = 1,
+    /** Loudness applied by the app (works with every engine), 0.5–1.5. */
+    val volume: Float = 1f,
+    /** Pauses the app puts between sentences, paragraphs and chapters. */
+    val pauses: PauseSettings = PauseSettings(),
+    /** Do not read a heading already heard in the chapter (running headers, the book title again). */
+    val skipRepeatedHeadings: Boolean = true,
+    /** Speed of books that have their own ("Tốc độ riêng cho sách này"), by book id. */
+    val bookSpeeds: Map<String, Float> = emptyMap(),
+) {
+    /** The speed [bookId] is read at. */
+    fun speedFor(bookId: String?): Float = bookId?.let { bookSpeeds[it] } ?: speed
+}
+
+/** A pause the user can tune, with its default and limits (ms at normal speed). */
+enum class PauseType(
+    val label: String,
+    val defaultMs: Int,
+    val maxMs: Int,
+) {
+    COMMA("Dấu phẩy ,", 140, 600),
+    SEMICOLON("Chấm phẩy ;", 220, 800),
+    COLON("Hai chấm :", 220, 800),
+    PERIOD("Dấu chấm .", 320, 1200),
+    ELLIPSIS("Ba chấm …", 500, 1500),
+    QUESTION("Dấu hỏi ?", 380, 1200),
+    EXCLAMATION("Dấu than !", 380, 1200),
+    HEADING("Sau tiêu đề", 700, 2000),
+    PARAGRAPH("Chuyển đoạn", 600, 2000),
+    CHAPTER("Chuyển chương", 1500, 4000),
+}
+
+/**
+ * Pause lengths (ms at normal speed, divided by the reading speed when played). Values are kept
+ * within [PauseType.maxMs] so a slip of the slider cannot make the reading drag.
+ */
+data class PauseSettings(
+    val ms: Map<PauseType, Int> = emptyMap(),
+    /**
+     * Also pause inside sentences at `, ; : …` as set here. Off: the voice handles its own inner
+     * pauses and only the pause after each sentence, paragraph and chapter is the app's.
+     */
+    val innerPauses: Boolean = false,
+) {
+    operator fun get(type: PauseType): Int = (ms[type] ?: type.defaultMs).coerceIn(0, type.maxMs)
+
+    fun with(
+        type: PauseType,
+        value: Int,
+    ) = copy(ms = ms + (type to value.coerceIn(0, type.maxMs)))
+
+    /** Every pause times [factor] (a rhythm preset). */
+    fun scaled(factor: Float) =
+        PauseSettings(
+            PauseType.entries.associateWith {
+                (it.defaultMs * factor).toInt().coerceIn(0, it.maxMs)
+            },
+            innerPauses,
+        )
+
+    val isDefault: Boolean get() = PauseType.entries.all { get(it) == it.defaultMs }
+}
+
+/** Ready-made reading rhythms: speed, pitch, loudness, pauses and expressiveness in one tap. */
+enum class ReadingRhythm(
+    val label: String,
+    val speed: Float,
+    val pitch: Float,
+    val volume: Float,
+    val pauseScale: Float,
+    val expressiveness: Int,
+) {
+    NATURAL("Đọc tự nhiên", 1f, 1f, 1f, 1f, 2),
+    SLOW("Đọc chậm", 0.85f, 1f, 1f, 1.3f, 1),
+    NORMAL("Đọc bình thường", 1f, 1f, 1f, 1f, 1),
+    FAST("Đọc nhanh", 1.4f, 1f, 1f, 0.7f, 1),
+    BEDTIME("Truyện trước khi ngủ", 0.8f, 0.96f, 0.8f, 1.5f, 1),
+    ;
+
+    /** True when [prefs] are exactly this preset (so the screen can show it selected). */
+    fun matches(prefs: PlaybackPrefs): Boolean =
+        near(prefs.speed, speed) &&
+            near(prefs.pitch, pitch) &&
+            near(prefs.volume, volume) &&
+            prefs.expressiveness == expressiveness &&
+            PauseType.entries.all { prefs.pauses[it] == (it.defaultMs * pauseScale).toInt().coerceIn(0, it.maxMs) }
+
+    private fun near(
+        a: Float,
+        b: Float,
+    ) = kotlin.math.abs(a - b) < 0.01f
+}
+
+/** What a pronunciation entry is, to sort and filter the dictionary. */
+enum class PronunciationCategory(
+    val label: String,
+) {
+    CHARACTER("Tên nhân vật"),
+    PLACE("Địa danh"),
+    TERM("Thuật ngữ"),
+    FIX("Sửa lỗi phát âm"),
+    OTHER("Khác"),
+    ;
+
+    companion object {
+        fun of(name: String?): PronunciationCategory = entries.firstOrNull { it.name == name } ?: OTHER
+    }
+}
+
+/** A saved voice setup ("Cấu hình giọng"): only what the engines really support. */
+data class VoiceProfile(
+    val name: String,
+    val voiceId: String,
+    val speed: Float,
+    val pitch: Float,
+    val volume: Float,
+    val expressiveness: Int,
+    val autoLanguage: Boolean,
+    val englishVoiceId: String,
+    val vietnamizeEnglish: Boolean,
+    val pauses: PauseSettings,
 )
 
 enum class ReaderTheme { SYSTEM, LIGHT, DARK, SEPIA }

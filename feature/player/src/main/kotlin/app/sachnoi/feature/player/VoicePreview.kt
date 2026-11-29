@@ -1,7 +1,9 @@
 package app.sachnoi.feature.player
 
 import android.content.Context
-import app.sachnoi.text.normalizer.PauseRules
+import app.sachnoi.core.model.PauseSettings
+import app.sachnoi.text.normalizer.Clauses
+import app.sachnoi.text.normalizer.PauseKind
 import app.sachnoi.text.normalizer.PronunciationDictionary
 import app.sachnoi.text.normalizer.ProsodyAnalyzer
 import app.sachnoi.text.normalizer.ProsodyStyle
@@ -15,6 +17,12 @@ import kotlinx.coroutines.withContext
 object VoicePreview {
     const val ENGLISH_SAMPLE = "Hello. This is the voice that will read the English passages of your books."
     const val MIXED_SAMPLE = "Tôi đang học machine learning bằng Python, rồi đọc Alice in Wonderland trên laptop."
+
+    /** Every kind of pause: commas, semicolon, colon, question, exclamation, ellipsis, a new paragraph. */
+    const val PAUSE_SAMPLE =
+        "Trời đã tối, gió lạnh thổi qua hàng cây; con đường vắng tanh.\n" +
+            "Anh dừng lại, hỏi: “Có ai ở đó không?” Không ai trả lời!\n" +
+            "Chỉ có tiếng lá rơi… và bước chân của chính anh."
     const val SAMPLE = "Xin chào anh Long. Giọng đọc này đọc vào ngày 27/11/2026 lúc 20h30."
 
     /** Narration, dialogue, a question, an exclamation, emotions and a trailing-off line. */
@@ -39,12 +47,23 @@ object VoicePreview {
         dictionary: PronunciationDictionary = PronunciationDictionary.EMPTY,
         expressiveness: Int = 0,
         vietnamizeEnglish: Boolean = false,
+        volume: Float = 1f,
+        pauses: PauseSettings = PauseSettings(),
     ) {
         val engine = Engines.create(context, voiceId, Expressiveness.piperTuning(expressiveness))
         try {
             engine.init(Voice(id = voiceId, engineId = engine.id, displayName = voiceId, language = "vi-VN"))
             val engineSpeed = speed.coerceAtMost(engine.maxSpeed)
-            val sentences = SentenceSplitter().split(text).map { it.text }.ifEmpty { listOf(text) }
+            val split = SentenceSplitter().split(text)
+            val sentences = split.map { it.text }.ifEmpty { listOf(text) }
+            // A line break before a sentence starts a paragraph, as in a book.
+            val gaps =
+                ReadingGaps.of(
+                    sentences,
+                    { i -> i in 1..split.lastIndex && '\n' in text.substring(split[i - 1].end, split[i].start) },
+                    pauses,
+                    chapterEnd = false,
+                )
             val intensity = Expressiveness.intensity(expressiveness)
             val styles =
                 if (intensity >
@@ -66,18 +85,30 @@ object VoicePreview {
                         } else {
                             sentence
                         }
-                    val raw = engine.synthesize(speech(said, voiceId), engineSpeed, pitch)
+                    val clauses = if (pauses.innerPauses) Clauses.split(said) else emptyList()
+                    val raw =
+                        if (clauses.size < 2) {
+                            engine.synthesize(speech(said, voiceId), engineSpeed, pitch)
+                        } else {
+                            PcmJoin.join(
+                                clauses.map { engine.synthesize(speech(it.text, voiceId), engineSpeed, pitch) },
+                                List(clauses.size) { false },
+                                clauses.dropLast(1).map { c ->
+                                    (ReadingGaps.msFor(pauses, c.pause ?: PauseKind.COMMA) / engineSpeed).toInt()
+                                },
+                            )
+                        }
                     val pcm =
                         TimeStretch.process(
                             raw,
                             tempo = speed / engineSpeed * styles[i].speed,
                             pitch = styles[i].pitch,
-                            gain = styles[i].volume,
+                            gain = styles[i].volume * volume,
                         )
                     withContext(Dispatchers.IO) {
                         val player = out ?: PcmStreamPlayer(pcm.sampleRate).also { out = it }
                         player.write(pcm)
-                        player.writeSilence((PauseRules.gapAfterMs(sentence) * styles[i].pauseAfter / speed).toInt())
+                        player.writeSilence((gaps[i] * styles[i].pauseAfter / speed).toInt())
                     }
                 }
                 withContext(Dispatchers.IO) { out?.drain() }
