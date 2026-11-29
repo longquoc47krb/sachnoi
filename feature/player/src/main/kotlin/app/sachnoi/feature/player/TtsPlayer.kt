@@ -330,24 +330,33 @@ class TtsPlayer(
                     .orEmpty()
             }
         val first = SentenceId.parse(items.first().mediaId)
+        val paragraphStarts = items.indices.filter { i -> i == 0 || ChapterQueue.isParagraphStart(items[i]) }
+        val bilingual = BilingualPlan.of(texts, paragraphStarts, first?.bookId?.let { prefs.bilingual[it] })
         val gaps =
-            ReadingGaps.of(
-                texts,
-                { i -> items.getOrNull(i)?.let(ChapterQueue::isParagraphStart) == true },
-                prefs.pauses,
-            )
-        val skip =
+            ReadingGaps
+                .of(
+                    texts,
+                    { i -> items.getOrNull(i)?.let(ChapterQueue::isParagraphStart) == true },
+                    prefs.pauses,
+                    chapterEnd = bilingual.order == null,
+                ).toMutableList()
+        // Read in another order: the chapter pause goes after the sentence read last.
+        bilingual.order?.lastOrNull()?.let { last ->
+            gaps[last] = maxOf(gaps[last], prefs.pauses[app.sachnoi.core.model.PauseType.CHAPTER])
+        }
+        val headings =
             if (prefs.skipRepeatedHeadings) {
                 val bookTitle =
                     items
                         .first()
                         .mediaMetadata.artist
                         ?.toString()
-                // The sentence the listener chose is always read, even a repeated heading.
-                RepeatedHeadings.skipped(texts, bookTitle, firstChapter = first?.chapter == 0) - index
+                RepeatedHeadings.skipped(texts, bookTitle, firstChapter = first?.chapter == 0)
             } else {
                 emptySet()
             }
+        // The sentence the listener chose is always read, even a repeated heading or the other language.
+        val skip = headings + bilingual.skip - index
         pipeline.start(
             texts,
             index,
@@ -359,6 +368,7 @@ class TtsPlayer(
             gaps = gaps,
             skip = skip,
             volume = prefs.volume,
+            order = bilingual.order,
         )
     }
 

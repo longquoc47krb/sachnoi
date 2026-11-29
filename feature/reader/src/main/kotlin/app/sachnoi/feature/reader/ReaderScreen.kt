@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -35,6 +36,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -56,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -85,6 +88,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.data.ocr.OcrStatus
+import app.sachnoi.core.model.BilingualMode
 import app.sachnoi.core.model.CheckpointReason
 import app.sachnoi.core.model.ReaderPrefs
 import app.sachnoi.core.model.ReaderTheme
@@ -186,6 +190,13 @@ fun ReaderScreen(
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text("Sách song ngữ…") },
+                                onClick = {
+                                    menu = false
+                                    sheet = Sheet.BILINGUAL
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Soát chính tả (Gemini)") },
                                 enabled = !state.loading && state.sentences.isNotEmpty(),
                                 onClick = {
@@ -213,6 +224,19 @@ fun ReaderScreen(
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             ChapterNav(state, viewModel, colors)
             OcrBanner(state, viewModel)
+            if (state.bilingualDetected && state.bilingualMode == null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        "Chương này có hai thứ tiếng.",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { sheet = Sheet.BILINGUAL }) { Text("Chọn cách đọc") }
+                }
+            }
             if (state.chapterEdited) {
                 Text(
                     "Chương này đang dùng chữ bạn đã sửa.",
@@ -269,6 +293,13 @@ fun ReaderScreen(
                 val spell by viewModel.spell.collectAsStateWithLifecycle()
                 SpellCheckSheet(spell, viewModel, onClose = { sheet = Sheet.NONE })
             }
+        Sheet.BILINGUAL ->
+            ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
+                BilingualOptions(state) {
+                    viewModel.setBilingual(it)
+                    sheet = Sheet.NONE
+                }
+            }
         Sheet.NONE -> Unit
     }
     if (editing) EditChapterDialog(state, viewModel, onClose = { editing = false })
@@ -278,7 +309,7 @@ fun ReaderScreen(
 private const val FOLLOW_MARGIN_DP = 48
 private const val FOLLOW_BOTTOM_FRACTION = 0.75f
 
-private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER, OCR, SPELL }
+private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER, OCR, SPELL, BILINGUAL }
 
 /** Scanned PDF: offer OCR, then show its progress until the pages are recognised. */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -652,11 +683,47 @@ private fun ChapterText(
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            // The other language of a bilingual page: shown, not read.
+                            .alpha(if (p in state.skippedParagraphs) SKIPPED_ALPHA else 1f)
                             .padding(
                                 top = if (isHeading) headingTop else 0.dp,
                                 bottom = if (isHeading) headingBottom else paragraphGap,
                             ),
                 )
+            }
+        }
+    }
+}
+
+private const val SKIPPED_ALPHA = 0.45f
+
+/** Ways to read a bilingual book (one page or column per language). */
+@Composable
+private fun BilingualOptions(
+    state: ReaderUiState,
+    onSelect: (BilingualMode) -> Unit,
+) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Sách song ngữ", style = MaterialTheme.typography.titleMedium)
+        Text(
+            if (state.bilingualDetected) {
+                "Chương này có cả tiếng Việt và tiếng nước ngoài (trang chia đôi, hai cột hoặc đoạn xen kẽ)."
+            } else {
+                "Chương này không thấy hai thứ tiếng; cách đọc áp dụng cho các chương song ngữ của sách."
+            },
+            style = MaterialTheme.typography.bodySmall,
+        )
+        BilingualMode.entries.forEach { mode ->
+            val selected = (state.bilingualMode ?: BilingualMode.ALL) == mode
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().selectable(selected = selected, onClick = { onSelect(mode) }),
+            ) {
+                RadioButton(selected = selected, onClick = { onSelect(mode) })
+                Column {
+                    Text(mode.label, style = MaterialTheme.typography.bodyLarge)
+                    Text(mode.description, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }

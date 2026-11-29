@@ -96,6 +96,11 @@ class SpeechPipeline(
         skip: Set<Int> = emptySet(),
         /** Loudness the app applies on top of the prosody. */
         volume: Float = 1f,
+        /**
+         * Order to read the sentences in (a permutation of their indexes; bilingual books read each
+         * paragraph next to its translation). Null: in order. Reading starts where [from] is in it.
+         */
+        order: List<Int>? = null,
     ) {
         stop()
         paused = false
@@ -113,7 +118,9 @@ class SpeechPipeline(
                 val chunks = Channel<Pair<Int, PcmAudio?>>(PREFETCH)
                 val producer =
                     launch(Dispatchers.Default) {
-                        for (i in from until sentences.size) {
+                        val sequence =
+                            order?.let { o -> o.drop(o.indexOf(from).coerceAtLeast(0)) } ?: (from until sentences.size)
+                        for (i in sequence) {
                             if (i in skip) {
                                 chunks.send(i to null)
                                 continue

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.sachnoi.core.model.BilingualMode
 import app.sachnoi.core.model.PauseSettings
 import app.sachnoi.core.model.PauseType
 import app.sachnoi.core.model.PlaybackPrefs
@@ -56,6 +57,13 @@ class PlaybackSettingsRepository
                                         k.name.removePrefix(BOOK_SPEED_PREFIX) to
                                             it
                                     }
+                                }.toMap(),
+                        bilingual =
+                            p
+                                .asMap()
+                                .filterKeys { it.name.startsWith(BILINGUAL_PREFIX) }
+                                .mapNotNull { (k, v) ->
+                                    BilingualMode.of(v as? String)?.let { k.name.removePrefix(BILINGUAL_PREFIX) to it }
                                 }.toMap(),
                     )
                 }.distinctUntilChanged()
@@ -136,6 +144,14 @@ class PlaybackSettingsRepository
                         speed.coerceIn(MIN_SPEED, MAX_SPEED)
                 }
             }
+        }
+
+        /** How [bookId] is read when it is bilingual. */
+        suspend fun setBilingual(
+            bookId: String,
+            mode: BilingualMode,
+        ) {
+            context.playbackStore.edit { it[stringPreferencesKey(BILINGUAL_PREFIX + bookId)] = mode.name }
         }
 
         /** Saves the current setup as [name] (replacing a profile of the same name). */
@@ -222,6 +238,7 @@ class PlaybackSettingsRepository
             const val MIN_VOLUME = 0.5f
             const val MAX_VOLUME = 1.5f
             private const val BOOK_SPEED_PREFIX = "book_speed:"
+            private const val BILINGUAL_PREFIX = "book_bilingual:"
             private val VOLUME = floatPreferencesKey("volume")
             private val INNER_PAUSES = booleanPreferencesKey("inner_pauses")
             private val SKIP_REPEATED_HEADINGS = booleanPreferencesKey("skip_repeated_headings")

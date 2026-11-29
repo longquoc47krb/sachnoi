@@ -84,9 +84,27 @@ data class PlaybackPrefs(
     val skipRepeatedHeadings: Boolean = true,
     /** Speed of books that have their own ("Tốc độ riêng cho sách này"), by book id. */
     val bookSpeeds: Map<String, Float> = emptyMap(),
+    /** How bilingual books are read, by book id (absent: the user has not chosen, read everything). */
+    val bilingual: Map<String, BilingualMode> = emptyMap(),
 ) {
     /** The speed [bookId] is read at. */
     fun speedFor(bookId: String?): Float = bookId?.let { bookSpeeds[it] } ?: speed
+}
+
+/** How a bilingual book (each page or column in two languages) is read aloud. */
+enum class BilingualMode(
+    val label: String,
+    val description: String,
+) {
+    ALL("Đọc cả hai thứ tiếng", "Theo thứ tự trên trang: hết phần tiếng này rồi tới phần tiếng kia."),
+    VIETNAMESE("Chỉ đọc tiếng Việt", "Bỏ qua phần tiếng nước ngoài (vẫn hiện trên màn hình)."),
+    FOREIGN("Chỉ đọc tiếng nước ngoài", "Bỏ qua phần tiếng Việt, ví dụ để luyện nghe."),
+    INTERLEAVE("Đọc xen kẽ từng đoạn", "Mỗi đoạn đọc liền với đoạn dịch tương ứng."),
+    ;
+
+    companion object {
+        fun of(name: String?): BilingualMode? = entries.firstOrNull { it.name == name }
+    }
 }
 
 /** A pause the user can tune, with its default and limits (ms at normal speed). */

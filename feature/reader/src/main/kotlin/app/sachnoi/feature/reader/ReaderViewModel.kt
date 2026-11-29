@@ -20,6 +20,7 @@ import app.sachnoi.core.data.ocr.OcrStatus
 import app.sachnoi.core.data.spellcheck.GeminiSpellChecker
 import app.sachnoi.core.data.spellcheck.SpellFix
 import app.sachnoi.core.data.spellcheck.SpellFixes
+import app.sachnoi.core.model.BilingualMode
 import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.Bookmark
 import app.sachnoi.core.model.CheckpointReason
@@ -27,6 +28,7 @@ import app.sachnoi.core.model.ReaderPrefs
 import app.sachnoi.core.model.ReadingCheckpoint
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.core.model.TocEntry
+import app.sachnoi.feature.player.BilingualPlan
 import app.sachnoi.feature.player.ChapterQueue
 import app.sachnoi.feature.player.PlaybackService
 import app.sachnoi.feature.player.Prerender
@@ -35,6 +37,7 @@ import app.sachnoi.feature.player.SentenceId
 import app.sachnoi.feature.player.SleepTimer
 import app.sachnoi.ocr.OcrLanguageData
 import app.sachnoi.ocr.OcrModel
+import app.sachnoi.text.normalizer.Bilingual
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
@@ -83,6 +86,12 @@ data class ReaderUiState(
     val speed: Float = 1f,
     /** The book has its own speed (not the default one). */
     val ownSpeed: Boolean = false,
+    /** This chapter holds two languages (a bilingual book). */
+    val bilingualDetected: Boolean = false,
+    /** How this book is read when bilingual; null until the user chooses. */
+    val bilingualMode: BilingualMode? = null,
+    /** Paragraphs the player skips (the other language), dimmed on screen. */
+    val skippedParagraphs: Set<Int> = emptySet(),
     val loading: Boolean = true,
     val message: String? = null,
     /** The book's own table of contents (may be nested); falls back to chapter titles when empty. */
@@ -168,7 +177,15 @@ class ReaderViewModel
             }
             viewModelScope.launch {
                 settings.prefs.collect { p ->
-                    _state.update { it.copy(speed = p.speedFor(bookId), ownSpeed = bookId in p.bookSpeeds) }
+                    _state.update {
+                        withBilingual(
+                            it.copy(
+                                speed = p.speedFor(bookId),
+                                ownSpeed = bookId in p.bookSpeeds,
+                                bilingualMode = p.bilingual[bookId],
+                            ),
+                        )
+                    }
                 }
             }
             viewModelScope.launch { readerSettings.prefs.collect { p -> _state.update { it.copy(readerPrefs = p) } } }
@@ -511,15 +528,17 @@ class ReaderViewModel
                     }
                     val current = highlight.takeIf { it in sentences.indices } ?: -1
                     _state.update {
-                        it.copy(
-                            chapterIndex = index,
-                            sentences = sentences,
-                            paragraphStarts = chapter?.paragraphStarts.orEmpty(),
-                            heading = chapter?.let { c -> headingOf(index, c.sentences, c.paragraphStarts) },
-                            currentSentence = current,
-                            loading = false,
-                            message = if (sentences.isEmpty() && !it.scanned) NO_TEXT_MESSAGE else null,
-                            chapterEdited = repository.hasEdit(bookId, index),
+                        withBilingual(
+                            it.copy(
+                                chapterIndex = index,
+                                sentences = sentences,
+                                paragraphStarts = chapter?.paragraphStarts.orEmpty(),
+                                heading = chapter?.let { c -> headingOf(index, c.sentences, c.paragraphStarts) },
+                                currentSentence = current,
+                                loading = false,
+                                message = if (sentences.isEmpty() && !it.scanned) NO_TEXT_MESSAGE else null,
+                                chapterEdited = repository.hasEdit(bookId, index),
+                            ),
                         )
                     }
                     if (stopPlayback) repository.savePosition(bookId, ReadingPosition(index, current.coerceAtLeast(0)))
@@ -593,6 +612,23 @@ class ReaderViewModel
             val speeds = QUICK_SPEEDS
             val next = speeds.firstOrNull { it > _state.value.speed + EPSILON } ?: speeds.first()
             viewModelScope.launch { settings.setSpeedFor(bookId, next) }
+        }
+
+        /** How this bilingual book is read; the player picks it up from the next sentence. */
+        fun setBilingual(mode: BilingualMode) = viewModelScope.launch { settings.setBilingual(bookId, mode) }
+
+        /** [s] with the chapter's bilingual detection and the paragraphs the chosen mode skips. */
+        private fun withBilingual(s: ReaderUiState): ReaderUiState {
+            if (s.sentences.isEmpty()) return s.copy(bilingualDetected = false, skippedParagraphs = emptySet())
+            val starts = s.paragraphStarts.ifEmpty { listOf(0) }
+            val paragraphs =
+                starts.indices.map { p ->
+                    s.sentences.subList(starts[p], starts.getOrNull(p + 1) ?: s.sentences.size).joinToString(" ")
+                }
+            return s.copy(
+                bilingualDetected = Bilingual.isBilingual(Bilingual.classify(paragraphs)),
+                skippedParagraphs = BilingualPlan.of(s.sentences, s.paragraphStarts, s.bilingualMode).skippedParagraphs,
+            )
         }
 
         /** Gives this book its own speed (starting from the current one), or back to the default speed. */
