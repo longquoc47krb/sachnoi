@@ -10,15 +10,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +88,68 @@ fun SettingsScreen(
             "Đổi giọng, tốc độ hay cao độ khi đang nghe sẽ đọc lại câu hiện tại với cài đặt mới.",
             style = MaterialTheme.typography.bodySmall,
         )
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        PronunciationSection(state, viewModel)
+    }
+}
+
+@Composable
+private fun PronunciationSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    var term by rememberSaveable { mutableStateOf("") }
+    var spoken by rememberSaveable { mutableStateOf("") }
+    Text("Từ điển phát âm", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Dạy app đọc tên riêng, từ mượn hay viết tắt theo ý bạn. Chỉ đổi cách đọc, chữ trong sách giữ nguyên.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    OutlinedTextField(
+        value = term,
+        onValueChange = { term = it },
+        label = { Text("Chữ trong sách (vd: COVID)") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        value = spoken,
+        onValueChange = { spoken = it },
+        label = { Text("Đọc là (vd: cô vít)") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = {
+                viewModel.addPronunciation(term, spoken)
+                term = ""
+                spoken = ""
+            },
+            enabled = term.isNotBlank() && spoken.isNotBlank(),
+        ) { Text("Thêm") }
+        OutlinedButton(
+            onClick = { viewModel.speak(if (spoken.isNotBlank()) spoken else term) },
+            enabled = (term.isNotBlank() || spoken.isNotBlank()) && !state.previewing,
+        ) { Text("Nghe thử") }
+    }
+    if (state.pronunciations.isEmpty()) {
+        Text("Chưa có từ nào.", style = MaterialTheme.typography.bodySmall)
+    }
+    state.pronunciations.forEach { entry ->
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                Text(entry.term, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "→ ${entry.spoken}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = { viewModel.speak(entry.term) }, enabled = !state.previewing) { Text("Nghe") }
+            TextButton(onClick = { viewModel.deletePronunciation(entry.id) }) { Text("Xoá") }
+        }
     }
 }
 

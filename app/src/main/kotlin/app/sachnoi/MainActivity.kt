@@ -20,6 +20,7 @@ import app.sachnoi.core.designsystem.SachNoiTheme
 import app.sachnoi.feature.library.LibraryScreen
 import app.sachnoi.feature.reader.ReaderScreen
 import app.sachnoi.feature.settings.SettingsScreen
+import app.sachnoi.feature.voices.VoiceLabScreen
 import app.sachnoi.feature.voices.VoicesScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.serialization.Serializable
@@ -38,6 +39,9 @@ object VoicesRoute
 
 @Serializable
 object SettingsRoute
+
+@Serializable
+object VoiceLabRoute
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -65,7 +69,12 @@ private fun SachNoiNavHost() {
             ReaderScreen(onBack = { nav.popBackStack() })
         }
         composable<VoicesRoute> {
-            SimpleScreen(title = "Giọng đọc", onBack = { nav.popBackStack() }) { VoicesScreen(it) }
+            SimpleScreen(title = "Giọng đọc", onBack = { nav.popBackStack() }) {
+                VoicesScreen(onOpenLab = { nav.navigate(VoiceLabRoute) }, modifier = it)
+            }
+        }
+        composable<VoiceLabRoute> {
+            SimpleScreen(title = "Đo hiệu năng giọng", onBack = { nav.popBackStack() }) { VoiceLabScreen(it) }
         }
         composable<SettingsRoute> {
             SimpleScreen(title = "Cài đặt", onBack = { nav.popBackStack() }) { SettingsScreen(it) }

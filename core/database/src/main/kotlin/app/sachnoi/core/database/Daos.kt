@@ -54,6 +54,12 @@ interface BookDao {
         if (toc.isNotEmpty()) insertToc(toc)
     }
 
+    @Query("UPDATE books SET title = :title WHERE id = :id")
+    suspend fun updateTitle(
+        id: String,
+        title: String,
+    )
+
     @Query("UPDATE books SET lastOpenedAtMillis = :at WHERE id = :id")
     suspend fun markOpened(
         id: String,
@@ -86,4 +92,19 @@ interface ReadingDao {
 
     @Query("SELECT * FROM bookmarks WHERE bookId = :bookId ORDER BY chapterIndex, sentenceIndex")
     fun observeBookmarks(bookId: String): Flow<List<BookmarkEntity>>
+}
+
+@Dao
+interface PronunciationDao {
+    @Query("SELECT * FROM pronunciations ORDER BY term COLLATE NOCASE")
+    fun observeAll(): Flow<List<PronunciationEntity>>
+
+    @Query("SELECT * FROM pronunciations WHERE termKey = :termKey")
+    suspend fun byKey(termKey: String): PronunciationEntity?
+
+    @Upsert
+    suspend fun upsert(entry: PronunciationEntity)
+
+    @Query("DELETE FROM pronunciations WHERE id = :id")
+    suspend fun delete(id: Long)
 }

@@ -23,9 +23,9 @@ Giọng đọc nghe "như người thật", không cần mạng. Cuối phase ph
 - [x] Cắt câu dài hơn ~300 ký tự ở dấu phẩy hoặc chấm phẩy. _(`SentenceSplitter`, từ Phase 0)_
 
 ### Tuần 5 — Quản lý giọng đọc
-- [ ] Danh sách giọng: nghe thử, tải xuống (WorkManager, tải tiếp khi bị gián đoạn, kiểm tra checksum), xoá.
-- [ ] Hiển thị dung lượng và cấu hình máy khuyến nghị cho từng giọng.
-- [ ] Từ điển phát âm do người dùng tự thêm.
+- [x] Danh sách giọng: nghe thử, tải xuống (WorkManager, tải tiếp khi bị gián đoạn, kiểm tra checksum), xoá.
+- [x] Hiển thị dung lượng và cấu hình máy khuyến nghị cho từng giọng.
+- [x] Từ điển phát âm do người dùng tự thêm.
 
 ### Tuần 6 — Cache & render trước
 - [ ] Cache audio Opus theo khoá `hash(text|voiceId|speed)`, giới hạn dung lượng theo LRU.

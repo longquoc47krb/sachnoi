@@ -1,6 +1,7 @@
 package app.sachnoi.core.database
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -18,14 +19,18 @@ import javax.inject.Singleton
         TocEntryEntity::class,
         ReadingPositionEntity::class,
         BookmarkEntity::class,
+        PronunciationEntity::class,
     ],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 abstract class SachNoiDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
 
     abstract fun readingDao(): ReadingDao
+
+    abstract fun pronunciationDao(): PronunciationDao
 }
 
 @Module
@@ -42,4 +47,7 @@ object DatabaseModule {
 
     @Provides
     fun readingDao(db: SachNoiDatabase): ReadingDao = db.readingDao()
+
+    @Provides
+    fun pronunciationDao(db: SachNoiDatabase): PronunciationDao = db.pronunciationDao()
 }

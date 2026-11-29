@@ -79,3 +79,18 @@ data class BookmarkEntity(
     val excerpt: String,
     val createdAtMillis: Long,
 )
+
+/** A user pronunciation: [term] as written in books is read as [spoken]. */
+@Entity(
+    tableName = "pronunciations",
+    indices = [Index("termKey", unique = true)],
+)
+data class PronunciationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Normalized lookup key (NFC, lower case): one entry per term. */
+    val termKey: String,
+    /** The term as the user typed it, for display. */
+    val term: String,
+    val spoken: String,
+    val addedAtMillis: Long,
+)

@@ -19,9 +19,12 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
+import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.SentenceRepository
 import app.sachnoi.core.model.PlaybackPrefs
 import app.sachnoi.core.model.ReadingPosition
+import app.sachnoi.text.normalizer.PronunciationDictionary
+import app.sachnoi.text.normalizer.VietnameseNormalizer
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -48,10 +51,17 @@ class TtsPlayer(
     private val library: LibraryRepository,
     private val sentenceRepository: SentenceRepository,
     private val settings: PlaybackSettingsRepository,
+    private val pronunciations: PronunciationRepository,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val engines = EngineHolder({ voiceId -> Engines.create(context, voiceId) }, Engines::engineIdOf)
-    private val pipeline = SpeechPipeline(scope, engines, PipelineListener())
+
+    /** User pronunciations, applied before the normalizer; edits take effect from the next sentence synthesized. */
+    @Volatile private var dictionary = PronunciationDictionary.EMPTY
+    private val pipeline =
+        SpeechPipeline(scope, engines, PipelineListener()) { text ->
+            VietnameseNormalizer.normalize(dictionary.apply(text))
+        }
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val wakeLock =
         context
@@ -101,6 +111,7 @@ class TtsPlayer(
     }
 
     init {
+        scope.launch { pronunciations.dictionary.collect { dictionary = it } }
         scope.launch {
             settings.prefs.collect { p ->
                 val changed = p != prefs

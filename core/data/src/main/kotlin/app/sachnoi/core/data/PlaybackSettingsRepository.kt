@@ -46,6 +46,8 @@ class PlaybackSettingsRepository
         }
 
         companion object {
+            /** Android TTS with the engine's best offline Vietnamese voice. */
+            const val DEFAULT_VOICE = "default"
             const val MIN_SPEED = 0.5f
             const val MAX_SPEED = 3f
             const val MIN_PITCH = 0.5f

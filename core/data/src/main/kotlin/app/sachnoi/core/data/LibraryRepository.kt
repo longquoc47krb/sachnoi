@@ -205,6 +205,10 @@ class LibraryRepository
                     val (size, sha256) = copyHashing(uri, target)
                     bookDao.findBySha256(sha256)?.let { existing ->
                         target.delete()
+                        // Books imported before the title fix may show their internal id: re-importing repairs it.
+                        if (BookTitle.isUnusable(existing.title)) {
+                            bookDao.updateTitle(existing.id, BookTitle.choose(existing.title, existing.id, name))
+                        }
                         return@withContext ImportResult.AlreadyInLibrary(name, existing.id)
                     }
                     parsers.parserFor(format).open(target).use { parsed ->
@@ -215,7 +219,7 @@ class LibraryRepository
                             book =
                                 BookEntity(
                                     id = id,
-                                    title = parsed.metadata.title.ifBlank { name.substringBeforeLast('.') },
+                                    title = BookTitle.choose(parsed.metadata.title, id, name),
                                     authors = parsed.metadata.authors.joinToString("\n"),
                                     language = parsed.metadata.language,
                                     format = format.name,
