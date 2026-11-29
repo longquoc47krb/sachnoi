@@ -14,3 +14,7 @@ build/
 /testdata/books/
 *.onnx
 /testdata/.cache/
+
+# Python bytecode
+__pycache__/
+*.pyc
