@@ -5,6 +5,16 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+/** Phones only need ARM (sherpa-onnx also ships x86 libraries). */
+val phoneAbis = listOf("arm64-v8a", "armeabi-v7a")
+
+/**
+ * An App Bundle already lets the store deliver one ABI per phone; an APK built for sideloading is
+ * split per ABI instead (the two settings cannot be combined), so each phone installs only its own
+ * native libraries.
+ */
+val buildingBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
+
 android {
     namespace = "app.sachnoi"
 
@@ -13,15 +23,42 @@ android {
         versionCode = 1
         versionName = "0.0.1"
 
-        // sherpa-onnx ships x86 libs too; phones only need ARM.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        if (buildingBundle) ndk { abiFilters += phoneAbis }
+    }
+
+    splits {
+        abi {
+            isEnable = !buildingBundle
+            reset()
+            include(*phoneAbis.toTypedArray())
+            isUniversalApk = false
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Personal app, sideloaded: the debug key lets the release install over the current
+            // build without losing the library, history and voices. Use a real key to publish.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // sherpa-onnx's C and C++ APIs: the app uses its JNI library, which needs only onnxruntime.
+            excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
+        }
+        resources {
+            excludes +=
+                listOf(
+                    // BouncyCastle's post-quantum parameter tables (pdfbox only needs classic PDF crypto).
+                    "org/bouncycastle/pqc/**",
+                    // kotlinx-coroutines debug agent data, unused in the app.
+                    "DebugProbesKt.bin",
+                )
         }
     }
 }

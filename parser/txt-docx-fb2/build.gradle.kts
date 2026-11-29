@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     api(project(":parser:api"))
+    // DOCX is XML inside a zip; jsoup's XML parser is already in the app for EPUB and MOBI.
     implementation(libs.jsoup)
 
     testImplementation(libs.kotlinx.coroutines.core)
