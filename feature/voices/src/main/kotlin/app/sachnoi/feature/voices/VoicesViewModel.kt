@@ -7,7 +7,11 @@ import androidx.lifecycle.viewModelScope
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.voices.DeviceProfile
 import app.sachnoi.core.data.voices.VoiceCatalog
+import app.sachnoi.core.data.voices.VoiceGender
+import app.sachnoi.core.data.voices.VoiceLabel
+import app.sachnoi.core.data.voices.VoiceLabels
 import app.sachnoi.core.data.voices.VoicePackage
+import app.sachnoi.core.data.voices.VoiceRegion
 import app.sachnoi.core.data.voices.VoiceRepository
 import app.sachnoi.core.data.voices.VoiceStatus
 import app.sachnoi.feature.player.Engines
@@ -38,10 +42,32 @@ data class VoicesUiState(
     val previewing: String? = null,
     val message: String? = null,
     val pendingDelete: VoicePackage? = null,
-    /** Piper voices the user imported from a .zip (id to name). */
+    /** Piper voices the user imported from a .zip (id to name as found on disk). */
     val userVoices: List<Pair<String, String>> = emptyList(),
     val importing: Boolean = false,
-)
+    /** User names and classes of voices (see [VoiceLabels]). */
+    val labels: Map<String, VoiceLabel> = emptyMap(),
+    val genderFilter: VoiceGender? = null,
+    val regionFilter: VoiceRegion? = null,
+) {
+    /** A voice's name and class: what the user set, else guessed from [defaultName]. */
+    fun labelOf(
+        voiceId: String,
+        defaultName: String,
+    ): VoiceLabel {
+        val set = labels[voiceId]
+        val guessed = VoiceLabels.guess(voiceId, defaultName)
+        return VoiceLabel(
+            name = set?.name?.takeIf { it.isNotBlank() } ?: defaultName,
+            gender = set?.gender ?: guessed.gender,
+            region = set?.region ?: guessed.region,
+        )
+    }
+
+    /** True when the voice passes the gender and region filters. */
+    fun matches(label: VoiceLabel): Boolean =
+        (genderFilter == null || label.gender == genderFilter) && (regionFilter == null || label.region == regionFilter)
+}
 
 @HiltViewModel
 class VoicesViewModel
@@ -50,6 +76,7 @@ class VoicesViewModel
         @param:ApplicationContext private val context: Context,
         private val repository: VoiceRepository,
         private val settings: PlaybackSettingsRepository,
+        private val voiceLabels: VoiceLabels,
     ) : ViewModel() {
         private val local = MutableStateFlow(VoicesUiState(device = repository.device))
         private var preview: Job? = null
@@ -69,8 +96,11 @@ class VoicesViewModel
                         .getOrDefault(emptyList())
                         .filter { it.id !in catalog }
                         .map { v ->
-                            val dir = File(root, v.id.removePrefix(SherpaPiperEngine.VOICE_PREFIX))
-                            v.id to (VoiceImporter.storedName(dir) ?: dir.name)
+                            val dir = File(root, SherpaPiperEngine.dirOf(v.id))
+                            val model = VoiceImporter.storedName(dir) ?: dir.name
+                            // A multi-speaker model lists each speaker: "csa-voice · Ngọc Lan (nữ Bắc)".
+                            val multi = SherpaPiperEngine.SPEAKER_SEPARATOR in v.id
+                            v.id to (if (multi) "$model · ${v.displayName}" else model)
                         }
                 local.update { it.copy(userVoices = voices) }
             }
@@ -100,22 +130,43 @@ class VoicesViewModel
         fun deleteUserVoice(id: String) {
             viewModelScope.launch {
                 withContext(Dispatchers.IO) {
-                    File(
-                        Engines.voicesDir(context),
-                        id.removePrefix(SherpaPiperEngine.VOICE_PREFIX),
-                    ).deleteRecursively()
+                    // The whole model goes, with every speaker it has.
+                    File(Engines.voicesDir(context), SherpaPiperEngine.dirOf(id)).deleteRecursively()
                 }
-                if (settings.prefs.first().voiceId == id) settings.setVoice(PlaybackSettingsRepository.DEFAULT_VOICE)
+                voiceLabels.remove(SherpaPiperEngine.VOICE_PREFIX + SherpaPiperEngine.dirOf(id))
+                val current = settings.prefs.first().voiceId
+                if (current.startsWith(SherpaPiperEngine.VOICE_PREFIX) &&
+                    SherpaPiperEngine.dirOf(current) == SherpaPiperEngine.dirOf(id)
+                ) {
+                    settings.setVoice(PlaybackSettingsRepository.DEFAULT_VOICE)
+                }
                 refreshUserVoices()
             }
         }
 
         val state: StateFlow<VoicesUiState> =
-            combine(local, repository.observe(), settings.prefs.map { it.voiceId }) { s, voices, current ->
-                s.copy(voices = voices, currentVoiceId = current)
+            combine(
+                local,
+                repository.observe(),
+                settings.prefs.map {
+                    it.voiceId
+                },
+                voiceLabels.labels,
+            ) { s, voices, current, labels ->
+                s.copy(voices = voices, currentVoiceId = current, labels = labels)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
 
         fun download(voice: VoicePackage) = repository.download(voice)
+
+        /** Renames / reclassifies a voice. */
+        fun saveLabel(
+            voiceId: String,
+            label: VoiceLabel,
+        ) = voiceLabels.set(voiceId, label)
+
+        fun setGenderFilter(gender: VoiceGender?) = local.update { it.copy(genderFilter = gender) }
+
+        fun setRegionFilter(region: VoiceRegion?) = local.update { it.copy(regionFilter = region) }
 
         fun cancel(voice: VoicePackage) = repository.cancel(voice)
 

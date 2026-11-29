@@ -14,14 +14,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +35,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.voices.DeviceProfile
+import app.sachnoi.core.data.voices.VoiceGender
+import app.sachnoi.core.data.voices.VoiceLabel
+import app.sachnoi.core.data.voices.VoiceRegion
 import app.sachnoi.core.data.voices.VoiceState
 import app.sachnoi.core.data.voices.VoiceStatus
 
@@ -41,6 +49,9 @@ fun VoicesScreen(
     viewModel: VoicesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    /** Voice being renamed / reclassified: id and the name it has on disk. */
+    var editing by remember { mutableStateOf<Pair<String, String>?>(null) }
     val pickZip =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(viewModel::importVoice)
@@ -52,15 +63,27 @@ fun VoicesScreen(
         state.device?.let {
             Text("Máy của bạn: ${it.ramGb} GB RAM, ${it.cores} nhân CPU", style = MaterialTheme.typography.bodySmall)
         }
-        state.voices.forEach { status ->
-            NeuralVoiceCard(status, state, viewModel)
-        }
+        VoiceFilters(state, viewModel)
+        state.voices
+            .filter { state.matches(state.labelOf(it.voice.voiceId, it.voice.displayName)) }
+            .forEach { status -> NeuralVoiceCard(status, state, viewModel, onEdit = { editing = it }) }
         SystemVoiceCard(state, viewModel)
-        UserVoices(state, viewModel, onImport = {
+        UserVoices(state, viewModel, onEdit = { editing = it }, onImport = {
             pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
         })
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         TextButton(onClick = onOpenLab) { Text("Công cụ đo hiệu năng giọng (thử nghiệm)") }
+    }
+
+    editing?.let { (id, defaultName) ->
+        EditLabelDialog(
+            initial = state.labelOf(id, defaultName),
+            onDismiss = { editing = null },
+            onSave = { label ->
+                viewModel.saveLabel(id, label)
+                editing = null
+            },
+        )
     }
 
     state.pendingDelete?.let { voice ->
@@ -79,8 +102,10 @@ private fun NeuralVoiceCard(
     status: VoiceStatus,
     state: VoicesUiState,
     viewModel: VoicesViewModel,
+    onEdit: (Pair<String, String>) -> Unit,
 ) {
     val voice = status.voice
+    val label = state.labelOf(voice.voiceId, voice.displayName)
     val inUse = state.currentVoiceId == voice.voiceId
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -95,7 +120,16 @@ private fun NeuralVoiceCard(
             },
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(voice.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    label.name.orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { onEdit(voice.voiceId to voice.displayName) }) { Text("Sửa") }
+            }
+            VoiceTags(label)
             Text(voice.description, style = MaterialTheme.typography.bodyMedium)
             Text("Dung lượng: ${mb(voice.totalBytes)} · ${voice.license}", style = MaterialTheme.typography.bodySmall)
             Requirement(voice.minRamGb, voice.recommendedCores, state.device)
@@ -220,20 +254,35 @@ private fun SystemVoiceCard(
 private fun UserVoices(
     state: VoicesUiState,
     viewModel: VoicesViewModel,
+    onEdit: (Pair<String, String>) -> Unit,
     onImport: () -> Unit,
 ) {
     Text("Giọng bạn đã thêm", style = MaterialTheme.typography.titleMedium)
     Text(
         "Giọng Piper tự train hoặc tải về, đóng gói .zip gồm file .onnx (xuất cho sherpa-onnx) và tokens.txt. " +
-            "Giọng phải train tiếp từ vi_VN-vais1000 (cùng bộ âm vị) thì mới đọc đúng thanh điệu.",
+            "Giọng phải dùng âm vị espeak tiếng Việt có số thanh điệu (như vi_VN-vais1000) thì mới đọc đúng thanh điệu.",
         style = MaterialTheme.typography.bodySmall,
     )
-    state.userVoices.forEach { (id, name) ->
+    val shown =
+        state.userVoices
+            .map { (id, name) -> Triple(id, name, state.labelOf(id, name)) }
+            .filter { (_, _, label) -> state.matches(label) }
+    if (state.userVoices.isNotEmpty() && shown.isEmpty()) {
+        Text("Không có giọng nào khớp bộ lọc.", style = MaterialTheme.typography.bodySmall)
+    }
+    shown.forEach { (id, name, label) ->
         val inUse = state.currentVoiceId == id
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(if (inUse) "✓ $name" else name, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (inUse) "✓ ${label.name}" else label.name.orEmpty(),
+                    fontWeight = if (inUse) FontWeight.SemiBold else null,
+                )
+                VoiceTags(label)
+            }
             TextButton(onClick = { viewModel.preview(id) }, enabled = state.previewing == null) { Text("Nghe") }
             if (!inUse) TextButton(onClick = { viewModel.use(id) }) { Text("Dùng") }
+            TextButton(onClick = { onEdit(id to name) }) { Text("Sửa") }
             TextButton(onClick = { viewModel.deleteUserVoice(id) }) { Text("Xoá") }
         }
     }
@@ -243,6 +292,99 @@ private fun UserVoices(
     } else {
         OutlinedButton(onClick = onImport) { Text("Thêm giọng từ file (.zip)") }
     }
+}
+
+/** Gender and region filter chips for the voice lists. */
+@Composable
+private fun VoiceFilters(
+    state: VoicesUiState,
+    viewModel: VoicesViewModel,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Giới tính:", style = MaterialTheme.typography.labelMedium)
+            FilterChip(selected = state.genderFilter == null, onClick = {
+                viewModel.setGenderFilter(null)
+            }, label = { Text("Tất cả") })
+            VoiceGender.entries.forEach { g ->
+                FilterChip(
+                    selected = state.genderFilter == g,
+                    onClick = { viewModel.setGenderFilter(g) },
+                    label = { Text(g.label) },
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Vùng miền:", style = MaterialTheme.typography.labelMedium)
+            FilterChip(selected = state.regionFilter == null, onClick = {
+                viewModel.setRegionFilter(null)
+            }, label = { Text("Tất cả") })
+            VoiceRegion.entries.forEach { r ->
+                FilterChip(
+                    selected = state.regionFilter == r,
+                    onClick = { viewModel.setRegionFilter(r) },
+                    label = { Text(r.label) },
+                )
+            }
+        }
+    }
+}
+
+/** "Nữ · Bắc" under a voice name; nothing when the voice is not classified yet. */
+@Composable
+private fun VoiceTags(label: VoiceLabel) {
+    val tags = listOfNotNull(label.gender?.label, label.region?.let { "miền " + it.label })
+    Text(
+        if (tags.isEmpty()) "Chưa phân loại" else tags.joinToString(" · "),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Rename a voice and set its gender and region. */
+@Composable
+private fun EditLabelDialog(
+    initial: VoiceLabel,
+    onDismiss: () -> Unit,
+    onSave: (VoiceLabel) -> Unit,
+) {
+    var name by remember { mutableStateOf(initial.name.orEmpty()) }
+    var gender by remember { mutableStateOf(initial.gender) }
+    var region by remember { mutableStateOf(initial.region) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Đổi tên, phân loại giọng") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Tên giọng") },
+                    singleLine = true,
+                )
+                Text("Giới tính", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = gender == null, onClick = { gender = null }, label = { Text("Chưa rõ") })
+                    VoiceGender.entries.forEach { g ->
+                        FilterChip(selected = gender == g, onClick = { gender = g }, label = { Text(g.label) })
+                    }
+                }
+                Text("Vùng miền", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = region == null, onClick = { region = null }, label = { Text("Chưa rõ") })
+                    VoiceRegion.entries.forEach { r ->
+                        FilterChip(selected = region == r, onClick = { region = r }, label = { Text(r.label) })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onSave(VoiceLabel(name.trim(), gender, region))
+            }, enabled = name.isNotBlank()) { Text("Lưu") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Huỷ") } },
+    )
 }
 
 @Composable

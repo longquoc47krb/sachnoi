@@ -41,15 +41,23 @@ class SherpaPiperEngine(
     override val maxSpeed: Float = MAX_MODEL_SPEED
 
     private var tts: OfflineTts? = null
+    private var loadedDir: File? = null
+
+    /** Speaker of a multi-speaker model ("piper:<dir>#<sid>"); 0 for single-speaker voices. */
+    private var speakerId = 0
     private val mutex = Mutex()
     private val phonemizer by lazy { VietnamesePhonemizer.instance }
 
     override suspend fun init(voice: Voice) =
         withContext(Dispatchers.IO) {
             mutex.withLock {
+                val dir = File(voicesRoot, dirOf(voice.id))
+                speakerId = speakerOf(voice.id)
+                // Another speaker of the model already loaded: no reload needed.
+                if (tts != null && loadedDir == dir) return@withLock
                 tts?.release()
                 tts = null
-                val dir = File(voicesRoot, voice.id.removePrefix(VOICE_PREFIX))
+                loadedDir = null
                 val model =
                     voice.modelFile?.let { File(dir, it) }
                         ?: dir.listFiles { f -> f.extension == "onnx" }?.firstOrNull()
@@ -72,6 +80,7 @@ class SherpaPiperEngine(
                             ),
                     )
                 tts = OfflineTts(assetManager = null, config = config)
+                loadedDir = dir
             }
         }
 
@@ -101,7 +110,7 @@ class SherpaPiperEngine(
                 val config =
                     GenerationConfig(
                         speed = speed.coerceAtMost(MAX_MODEL_SPEED),
-                        sid = 0,
+                        sid = speakerId,
                         phonemeCodepoints = arrayOf(codepoints),
                     )
                 val audio = engine.generateWithConfigAndCallback(text, config, callback)
@@ -118,13 +127,27 @@ class SherpaPiperEngine(
                 .orEmpty()
                 .filter { dir -> dir.listFiles { f -> f.extension == "onnx" }?.isNotEmpty() == true && compatible(dir) }
                 .sortedBy { it.name }
-                .map { dir ->
-                    Voice(
-                        id = VOICE_PREFIX + dir.name,
-                        engineId = ID,
-                        displayName = "Piper · " + dir.name.removePrefix("vits-piper-vi_VN-"),
-                        language = "vi-VN",
-                    )
+                .flatMap { dir ->
+                    val speakers = speakers(dir)
+                    if (speakers.isEmpty()) {
+                        listOf(
+                            Voice(
+                                id = VOICE_PREFIX + dir.name,
+                                engineId = ID,
+                                displayName = "Piper · " + dir.name.removePrefix("vits-piper-vi_VN-"),
+                                language = "vi-VN",
+                            ),
+                        )
+                    } else {
+                        speakers.map { (sid, name) ->
+                            Voice(
+                                id = "$VOICE_PREFIX${dir.name}$SPEAKER_SEPARATOR$sid",
+                                engineId = ID,
+                                displayName = name,
+                                language = "vi-VN",
+                            )
+                        }
+                    }
                 }
         }
 
@@ -133,6 +156,7 @@ class SherpaPiperEngine(
             mutex.withLock {
                 tts?.release()
                 tts = null
+                loadedDir = null
             }
         }
     }
@@ -143,6 +167,25 @@ class SherpaPiperEngine(
 
     companion object {
         const val ID = "sherpa-piper"
+
+        /** "piper:<dir>#<sid>" names one speaker of a multi-speaker model. */
+        const val SPEAKER_SEPARATOR = '#'
+
+        /** Speakers of a multi-speaker model, from `speakers.txt` ("<sid><TAB><name>" per line). */
+        const val SPEAKERS_FILE = "speakers.txt"
+
+        fun dirOf(voiceId: String): String = voiceId.removePrefix(VOICE_PREFIX).substringBefore(SPEAKER_SEPARATOR)
+
+        fun speakerOf(voiceId: String): Int = voiceId.substringAfter(SPEAKER_SEPARATOR, "0").toIntOrNull() ?: 0
+
+        fun speakers(dir: File): List<Pair<Int, String>> =
+            File(dir, SPEAKERS_FILE)
+                .takeIf { it.isFile }
+                ?.readLines()
+                ?.mapNotNull { line ->
+                    val sid = line.substringBefore('\t').trim().toIntOrNull() ?: return@mapNotNull null
+                    sid to line.substringAfter('\t', "Giọng ${sid + 1}").trim()
+                }.orEmpty()
 
         /** Voice ids of this engine start with this, so the player can pick the engine from the id. */
         const val VOICE_PREFIX = "piper:"

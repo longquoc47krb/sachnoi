@@ -99,7 +99,10 @@ class VoiceImporter(
                 if (entry.isDirectory) continue
                 // Only the base name: never write outside [dir] ("zip slip").
                 val base = entry.name.substringAfterLast('/').substringAfterLast('\\')
-                val keep = base.endsWith(".onnx", ignoreCase = true) || base == "tokens.txt"
+                val keep =
+                    base.endsWith(".onnx", ignoreCase = true) ||
+                        base == "tokens.txt" ||
+                        base == SherpaPiperEngine.SPEAKERS_FILE
                 if (!keep || base.startsWith(".")) continue
                 File(dir, base).outputStream().use { out ->
                     val buf = ByteArray(BUFFER)

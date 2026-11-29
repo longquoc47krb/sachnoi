@@ -7,6 +7,7 @@ import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.Pronunciation
 import app.sachnoi.core.data.PronunciationRepository
+import app.sachnoi.core.data.voices.VoiceLabels
 import app.sachnoi.core.model.PlaybackPrefs
 import app.sachnoi.feature.player.Engines
 import app.sachnoi.feature.player.VoicePreview
@@ -45,6 +46,7 @@ class SettingsViewModel
         private val settings: PlaybackSettingsRepository,
         private val pronunciations: PronunciationRepository,
         private val audioCache: AudioCache,
+        private val voiceLabels: VoiceLabels,
     ) : ViewModel() {
         private val _state = MutableStateFlow(SettingsUiState())
         val state: StateFlow<SettingsUiState> = _state.asStateFlow()
@@ -68,7 +70,14 @@ class SettingsViewModel
             viewModelScope.launch {
                 // Neural (Piper) voices first: they sound more natural; Android TTS is the fallback.
                 val piper = runCatching { piperEngine.availableVoices() }.getOrDefault(emptyList())
-                val voices = runCatching { piper + systemEngine.availableVoices() }
+                val named =
+                    piper.map { v ->
+                        v.copy(
+                            displayName =
+                                voiceLabels.labelOf(v.id, v.displayName).name ?: v.displayName,
+                        )
+                    }
+                val voices = runCatching { named + systemEngine.availableVoices() }
                 val english = runCatching { systemEngine.englishVoices() }.getOrDefault(emptyList())
                 _state.update {
                     it.copy(
