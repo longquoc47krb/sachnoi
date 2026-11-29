@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -73,7 +74,7 @@ fun BookCover(
 }
 
 /**
- * The default cover (sky, open book and headphones) with the title centred in the upper frame and
+ * The default cover (a reader under a tree by a lake) with the title in the open sky and
  * the author in the lower one. Long titles wrap and shrink to stay inside the frame; on a tiny
  * thumbnail the text is left out, the picture says enough.
  */
@@ -104,6 +105,8 @@ private fun DefaultCover(
                     fontFamily = BookSerif,
                     fontWeight = FontWeight.Bold,
                     color = TITLE_COLOR,
+                    // A soft light halo keeps the title readable on the textured sky.
+                    shadow = Shadow(Color.White, blurRadius = TITLE_HALO),
                     textAlign = TextAlign.Center,
                 ),
             maxSize = (w.value * TITLE_MAX_SP_PER_DP).sp,
@@ -149,21 +152,22 @@ private fun FitText(
     }
 }
 
-private val TITLE_COLOR = Color(0xFF1C4A93)
-private val AUTHOR_COLOR = Color(0xFF6B4B1F)
+private val TITLE_COLOR = Color(0xFF0F3A78)
+private val AUTHOR_COLOR = Color(0xFF1F3F6E)
 private val MIN_TEXT_WIDTH = 56.dp
 private const val MIN_SP = 4f
-private const val TITLE_LEFT = 0.135f
-private const val TITLE_RIGHT = 0.865f
-private const val TITLE_TOP = 0.245f
-private const val TITLE_BOTTOM = 0.385f
+private const val TITLE_LEFT = 0.13f
+private const val TITLE_RIGHT = 0.87f
+private const val TITLE_TOP = 0.085f
+private const val TITLE_BOTTOM = 0.27f
 private const val TITLE_MAX_LINES = 4
-private const val TITLE_MAX_SP_PER_DP = 0.11f
-private const val AUTHOR_LEFT = 0.265f
-private const val AUTHOR_RIGHT = 0.735f
-private const val AUTHOR_TOP = 0.835f
-private const val AUTHOR_BOTTOM = 0.877f
+private const val TITLE_MAX_SP_PER_DP = 0.12f
+private const val AUTHOR_LEFT = 0.235f
+private const val AUTHOR_RIGHT = 0.765f
+private const val AUTHOR_TOP = 0.866f
+private const val AUTHOR_BOTTOM = 0.916f
 private const val AUTHOR_MAX_SP_PER_DP = 0.055f
+private const val TITLE_HALO = 8f
 
 /** Decodes at a size near [maxPx] on the long side: a cover thumbnail never needs the full image. */
 private fun decodeScaled(

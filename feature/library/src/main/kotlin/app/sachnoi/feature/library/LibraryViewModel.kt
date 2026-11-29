@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.sachnoi.core.data.ImportResult
 import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.model.BookFormat
+import app.sachnoi.core.model.CoverChoice
 import app.sachnoi.core.model.LibraryBook
 import app.sachnoi.core.model.LibrarySort
 import app.sachnoi.core.model.ReadingStatus
@@ -56,6 +57,9 @@ data class LibraryUiState(
     val formats: List<BookFormat> = emptyList(),
     /** Book whose actions sheet is open (long press). */
     val actionsFor: LibraryBook? = null,
+    /** Book being edited (title, authors, cover). */
+    val editing: LibraryBook? = null,
+    val editMessage: String? = null,
     val grid: Boolean = true,
     val importing: Boolean = false,
     /** One-shot summary of the last import, shown in a snackbar. */
@@ -114,6 +118,7 @@ class LibraryViewModel
                     preparing = preparing,
                     formats = all.map { it.format }.distinct().sortedBy { it.ordinal },
                     actionsFor = s.actionsFor?.let { open -> all.firstOrNull { it.id == open.id } },
+                    editing = s.editing?.let { open -> all.firstOrNull { it.id == open.id } },
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ui.value)
 
@@ -145,6 +150,29 @@ class LibraryViewModel
         fun setFormat(format: BookFormat?) = ui.update { it.copy(format = format) }
 
         fun showActions(book: LibraryBook?) = ui.update { it.copy(actionsFor = book) }
+
+        fun edit(book: LibraryBook?) = ui.update { it.copy(editing = book, actionsFor = null, editMessage = null) }
+
+        fun saveInfo(
+            book: LibraryBook,
+            title: String,
+            authors: List<String>,
+        ) = viewModelScope.launch {
+            repository.updateBookInfo(book.id, title, authors)
+            ui.update { it.copy(editing = null) }
+        }
+
+        fun setCover(
+            book: LibraryBook,
+            choice: CoverChoice,
+        ) = viewModelScope.launch { repository.setCoverChoice(book.id, choice) }
+
+        fun pickCover(
+            book: LibraryBook,
+            uri: Uri,
+        ) = viewModelScope.launch {
+            if (!repository.setCustomCover(book.id, uri)) ui.update { it.copy(editMessage = "Không đọc được ảnh này") }
+        }
 
         fun toggleFavorite(book: LibraryBook) =
             viewModelScope.launch { repository.setFavorite(book.id, !book.favorite) }

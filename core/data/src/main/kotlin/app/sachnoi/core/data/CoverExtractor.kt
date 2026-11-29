@@ -33,6 +33,18 @@ class CoverExtractor
             return true
         }
 
+        /** Saves any image (a cover the reader picked) as the same small JPEG. */
+        fun saveImage(
+            bytes: ByteArray,
+            target: File,
+        ): Boolean {
+            val bitmap = runCatching { decodeScaled(bytes) }.getOrNull() ?: return false
+            target.parentFile?.mkdirs()
+            target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
+            bitmap.recycle()
+            return true
+        }
+
         private fun decodeScaled(bytes: ByteArray): Bitmap? {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -88,7 +100,7 @@ class CoverExtractor
         }
 
         private companion object {
-            const val MAX_SIDE = 600
+            const val MAX_SIDE = 900
             const val JPEG_QUALITY = 85
         }
     }

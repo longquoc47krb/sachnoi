@@ -18,6 +18,7 @@ import app.sachnoi.core.database.TocEntryEntity
 import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.Bookmark
 import app.sachnoi.core.model.CheckpointReason
+import app.sachnoi.core.model.CoverChoice
 import app.sachnoi.core.model.HistoryEntry
 import app.sachnoi.core.model.LibraryBook
 import app.sachnoi.core.model.ReadingCheckpoint
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -89,6 +91,7 @@ class LibraryRepository
         private val overrides: BookTextOverrides,
         @param:Dispatcher(SachNoiDispatcher.IO) private val io: CoroutineDispatcher,
         @param:ApplicationScope private val appScope: CoroutineScope,
+        private val ui: UiSettings,
     ) {
         /** Open books shared by the reader and background preparation (at most [MAX_OPEN_BOOKS]). */
         private val sessions = LinkedHashMap<String, ParsedBook>()
@@ -112,9 +115,11 @@ class LibraryRepository
 
         val pickerMimeTypes: Array<String> get() = parsers.mimeTypes
 
-        fun observeBooks(): Flow<List<LibraryBook>> = bookDao.observeAll().map { rows -> rows.map { it.toModel() } }
+        fun observeBooks(): Flow<List<LibraryBook>> =
+            combine(bookDao.observeAll(), ui.appCovers) { rows, _ -> rows.map { it.toModel() } }
 
-        fun observeBook(id: String): Flow<LibraryBook?> = bookDao.observe(id).map { it?.toModel() }
+        fun observeBook(id: String): Flow<LibraryBook?> =
+            combine(bookDao.observe(id), ui.appCovers) { row, _ -> row?.toModel() }
 
         suspend fun book(id: String): LibraryBook? = bookDao.get(id)?.toModel()
 
@@ -406,7 +411,64 @@ class LibraryRepository
                 overrides.delete(id)
                 File(booksDir, book.fileName).delete()
                 book.coverFileName?.let { File(coversDir, it).delete() }
+                book.customCoverFileName?.let { File(coversDir, it).delete() }
             }
+
+        /** Renames a book and sets its authors (one per line or separated by commas). */
+        suspend fun updateBookInfo(
+            id: String,
+            title: String,
+            authors: List<String>,
+        ) {
+            val clean = title.trim()
+            if (clean.isEmpty()) return
+            bookDao.updateInfo(id, clean, authors.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n"))
+        }
+
+        /** Shows the book's own cover, the app's default one, or the picked image (if there is one). */
+        suspend fun setCoverChoice(
+            id: String,
+            choice: CoverChoice,
+        ) {
+            val book = bookDao.get(id)?.book ?: return
+            when (choice) {
+                CoverChoice.BOOK ->
+                    bookDao
+                        .setCover(
+                            id,
+                            null,
+                            useAppCover = false,
+                        ).also { deleteCustomCover(book.customCoverFileName) }
+                CoverChoice.APP -> bookDao.setCover(id, book.customCoverFileName, useAppCover = true)
+                CoverChoice.CUSTOM ->
+                    if (book.customCoverFileName !=
+                        null
+                    ) {
+                        bookDao.setCover(id, book.customCoverFileName, useAppCover = false)
+                    }
+            }
+        }
+
+        /** Uses the image at [uri] as the book's cover. False if it is not a readable image. */
+        suspend fun setCustomCover(
+            id: String,
+            uri: Uri,
+        ): Boolean =
+            withContext(io) {
+                val book = bookDao.get(id)?.book ?: return@withContext false
+                val bytes =
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext false
+                // A new name each time, so the cover shown refreshes (images are cached by path).
+                val target = File(coversDir, "$id-custom-${System.currentTimeMillis()}.jpg")
+                if (!covers.saveImage(bytes, target)) return@withContext false
+                deleteCustomCover(book.customCoverFileName)
+                bookDao.setCover(id, target.name, useAppCover = false)
+                true
+            }
+
+        private fun deleteCustomCover(name: String?) {
+            name?.let { File(coversDir, it).delete() }
+        }
 
         /** [chapterFraction]: how far into the chapter [position] is (0..1), for the book's % read. */
         suspend fun savePosition(
@@ -616,6 +678,14 @@ class LibraryRepository
                 else -> null
             }
 
+        /** The cover shown: the picked image, else the book's own unless the app's default is asked for. */
+        private fun effectiveCover(book: BookEntity): String? {
+            if (book.useAppCover) return null
+            book.customCoverFileName?.let { return File(coversDir, it).absolutePath }
+            if (ui.appCovers.value) return null
+            return book.coverFileName?.let { File(coversDir, it).absolutePath }
+        }
+
         private fun BookWithPosition.toModel(): LibraryBook =
             LibraryBook(
                 id = book.id,
@@ -625,7 +695,15 @@ class LibraryRepository
                 format = BookFormat.valueOf(book.format),
                 filePath = File(booksDir, book.fileName).absolutePath,
                 fileSizeBytes = book.fileSizeBytes,
-                coverPath = book.coverFileName?.let { File(coversDir, it).absolutePath },
+                coverPath = effectiveCover(book),
+                coverChoice =
+                    when {
+                        book.useAppCover -> CoverChoice.APP
+                        book.customCoverFileName != null -> CoverChoice.CUSTOM
+                        else -> CoverChoice.BOOK
+                    },
+                ownCoverPath = book.coverFileName?.let { File(coversDir, it).absolutePath },
+                customCoverPath = book.customCoverFileName?.let { File(coversDir, it).absolutePath },
                 chapterCount = book.chapterCount,
                 addedAtMillis = book.addedAtMillis,
                 lastOpenedAtMillis = book.lastOpenedAtMillis,

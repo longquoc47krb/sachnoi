@@ -21,6 +21,12 @@ data class LibraryBook(
     /** A scanned PDF (page images; read through OCR). */
     val scanned: Boolean = false,
     val favorite: Boolean = false,
+    /** Which cover is shown ([coverPath]) and the ones available, for "Sửa thông tin sách". */
+    val coverChoice: CoverChoice = CoverChoice.BOOK,
+    /** The cover found in the book file, if any. */
+    val ownCoverPath: String? = null,
+    /** The image the reader picked, if any. */
+    val customCoverPath: String? = null,
 ) {
     /** Never opened, being read, or read to the end. */
     val status: ReadingStatus
@@ -35,6 +41,20 @@ data class LibraryBook(
         /** The last sentence or so: the book counts as read. */
         const val FINISHED = 0.98f
     }
+}
+
+/** Which cover a book shows. */
+enum class CoverChoice(
+    val label: String,
+) {
+    /** The book's own cover (or the app's when it has none). */
+    BOOK("Bìa của sách"),
+
+    /** The app's default cover with the title and author written on it. */
+    APP("Bìa mặc định của app"),
+
+    /** An image the reader picked. */
+    CUSTOM("Ảnh bạn chọn"),
 }
 
 enum class ReadingStatus(

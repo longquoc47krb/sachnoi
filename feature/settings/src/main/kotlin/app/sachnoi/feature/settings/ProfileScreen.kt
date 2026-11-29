@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RecordVoiceOver
@@ -109,6 +110,7 @@ import kotlin.system.exitProcess
 data class ProfileUiState(
     val name: String = "",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val appCovers: Boolean = false,
     val books: List<LibraryBook> = emptyList(),
     val listeningSeconds: Long = 0,
     val days: List<DayListening> = emptyList(),
@@ -177,6 +179,10 @@ class ProfileViewModel
 
         fun setThemeMode(mode: ThemeMode) = ui.setThemeMode(mode.name)
 
+        fun setAppCovers(enabled: Boolean) = ui.setAppCovers(enabled)
+
+        val appCovers: StateFlow<Boolean> = ui.appCovers
+
         fun clearCache() =
             viewModelScope.launch {
                 audioCache.clear()
@@ -227,6 +233,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val s by viewModel.state.collectAsStateWithLifecycle()
+    val appCovers by viewModel.appCovers.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf(ProfileDialog.NONE) }
     val backupPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -277,6 +284,9 @@ fun ProfileScreen(
             MenuRow(Icons.Outlined.BarChart, "Thống kê", onClick = onStats)
             MenuRow(Icons.Outlined.Backup, "Sao lưu và khôi phục") { dialog = ProfileDialog.BACKUP }
             MenuRow(Icons.Outlined.Palette, "Giao diện", value = s.themeMode.label) { dialog = ProfileDialog.THEME }
+            MenuRow(Icons.Outlined.Image, "Ảnh bìa sách", value = if (appCovers) "Bìa của app" else "Bìa của sách") {
+                dialog = ProfileDialog.COVERS
+            }
         }
         SoftCard(padding = 4.dp) {
             MenuRow(Icons.Outlined.Tune, "Cài đặt giọng đọc", onClick = onVoiceSettings)
@@ -309,6 +319,19 @@ fun ProfileScreen(
                     ProfileDialog.NONE
             }) {
                 viewModel.setThemeMode(it)
+                dialog = ProfileDialog.NONE
+            }
+        ProfileDialog.COVERS ->
+            ChoiceDialog(
+                "Ảnh bìa sách",
+                listOf(
+                    false to "Bìa của từng sách (bìa mặc định khi sách không có)",
+                    true to "Bìa mặc định của app cho mọi sách",
+                ),
+                appCovers,
+                onDismiss = { dialog = ProfileDialog.NONE },
+            ) {
+                viewModel.setAppCovers(it)
                 dialog = ProfileDialog.NONE
             }
         ProfileDialog.BACKUP ->
@@ -372,7 +395,7 @@ fun ProfileScreen(
     }
 }
 
-private enum class ProfileDialog { NONE, NAME, THEME, BACKUP, STORAGE, ABOUT }
+private enum class ProfileDialog { NONE, NAME, THEME, COVERS, BACKUP, STORAGE, ABOUT }
 
 @Composable
 private fun AboutText() {

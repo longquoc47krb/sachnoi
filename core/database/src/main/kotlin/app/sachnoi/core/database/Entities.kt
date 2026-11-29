@@ -30,6 +30,10 @@ data class BookEntity(
     /** A PDF made of page images (needs OCR); null until checked. */
     val scanned: Boolean? = null,
     @androidx.room.ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
+    /** Cover image the reader picked (file in the covers directory), shown instead of the book's own. */
+    val customCoverFileName: String? = null,
+    /** Show the app's default cover for this book even if it has its own. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val useAppCover: Boolean = false,
 )
 
 @Entity(

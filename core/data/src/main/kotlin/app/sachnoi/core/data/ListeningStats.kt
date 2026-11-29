@@ -106,6 +106,16 @@ class UiSettings
         /** What the app calls the reader; empty until they set it. */
         val name: StateFlow<String> = _name.asStateFlow()
 
+        private val _appCovers = MutableStateFlow(prefs.getBoolean(APP_COVERS, false))
+
+        /** Show the app's default cover for every book (a picked image still wins). */
+        val appCovers: StateFlow<Boolean> = _appCovers.asStateFlow()
+
+        fun setAppCovers(enabled: Boolean) {
+            prefs.edit().putBoolean(APP_COVERS, enabled).apply()
+            _appCovers.value = enabled
+        }
+
         fun setThemeMode(mode: String) {
             prefs.edit().putString(THEME, mode).apply()
             _themeMode.value = mode
@@ -119,5 +129,6 @@ class UiSettings
         private companion object {
             const val THEME = "theme"
             const val NAME = "name"
+            const val APP_COVERS = "app_covers"
         }
     }

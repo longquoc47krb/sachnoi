@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -128,8 +129,28 @@ fun LibraryScreen(
                     onListen(book.id)
                 },
                 onFavorite = { viewModel.toggleFavorite(book) },
+                onEdit = { viewModel.edit(book) },
                 onDelete = { viewModel.askDelete(book) },
             )
+        }
+    }
+
+    state.editing?.let { book ->
+        ModalBottomSheet(onDismissRequest = { viewModel.edit(null) }) {
+            EditBookSheet(
+                book,
+                onSave = { title, authors -> viewModel.saveInfo(book, title, authors) },
+                onCover = { viewModel.setCover(book, it) },
+                onPickCover = { viewModel.pickCover(book, it) },
+                onClose = { viewModel.edit(null) },
+            )
+            state.editMessage?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
         }
     }
 
@@ -341,6 +362,7 @@ private fun BookActions(
     onRead: () -> Unit,
     onListen: () -> Unit,
     onFavorite: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Column(Modifier.padding(bottom = 24.dp)) {
@@ -375,6 +397,12 @@ private fun BookActions(
             },
             colors = itemColors,
             modifier = Modifier.clickable(onClick = onFavorite),
+        )
+        ListItem(
+            headlineContent = { Text("Sửa tên, tác giả, ảnh bìa") },
+            leadingContent = { Icon(Icons.Outlined.Edit, null) },
+            colors = itemColors,
+            modifier = Modifier.clickable(onClick = onEdit),
         )
         ListItem(
             headlineContent = { Text("Xoá khỏi thư viện") },

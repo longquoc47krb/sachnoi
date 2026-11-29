@@ -60,6 +60,20 @@ interface BookDao {
         title: String,
     )
 
+    @Query("UPDATE books SET title = :title, authors = :authors WHERE id = :id")
+    suspend fun updateInfo(
+        id: String,
+        title: String,
+        authors: String,
+    )
+
+    @Query("UPDATE books SET customCoverFileName = :customCover, useAppCover = :useAppCover WHERE id = :id")
+    suspend fun setCover(
+        id: String,
+        customCover: String?,
+        useAppCover: Boolean,
+    )
+
     @Query("UPDATE books SET favorite = :favorite WHERE id = :id")
     suspend fun setFavorite(
         id: String,
