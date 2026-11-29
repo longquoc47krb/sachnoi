@@ -7,6 +7,8 @@ dependencies {
     implementation(project(":tts:system"))
     implementation(project(":tts:onnx"))
     implementation(project(":core:data"))
+    api(project(":audio:cache"))
+    implementation(libs.androidx.work.runtime)
     implementation(project(":text:normalizer-vi"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)

@@ -37,6 +37,7 @@ include(":parser:pdf")
 include(":parser:mobi")
 include(":parser:txt-docx-fb2")
 
+include(":audio:cache")
 include(":tts:api")
 include(":tts:system")
 include(":tts:onnx")

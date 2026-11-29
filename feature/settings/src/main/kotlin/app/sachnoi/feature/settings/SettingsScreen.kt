@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.tts.system.SystemTtsEngine
 
@@ -91,8 +93,51 @@ fun SettingsScreen(
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         PronunciationSection(state, viewModel)
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        CacheSection(state, viewModel)
     }
 }
+
+@Composable
+private fun CacheSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    Text("Bộ nhớ đệm audio", style = MaterialTheme.typography.titleMedium)
+    if (!state.cacheSupported) {
+        Text("Máy cần Android 10 trở lên để lưu audio đã đọc.", style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    Text(
+        "Câu đã nghe hoặc đã chuẩn bị trước được lưu lại, nghe lại không phải tổng hợp. " +
+            "Khi đầy, câu lâu không nghe nhất bị xoá trước.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    val usage = state.cache
+    if (usage != null) {
+        LinearProgressIndicator(
+            progress = { (usage.usedBytes.toFloat() / usage.limitBytes).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text("Đã dùng ${mb(usage.usedBytes)} / ${mb(usage.limitBytes)} · ${usage.sentences} câu")
+        Text("Giới hạn:")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AudioCache.LIMIT_CHOICES.forEach { limit ->
+                FilterChip(
+                    selected = usage.limitBytes == limit,
+                    onClick = { viewModel.setCacheLimit(limit) },
+                    label = { Text(if (limit >= GB) "${limit / GB} GB" else "${limit / AudioCache.MB} MB") },
+                )
+            }
+        }
+    }
+    OutlinedButton(onClick = viewModel::clearCache, enabled = (usage?.sentences ?: 0) > 0) { Text("Xoá bộ nhớ đệm") }
+}
+
+private const val GB = 1024 * AudioCache.MB
+
+private fun mb(bytes: Long) = "%.0f MB".format(bytes / AudioCache.MB.toDouble())
 
 @Composable
 private fun PronunciationSection(

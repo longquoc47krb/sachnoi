@@ -10,6 +10,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.ReaderSettingsRepository
@@ -20,6 +21,8 @@ import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.core.model.TocEntry
 import app.sachnoi.feature.player.ChapterQueue
 import app.sachnoi.feature.player.PlaybackService
+import app.sachnoi.feature.player.Prerender
+import app.sachnoi.feature.player.PrerenderStatus
 import app.sachnoi.feature.player.SentenceId
 import app.sachnoi.feature.player.SleepTimer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -51,6 +54,10 @@ data class ReaderUiState(
     val toc: List<TocEntry> = emptyList(),
     val bookmarks: List<Bookmark> = emptyList(),
     val sleep: SleepTimer.State = SleepTimer.State(),
+    /** Pre-rendering requested for this book, or null. */
+    val prerender: PrerenderStatus? = null,
+    /** False on devices that cannot store audio (no Opus encoder before Android 10). */
+    val prerenderSupported: Boolean = true,
 )
 
 /**
@@ -67,6 +74,7 @@ class ReaderViewModel
         private val sentenceRepository: SentenceRepository,
         private val settings: PlaybackSettingsRepository,
         private val readerSettings: ReaderSettingsRepository,
+        private val audioCache: AudioCache,
         savedState: SavedStateHandle,
     ) : ViewModel() {
         val bookId: String = checkNotNull(savedState["bookId"]) { "bookId missing" }
@@ -105,7 +113,19 @@ class ReaderViewModel
                 }
             }
             viewModelScope.launch { connect() }
+            viewModelScope.launch {
+                Prerender.observe(context, bookId).collect { p -> _state.update { it.copy(prerender = p) } }
+            }
+            _state.update { it.copy(prerenderSupported = audioCache.enabled) }
         }
+
+        /** Renders this chapter, or from it to the end of the book, the next time the phone charges. */
+        fun prerender(wholeBook: Boolean) {
+            val from = _state.value.chapterIndex
+            Prerender.enqueue(context, bookId, from, if (wholeBook) chapterCount - 1 else from)
+        }
+
+        fun cancelPrerender() = Prerender.cancel(context, bookId)
 
         private suspend fun connect() {
             val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))

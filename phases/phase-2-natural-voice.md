@@ -28,8 +28,10 @@ Giọng đọc nghe "như người thật", không cần mạng. Cuối phase ph
 - [x] Từ điển phát âm do người dùng tự thêm.
 
 ### Tuần 6 — Cache & render trước
-- [ ] Cache audio Opus theo khoá `hash(text|voiceId|speed)`, giới hạn dung lượng theo LRU.
-- [ ] Render trước cả chương hoặc cả sách khi đang sạc (`requiresCharging`).
+- [x] Cache audio Opus theo khoá `hash(text|voiceId|speed)`, giới hạn dung lượng theo LRU. _(`:audio:cache`, khoá có thêm pitch; Android 10+)_
+- [x] Render trước cả chương hoặc cả sách khi đang sạc (`requiresCharging`). _(`PrerenderWorker`, nút "Tải trước" trong màn đọc)_
+
+> **Tuần 7–8 tạm bỏ qua** (theo quyết định ngày 29/11/2026, chuyển thẳng sang Phase 3); sẽ quay lại trước khi phát hành.
 
 ### Tuần 7 — Hiệu năng & pin
 - [ ] Đo RTF lúc chạy; nếu không đọc kịp thì tự chuyển sang model nhẹ hơn hoặc sang Android TTS.

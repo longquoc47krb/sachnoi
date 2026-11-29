@@ -1,6 +1,7 @@
 package app.sachnoi.feature.player
 
 import android.util.Log
+import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.text.normalizer.PauseRules
 import app.sachnoi.text.normalizer.VietnameseNormalizer
 import app.sachnoi.tts.api.PcmAudio
@@ -31,8 +32,12 @@ class SpeechPipeline(
     private val engines: EngineHolder,
     private val listener: Listener,
     /** What the engine should say for a displayed sentence (numbers, dates, abbreviations → words). */
-    private val speechText: (String) -> String = VietnameseNormalizer::normalize,
+    speechText: (String) -> String = VietnameseNormalizer::normalize,
+    /** Sentences heard before or pre-rendered are played from here instead of being synthesized. */
+    cache: AudioCache? = null,
 ) {
+    private val audio = SentenceAudio(engines, speechText, cache, scope)
+
     interface Listener {
         /** Main thread. The sentence at [index] starts playing. */
         fun onSentenceStart(index: Int)
@@ -131,12 +136,8 @@ class SpeechPipeline(
         var lastError: Throwable? = null
         repeat(ATTEMPTS) { attempt ->
             try {
-                val spoken = speechText(text).ifBlank { text }
                 return withTimeout(WATCHDOG_MS) {
-                    val engine = engines.get(voiceId)
-                    // Above what the engine does naturally, synthesize at its limit and time-stretch the rest.
-                    val engineSpeed = speed.coerceAtMost(engine.maxSpeed)
-                    val pcm = engine.synthesize(spoken, engineSpeed, pitch)
+                    val (pcm, engineSpeed) = audio.engineAudio(text, voiceId, speed, pitch)
                     if (speed > engineSpeed) TimeStretch.apply(pcm, speed / engineSpeed) else pcm
                 }
             } catch (e: TimeoutCancellationException) {
@@ -160,6 +161,55 @@ class SpeechPipeline(
         const val WATCHDOG_MS = 10_000L
         private const val ATTEMPTS = 2
         private const val TAG = "SpeechPipeline"
+    }
+}
+
+/**
+ * Audio for one displayed sentence at the engine's speed: from [cache] when it was heard or
+ * pre-rendered before, otherwise synthesized and then cached. Shared by playback and pre-rendering
+ * so both compute the same cache key.
+ */
+class SentenceAudio(
+    private val engines: EngineHolder,
+    private val speechText: (String) -> String,
+    private val cache: AudioCache?,
+    /** Where cache writes run without holding up playback. */
+    private val scope: CoroutineScope,
+) {
+    /** Returns the audio and the speed it was made at (above the engine's limit the caller time-stretches). */
+    suspend fun engineAudio(
+        text: String,
+        voiceId: String,
+        speed: Float,
+        pitch: Float,
+    ): Pair<PcmAudio, Float> {
+        val spoken = speechText(text).ifBlank { text }
+        val engine = engines.get(voiceId)
+        // Above what the engine does naturally, synthesize at its limit and time-stretch the rest.
+        val engineSpeed = speed.coerceAtMost(engine.maxSpeed)
+        val c = cache?.takeIf { it.enabled } ?: return engine.synthesize(spoken, engineSpeed, pitch) to engineSpeed
+        val key = c.key(spoken, voiceId, engineSpeed, pitch)
+        c.get(key)?.let { return it to engineSpeed }
+        val pcm = engine.synthesize(spoken, engineSpeed, pitch)
+        scope.launch { c.put(key, pcm) }
+        return pcm to engineSpeed
+    }
+
+    /** Synthesizes and caches [text] unless it is cached already; true if it had to be synthesized. */
+    suspend fun prerender(
+        text: String,
+        voiceId: String,
+        speed: Float,
+        pitch: Float,
+    ): Boolean {
+        val c = cache?.takeIf { it.enabled } ?: return false
+        val spoken = speechText(text).ifBlank { text }
+        val engine = engines.get(voiceId)
+        val engineSpeed = speed.coerceAtMost(engine.maxSpeed)
+        val key = c.key(spoken, voiceId, engineSpeed, pitch)
+        if (c.contains(key)) return false
+        c.put(key, engine.synthesize(spoken, engineSpeed, pitch))
+        return true
     }
 }
 

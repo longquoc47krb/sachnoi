@@ -3,6 +3,7 @@ package app.sachnoi.feature.settings
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.Pronunciation
 import app.sachnoi.core.data.PronunciationRepository
@@ -30,6 +31,8 @@ data class SettingsUiState(
     val previewing: Boolean = false,
     val message: String? = null,
     val pronunciations: List<Pronunciation> = emptyList(),
+    val cache: AudioCache.Usage? = null,
+    val cacheSupported: Boolean = true,
 )
 
 @HiltViewModel
@@ -39,6 +42,7 @@ class SettingsViewModel
         @param:ApplicationContext private val context: Context,
         private val settings: PlaybackSettingsRepository,
         private val pronunciations: PronunciationRepository,
+        private val audioCache: AudioCache,
     ) : ViewModel() {
         private val _state = MutableStateFlow(SettingsUiState())
         val state: StateFlow<SettingsUiState> = _state.asStateFlow()
@@ -49,6 +53,11 @@ class SettingsViewModel
 
         init {
             viewModelScope.launch { settings.prefs.collect { p -> _state.update { it.copy(prefs = p) } } }
+            _state.update { it.copy(cacheSupported = audioCache.enabled) }
+            viewModelScope.launch {
+                audioCache.refresh()
+                audioCache.usage.collect { u -> _state.update { it.copy(cache = u) } }
+            }
             viewModelScope.launch {
                 pronunciations.entries.collect { list ->
                     _state.update { it.copy(pronunciations = list) }
@@ -105,6 +114,12 @@ class SettingsViewModel
         ) = viewModelScope.launch {
             if (term.isNotBlank() && spoken.isNotBlank()) pronunciations.put(term, spoken)
         }
+
+        fun setCacheLimit(bytes: Long) {
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { audioCache.limitBytes = bytes }
+        }
+
+        fun clearCache() = viewModelScope.launch { audioCache.clear() }
 
         fun deletePronunciation(id: Long) = viewModelScope.launch { pronunciations.delete(id) }
 

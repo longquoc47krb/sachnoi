@@ -22,7 +22,7 @@ object TimeStretch {
         val sonic = SonicAudioProcessor()
         sonic.setSpeed(factor)
         sonic.configure(AudioProcessor.AudioFormat(pcm.sampleRate, 1, C.ENCODING_PCM_16BIT))
-        sonic.flush()
+        sonic.flush(AudioProcessor.StreamMetadata.DEFAULT)
 
         val input = ByteBuffer.allocateDirect(pcm.samples.size * 2).order(ByteOrder.nativeOrder())
         for (s in pcm.samples) input.putShort((s.coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort())

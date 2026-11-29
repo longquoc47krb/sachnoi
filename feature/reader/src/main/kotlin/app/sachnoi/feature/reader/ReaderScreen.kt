@@ -71,6 +71,7 @@ import app.sachnoi.core.model.ReaderPrefs
 import app.sachnoi.core.model.ReaderTheme
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.core.model.TocEntry
+import app.sachnoi.feature.player.PrerenderStatus
 import app.sachnoi.feature.player.SleepTimer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -129,6 +130,7 @@ fun ReaderScreen(
                         enabled = state.sentences.isNotEmpty(),
                     ) { Text("Đánh dấu") }
                     TextButton(onClick = { sheet = Sheet.DISPLAY }) { Text("Aa") }
+                    TextButton(onClick = { sheet = Sheet.PRERENDER }) { Text("Tải trước") }
                 },
             )
         },
@@ -167,11 +169,69 @@ fun ReaderScreen(
                     sheet = Sheet.NONE
                 }
             }
+        Sheet.PRERENDER ->
+            ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
+                PrerenderOptions(state, viewModel)
+            }
         Sheet.NONE -> Unit
     }
 }
 
-private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP }
+private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER }
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun PrerenderOptions(
+    state: ReaderUiState,
+    viewModel: ReaderViewModel,
+) {
+    Column(
+        Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Chuẩn bị audio trước", style = MaterialTheme.typography.titleMedium)
+        if (!state.prerenderSupported) {
+            Text("Máy cần Android 10 trở lên để lưu audio đọc trước.", style = MaterialTheme.typography.bodyMedium)
+            return@Column
+        }
+        Text(
+            "App đọc trước và lưu lại khi điện thoại đang sạc, để lúc nghe không phải tổng hợp nữa: " +
+                "tiết kiệm pin và không bị ngắt quãng. Dùng giọng, tốc độ và từ điển phát âm hiện tại; " +
+                "đổi giọng hoặc tốc độ sau đó thì phải chuẩn bị lại.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        val status = state.prerender
+        when (status?.state) {
+            PrerenderStatus.State.WAITING_FOR_CHARGER ->
+                Text("Đang chờ cắm sạc… (${(status.progress * 100).toInt()}% đã xong)")
+            PrerenderStatus.State.RUNNING -> {
+                LinearProgressIndicator(progress = { status.progress }, modifier = Modifier.fillMaxWidth())
+                Text("Đang chuẩn bị ${(status.progress * 100).toInt()}%")
+            }
+            PrerenderStatus.State.DONE -> Text("Đã chuẩn bị xong.", color = MaterialTheme.colorScheme.primary)
+            PrerenderStatus.State.FULL ->
+                Text(
+                    "Dừng ở ${(status.progress * 100).toInt()}% vì bộ nhớ đệm đã đầy. Tăng giới hạn trong Cài đặt.",
+                    color = MaterialTheme.colorScheme.error,
+                )
+            PrerenderStatus.State.FAILED ->
+                Text("Không chuẩn bị được: ${status.message ?: "lỗi"}", color = MaterialTheme.colorScheme.error)
+            null -> Unit
+        }
+        val active =
+            status?.state == PrerenderStatus.State.RUNNING || status?.state == PrerenderStatus.State.WAITING_FOR_CHARGER
+        if (active) {
+            OutlinedButton(onClick = viewModel::cancelPrerender) { Text("Huỷ") }
+        } else {
+            Button(onClick = { viewModel.prerender(wholeBook = false) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Chương này")
+            }
+            Button(onClick = { viewModel.prerender(wholeBook = true) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Từ chương này đến hết sách")
+            }
+        }
+    }
+}
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable

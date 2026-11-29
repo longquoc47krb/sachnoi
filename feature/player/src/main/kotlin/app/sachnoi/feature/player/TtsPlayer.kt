@@ -17,6 +17,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
+import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.PronunciationRepository
@@ -52,6 +53,7 @@ class TtsPlayer(
     private val sentenceRepository: SentenceRepository,
     private val settings: PlaybackSettingsRepository,
     private val pronunciations: PronunciationRepository,
+    cache: AudioCache,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val engines = EngineHolder({ voiceId -> Engines.create(context, voiceId) }, Engines::engineIdOf)
@@ -59,9 +61,13 @@ class TtsPlayer(
     /** User pronunciations, applied before the normalizer; edits take effect from the next sentence synthesized. */
     @Volatile private var dictionary = PronunciationDictionary.EMPTY
     private val pipeline =
-        SpeechPipeline(scope, engines, PipelineListener()) { text ->
-            VietnameseNormalizer.normalize(dictionary.apply(text))
-        }
+        SpeechPipeline(
+            scope,
+            engines,
+            PipelineListener(),
+            speechText = { text -> VietnameseNormalizer.normalize(dictionary.apply(text)) },
+            cache = cache,
+        )
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val wakeLock =
         context
