@@ -84,10 +84,18 @@ print("Giọng:", VOICE_NAME)
 code(r"""
 #@title 2. Kết nối GPU và Google Drive { display-mode: "form" }
 import subprocess
-gpu = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"], capture_output=True, text=True)
-if gpu.returncode != 0:
-    raise SystemExit("Chưa có GPU: Runtime → Change runtime type → T4 GPU, rồi chạy lại.")
-print("GPU:", gpu.stdout.strip())
+try:
+    gpu = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"], capture_output=True, text=True)
+    gpu_name = gpu.stdout.strip() if gpu.returncode == 0 else ""
+except FileNotFoundError:
+    gpu_name = ""  # no NVIDIA driver at all: a CPU runtime
+if not gpu_name:
+    print("✗ Máy chủ Colab này không có GPU (đang chạy CPU).")
+    print("  • Runtime → Change runtime type → T4 GPU → Save, rồi chạy lại từ ô 1.")
+    print("  • Nếu Colab báo 'Cannot connect to GPU backend': bản miễn phí đã hết hạn mức GPU tạm thời,")
+    print("    chờ vài giờ (có khi tới một ngày) rồi thử lại, hoặc dùng Colab Pro.")
+    raise SystemExit("Cần GPU để chép lời và train.")
+print("GPU:", gpu_name)
 
 from google.colab import drive
 try:
