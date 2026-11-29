@@ -41,7 +41,7 @@ Nghe được sách EPUB/TXT/PDF (có text) bằng giọng Android TTS, ổn đ�
 - [ ] Sửa lỗi, test trên các máy ở Phase 0. _(mới có OPPO Find X8)_
 
 ## Tiêu chí hoàn thành
-- [ ] Nghe liên tục 2 giờ khi tắt màn hình, không bị dừng. _(chờ thử: bật hẹn giờ 2 giờ không có; dùng 1 giờ × 2 hoặc tắt hẹn giờ)_
+- [x] Nghe liên tục 2 giờ khi tắt màn hình, không bị dừng. _(người dùng thử trên OPPO Find X8, 2026-11-29: OK)_
 - [x] Mở lại app tiếp tục đúng câu đang nghe. _(người dùng xác nhận trên máy)_
 - [x] Mở được toàn bộ EPUB/TXT/PDF có text trong bộ sách test. _(corpus test: 7 EPUB, 2 TXT, 4 PDF có text; 2 PDF scan cần OCR ở Phase 3)_
 - [x] Unit test cho parser và bộ tách câu.
