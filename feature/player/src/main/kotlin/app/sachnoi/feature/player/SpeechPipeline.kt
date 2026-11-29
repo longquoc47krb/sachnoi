@@ -21,6 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -107,19 +109,26 @@ class SpeechPipeline(
                         chunks.close()
                     }
                 try {
-                    withContext(Dispatchers.IO) {
-                        for ((i, pcm) in chunks) {
-                            withContext(Dispatchers.Main) { listener.onSentenceStart(i) }
-                            if (pcm == null || pcm.samples.isEmpty()) continue
-                            val out = playerFor(pcm.sampleRate)
-                            if (!out.write(pcm)) break
-                            out.writeSilence(
-                                (PauseRules.gapAfterMs(sentences[i]) * styles[i].pauseAfter / speed).toInt(),
-                            )
+                    // True only when every sentence was written: a dead audio track must not look
+                    // like the end of the chapter (that jumped to the next chapter mid-reading).
+                    val complete =
+                        withContext(Dispatchers.IO) {
+                            for ((i, pcm) in chunks) {
+                                withContext(Dispatchers.Main) { listener.onSentenceStart(i) }
+                                if (pcm == null || pcm.samples.isEmpty()) continue
+                                if (!writeOrRetry(pcm)) return@withContext false
+                                player?.writeSilence(
+                                    (PauseRules.gapAfterMs(sentences[i]) * styles[i].pauseAfter / speed).toInt(),
+                                )
+                            }
+                            player?.drain()
+                            true
                         }
-                        player?.drain()
+                    if (complete && !producer.isCancelled) {
+                        withContext(Dispatchers.Main) { listener.onFinished() }
+                    } else if (!complete) {
+                        Log.w(TAG, "audio output failed; playback stopped at the current sentence")
                     }
-                    if (!producer.isCancelled) withContext(Dispatchers.Main) { listener.onFinished() }
                 } finally {
                     producer.cancel()
                 }
@@ -141,6 +150,16 @@ class SpeechPipeline(
         job = null
         player?.release()
         player = null
+    }
+
+    /** Writes [pcm]; if the track died (audio route change, server restart), retries once on a new one. */
+    private suspend fun writeOrRetry(pcm: PcmAudio): Boolean {
+        if (playerFor(pcm.sampleRate).write(pcm)) return true
+        // Stopped on purpose (a new start replaced this run): never touch the new run's track.
+        if (!currentCoroutineContext().isActive) return false
+        player?.release()
+        player = null
+        return playerFor(pcm.sampleRate).write(pcm)
     }
 
     private fun playerFor(sampleRate: Int): PcmStreamPlayer {

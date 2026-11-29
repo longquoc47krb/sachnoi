@@ -48,7 +48,13 @@ class PcmStreamPlayer(
         while (offset < audio.samples.size) {
             if (released) return false
             val n = track.write(audio.samples, offset, audio.samples.size - offset, AudioTrack.WRITE_BLOCKING)
-            if (n <= 0) return false // track stopped/released
+            if (n < 0) return false // track dead or released
+            if (n == 0) {
+                // Some devices (ColorOS) return 0 instead of blocking while the track is paused
+                // (a notification took audio focus): wait for resume, never treat it as the end.
+                Thread.sleep(PAUSED_POLL_MS)
+                continue
+            }
             offset += n
         }
         framesWritten += audio.samples.size
@@ -61,12 +67,21 @@ class PcmStreamPlayer(
 
     fun resume() = runCatching { track.play() }
 
-    /** Waits (bounded) until everything written has been heard. */
+    /**
+     * Waits until everything written has been heard. While paused it keeps waiting (the rest of
+     * the chapter must not be skipped because a notification paused us near its end); the
+     * timeout only counts time spent playing.
+     */
     fun drain(timeoutMs: Long = DRAIN_TIMEOUT_MS) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!released && System.currentTimeMillis() < deadline) {
+        var waited = 0L
+        while (!released && waited < timeoutMs) {
             val played = track.playbackHeadPosition.toLong() and 0xFFFFFFFFL
-            if (played >= framesWritten || track.playState != AudioTrack.PLAYSTATE_PLAYING) break
+            if (played >= framesWritten) break
+            when (track.playState) {
+                AudioTrack.PLAYSTATE_PLAYING -> waited += DRAIN_POLL_MS
+                AudioTrack.PLAYSTATE_PAUSED -> Unit
+                else -> break
+            }
             Thread.sleep(DRAIN_POLL_MS)
         }
     }
@@ -81,5 +96,6 @@ class PcmStreamPlayer(
     private companion object {
         const val DRAIN_TIMEOUT_MS = 5_000L
         const val DRAIN_POLL_MS = 20L
+        const val PAUSED_POLL_MS = 30L
     }
 }
