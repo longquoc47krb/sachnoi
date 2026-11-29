@@ -28,6 +28,8 @@ import app.sachnoi.feature.player.Prerender
 import app.sachnoi.feature.player.PrerenderStatus
 import app.sachnoi.feature.player.SentenceId
 import app.sachnoi.feature.player.SleepTimer
+import app.sachnoi.ocr.OcrLanguageData
+import app.sachnoi.ocr.OcrModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,6 +72,11 @@ data class ReaderUiState(
     val ocr: OcrStatus? = null,
     /** The current chapter shows the user's corrected text. */
     val chapterEdited: Boolean = false,
+    /** The larger, more accurate Vietnamese OCR data is installed. */
+    val ocrAccurateInstalled: Boolean = false,
+    /** 0..1 while that data downloads. */
+    val ocrModelDownload: Float? = null,
+    val ocrModelError: String? = null,
 )
 
 /**
@@ -131,7 +138,13 @@ class ReaderViewModel
             _state.update { it.copy(prerenderSupported = audioCache.enabled) }
             viewModelScope.launch {
                 val pdf = repository.book(bookId)?.format == BookFormat.PDF
-                _state.update { it.copy(isPdf = pdf, ocrPages = repository.ocrPageCount(bookId)) }
+                _state.update {
+                    it.copy(
+                        isPdf = pdf,
+                        ocrPages = repository.ocrPageCount(bookId),
+                        ocrAccurateInstalled = ocrData.isInstalled(OcrModel.ACCURATE),
+                    )
+                }
                 if (!pdf) return@launch
                 launch { Ocr.observe(context, bookId).collect { o -> _state.update { it.copy(ocr = o) } } }
                 val scanned = runCatching { repository.isScanned(bookId) }.getOrDefault(false)
@@ -152,6 +165,29 @@ class ReaderViewModel
         fun startOcr(allPages: Boolean) = Ocr.start(context, bookId, allPages)
 
         fun cancelOcr() = Ocr.cancel(context, bookId)
+
+        private val ocrData = OcrLanguageData(context)
+
+        /** Downloads the accurate OCR model (tessdata_best, 12 MB); OCR uses it from then on. */
+        fun downloadAccurateOcr() {
+            if (_state.value.ocrModelDownload != null) return
+            viewModelScope.launch {
+                _state.update { it.copy(ocrModelDownload = 0f, ocrModelError = null) }
+                try {
+                    ocrData.download(OcrModel.ACCURATE) { p -> _state.update { it.copy(ocrModelDownload = p) } }
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    _state.update { it.copy(ocrModelError = "Tải không được: ${e.message}") }
+                } finally {
+                    _state.update {
+                        it.copy(
+                            ocrModelDownload = null,
+                            ocrAccurateInstalled = ocrData.isInstalled(OcrModel.ACCURATE),
+                        )
+                    }
+                }
+            }
+        }
 
         /** The current chapter's text as it is read (one paragraph per line), for editing. */
         suspend fun chapterTextForEdit(): String = repository.chapterText(bookId, _state.value.chapterIndex)

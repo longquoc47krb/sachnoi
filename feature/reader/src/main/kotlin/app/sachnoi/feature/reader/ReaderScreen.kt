@@ -28,6 +28,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -305,6 +306,23 @@ private fun OcrOptions(
                 "Chữ bạn đã tự sửa trong các chương vẫn được giữ.",
             style = MaterialTheme.typography.bodySmall,
         )
+        HorizontalDivider()
+        if (state.ocrAccurateInstalled) {
+            Text("Đang dùng dữ liệu nhận dạng chính xác.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text(
+                "Sách in cũ, scan mờ: tải dữ liệu nhận dạng chính xác (12 MB) để bớt lỗi, " +
+                    "chậm hơn khoảng 2 lần. Sau khi tải, chọn “Nhận dạng lại toàn bộ sách”.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            val progress = state.ocrModelDownload
+            if (progress != null) {
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+            } else {
+                OutlinedButton(onClick = viewModel::downloadAccurateOcr) { Text("Tải dữ liệu chính xác (12 MB)") }
+            }
+            state.ocrModelError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
     }
 }
 

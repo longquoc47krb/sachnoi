@@ -241,7 +241,7 @@ class TesseractOcr(
                 }
             }
             api.clear()
-            paragraphs.joinToString(NL + NL)
+            OcrPostCorrect.correct(paragraphs.joinToString(NL + NL))
         }
 
     private fun letterRatio(line: String): Float {

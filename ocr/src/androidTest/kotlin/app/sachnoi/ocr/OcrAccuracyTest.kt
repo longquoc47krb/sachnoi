@@ -110,6 +110,46 @@ class OcrAccuracyTest {
             assertTrue("CER too high:\n$results", accurateCer < 0.05)
         }
 
+    /** The 1915 scan against a hand transcription of page 13: model × preprocessing × resolution. */
+    @Test
+    fun oldScanVariants() =
+        runBlocking {
+            val pdf = asset("03-phepvesinh-vi-scan.pdf")
+            assumeTrue("scan PDF not packaged", pdf != null)
+            val truth =
+                normalize(
+                    testContext.assets
+                        .open("03-phepvesinh-p13.txt")
+                        .bufferedReader()
+                        .readText(),
+                )
+            val data = OcrLanguageData(context)
+            val results = StringBuilder()
+            for (model in listOf(OcrModel.FAST, OcrModel.ACCURATE)) {
+                data.download(model)
+                TesseractOcr(data.dataPath(model)).use { ocr ->
+                    PdfPageRenderer(pdf!!).use { renderer ->
+                        for (dpi in listOf(300)) {
+                            val page = renderer.render(12, dpi = dpi)
+                            for (pre in listOf(false)) {
+                                val t0 = System.currentTimeMillis()
+                                val text = normalize(ocr.recognize(page))
+                                val ms = System.currentTimeMillis() - t0
+                                val cer = levenshtein(text, truth).toDouble() / truth.length
+                                results.append("$model dpi=$dpi pre=$pre: CER %.1f%% in $ms ms; ".format(cer * 100))
+                                report(
+                                    "$model dpi=$dpi pre=$pre: CER %.1f%% in $ms ms | ".format(cer * 100) +
+                                        text.take(200),
+                                )
+                            }
+                            page.recycle()
+                        }
+                    }
+                }
+            }
+            report(results.toString())
+        }
+
     @Test
     fun oldScanSample() =
         runBlocking {
