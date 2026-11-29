@@ -114,33 +114,53 @@ if TACH_NHAC_NEN:
 
 code(r"""
 #@title 3b. Tách giọng khỏi nhạc nền (khi bật TACH_NHAC_NEN) { display-mode: "form" }
-#@markdown Demucs `htdemucs_ft` (MIT) tách mỗi file trong `raw/` thành giọng nói và phần còn lại;
-#@markdown chỉ giữ giọng, lưu vào `raw-vocals/` trên Drive (file đã tách thì bỏ qua). Khoảng 1/10 thời lượng audio trên T4.
+#@markdown Demucs `htdemucs_ft` (MIT) tách mỗi file trong `raw/` thành giọng nói và phần còn lại; chỉ giữ giọng.
+#@markdown **Tách đến đâu lưu đến đó:** mỗi khúc 5 phút được lưu ngay lên Drive (`raw-vocals/.parts/`);
+#@markdown bị ngắt hay lỗi thì chạy lại ô này, nó làm tiếp từ khúc dở. Xong cả file thì ghép thành `raw-vocals/<tên>.wav`.
 #@markdown Giọng tách ra còn dư âm nhạc ở đoạn nhạc to: hãy nghe thử vài file trước khi train.
-import glob, traceback
-import numpy as np, soundfile as sf, librosa, torch
+import glob, shutil, subprocess, traceback
+import numpy as np, soundfile as sf, torch
 AUDIO_EXT = (".wav", ".mp3", ".m4a", ".flac", ".ogg", ".aac", ".mp4")
-CHUNK_S, CONTEXT_S = 300, 2  # 5-minute pieces with 2 s of context each side: long files fit in RAM/GPU
+CHUNK_S, CONTEXT_S = 300, 2  # 5-minute pieces, 2 s of context each side so cuts do not click
+LOCAL_INPUT = "/content/sep-input.wav"
 
-def separate_vocals(model, path):
+def separate_file(model, path, target):
     sr = model.samplerate
-    audio, _ = librosa.load(path, sr=sr, mono=False)
-    if audio.ndim == 1:
-        audio = np.stack([audio, audio])
-    audio = audio[:2]
-    ref = audio.mean(0)
-    mean, std = float(ref.mean()), float(ref.std()) or 1.0
+    stem = os.path.basename(target)[:-4]
+    parts_dir = f"{VOCALS_DIR}/.parts/{stem}"
+    os.makedirs(parts_dir, exist_ok=True)
+    # Decode once to stereo WAV on the local disk: chunks are then read directly, without decoding the whole file again.
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-ac", "2", "-ar", str(sr), LOCAL_INPUT], check=True)
+    n = sf.info(LOCAL_INPUT).frames
+    chunk, ctx = CHUNK_S * sr, CONTEXT_S * sr
+    count = (n + chunk - 1) // chunk
     vocal_index = model.sources.index("vocals")
-    n, chunk, ctx = audio.shape[1], CHUNK_S * sr, CONTEXT_S * sr
-    parts = []
-    for start in range(0, n, chunk):
-        a, b = max(0, start - ctx), min(n, start + chunk + ctx)
-        x = torch.from_numpy((audio[:, a:b] - mean) / std).float()
+    for k in range(count):
+        part = f"{parts_dir}/{k:04d}.wav"
+        if os.path.isfile(part):
+            continue
+        begin = k * chunk
+        a, b = max(0, begin - ctx), min(n, begin + chunk + ctx)
+        x, _ = sf.read(LOCAL_INPUT, start=a, stop=b, dtype="float32", always_2d=True)
+        x = x.T
+        ref = x.mean(0)
+        mean, std = float(ref.mean()), float(ref.std()) or 1.0
         with torch.no_grad():
-            y = apply_model(model, x[None], device="cuda", split=True, overlap=0.25, progress=False)[0, vocal_index]
+            y = apply_model(model, torch.from_numpy((x - mean) / std)[None], device="cuda",
+                            split=True, overlap=0.25, progress=False)[0, vocal_index]
         y = y.cpu().numpy() * std + mean
-        parts.append(y[:, start - a: start - a + min(chunk, n - start)])
-    return np.concatenate(parts, axis=1).mean(0), sr
+        y = y[:, begin - a: begin - a + min(chunk, n - begin)].mean(0)
+        sf.write(part + ".tmp.wav", y, sr, subtype="PCM_16")
+        os.replace(part + ".tmp.wav", part)
+        print(f"  {stem}: khúc {k + 1}/{count} đã lưu", flush=True)
+        torch.cuda.empty_cache()
+    # Every piece is on Drive: join them into the final file.
+    with sf.SoundFile(target + ".tmp.wav", "w", sr, 1, subtype="PCM_16") as out:
+        for k in range(count):
+            out.write(sf.read(f"{parts_dir}/{k:04d}.wav", dtype="float32")[0])
+    os.replace(target + ".tmp.wav", target)
+    shutil.rmtree(parts_dir, ignore_errors=True)
+    return n / sr
 
 if not TACH_NHAC_NEN:
     print("Bỏ qua: TACH_NHAC_NEN đang tắt (ô 1).")
@@ -159,15 +179,14 @@ else:
         if os.path.isfile(target):
             ok += 1
             continue
+        print(f"▶ {stem}", flush=True)
         try:
-            vocals, sr = separate_vocals(model, path)
-            sf.write(target + ".part.wav", vocals, sr, subtype="PCM_16")
-            os.replace(target + ".part.wav", target)
+            seconds = separate_file(model, path, target)
             ok += 1
-            print(f"✓ {stem} ({len(vocals) / sr / 60:.1f} phút)")
+            print(f"✓ {stem} ({seconds / 60:.1f} phút)")
         except Exception:
             failed += 1
-            print(f"✗ {stem}: tách không được")
+            print(f"✗ {stem}: tách không được (các khúc đã xong vẫn được giữ, chạy lại ô này để làm tiếp)")
             traceback.print_exc()
         torch.cuda.empty_cache()
     print(f"Xong {ok} file, lỗi {failed}. Giọng đã tách nằm trong {VOCALS_DIR}: nghe thử vài file rồi chạy bước 4.")
@@ -242,7 +261,10 @@ VIET_OK = re.compile(r"^[\w\s.,!?;:…\-–—'\"“”‘’()]+$")
 AUDIO_EXT = (".wav", ".mp3", ".m4a", ".flac", ".ogg", ".aac", ".mp4")
 
 if not os.path.isfile(CSV_PATH):
-    files = sorted(f for f in glob.glob(f"{SOURCE_DIR}/**/*", recursive=True) if f.lower().endswith(AUDIO_EXT))
+    files = sorted(
+        f for f in glob.glob(f"{SOURCE_DIR}/**/*", recursive=True)
+        if f.lower().endswith(AUDIO_EXT) and "/." not in f and not f.endswith(".tmp.wav")
+    )
     if not files:
         raise SystemExit(f"Chưa có audio trong {SOURCE_DIR}" + (" (chạy bước 3b trước)" if TACH_NHAC_NEN else ""))
     from faster_whisper import WhisperModel
