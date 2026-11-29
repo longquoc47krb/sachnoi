@@ -39,6 +39,8 @@ data class ReaderUiState(
     val sentences: List<String> = emptyList(),
     /** First sentence index of each paragraph. */
     val paragraphStarts: List<Int> = emptyList(),
+    /** Chapter heading to display, or null when the book gives none (never invented). */
+    val heading: ChapterHeading? = null,
     val readerPrefs: ReaderPrefs = ReaderPrefs(),
     val currentSentence: Int = -1,
     val isPlaying: Boolean = false,
@@ -197,6 +199,7 @@ class ReaderViewModel
                         chapterIndex = index,
                         sentences = sentences,
                         paragraphStarts = chapter?.paragraphStarts.orEmpty(),
+                        heading = chapter?.let { c -> headingOf(index, c.sentences, c.paragraphStarts) },
                         currentSentence = current,
                         loading = false,
                         message = if (sentences.isEmpty()) NO_TEXT_MESSAGE else null,
@@ -204,6 +207,23 @@ class ReaderViewModel
                 }
                 if (stopPlayback) repository.savePosition(bookId, ReadingPosition(index, current.coerceAtLeast(0)))
             }
+        }
+
+        private fun headingOf(
+            chapter: Int,
+            sentences: List<String>,
+            starts: List<Int>,
+        ): ChapterHeading? {
+            val tocTitle =
+                _state.value.toc
+                    .firstOrNull { it.chapterIndex == chapter }
+                    ?.title
+            val firstParagraph =
+                starts.firstOrNull()?.let { start ->
+                    val end = starts.getOrNull(1) ?: sentences.size
+                    sentences.subList(start, end).joinToString(" ")
+                }
+            return ChapterHeadings.detect(tocTitle, firstParagraph)
         }
 
         fun playFrom(sentenceIndex: Int) {

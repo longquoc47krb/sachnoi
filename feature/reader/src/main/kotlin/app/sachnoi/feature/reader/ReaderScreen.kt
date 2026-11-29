@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,11 +54,13 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -177,30 +180,53 @@ private fun ChapterNav(
     viewModel: ReaderViewModel,
     colors: ReaderColors,
 ) {
+    // The chapter name is shown as the page heading, so the bar only says where we are.
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
         TextButton(
             onClick = { viewModel.loadChapter(state.chapterIndex - 1) },
             enabled = state.chapterIndex > 0,
-        ) { Text("◀") }
+        ) { Text("‹ Chương trước") }
         Text(
-            state.chapterTitles.getOrNull(state.chapterIndex).orEmpty(),
-            color = colors.text,
-            style = MaterialTheme.typography.titleSmall,
+            if (state.chapterTitles.isEmpty()) "" else "${state.chapterIndex + 1} / ${state.chapterTitles.size}",
+            color = colors.text.copy(alpha = 0.6f),
+            style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         TextButton(
             onClick = { viewModel.loadChapter(state.chapterIndex + 1) },
             enabled = state.chapterIndex < state.chapterTitles.lastIndex,
-        ) { Text("▶") }
+        ) { Text("Chương sau ›") }
     }
 }
 
+/** Reading column and type scale for the current screen width (phone, small and large tablet). */
+private data class PageLayout(
+    val sidePadding: Dp,
+    val fontScale: Float,
+)
+
+private fun pageLayout(width: Dp): PageLayout {
+    val scale =
+        when {
+            width >= 840.dp -> 1.15f
+            width >= 600.dp -> 1.08f
+            else -> 1f
+        }
+    // Keep lines near 65–75 characters: cap the column and centre it on wide screens.
+    val side = maxOf(20.dp, (width - MAX_COLUMN_WIDTH) / 2)
+    return PageLayout(side, scale)
+}
+
+private val MAX_COLUMN_WIDTH = 680.dp
+
 /**
- * The chapter as paragraphs. Each sentence is a clickable span (tap to read from it); the
- * sentence being read is highlighted and kept in view while playing.
+ * The chapter as an e-book page: a centred heading (when the book has one), a blank line, then
+ * justified paragraphs separated by space. Each sentence is a clickable span (tap to read from
+ * it); the sentence being read is highlighted and kept in view while playing.
+ *
+ * A heading taken from the chapter's first paragraph keeps its sentences (spoken, highlighted,
+ * counted); a heading that only comes from the table of contents is drawn but not read.
  */
 @Composable
 private fun ChapterText(
@@ -208,51 +234,106 @@ private fun ChapterText(
     colors: ReaderColors,
     onTapSentence: (Int) -> Unit,
 ) {
-    val listState = rememberLazyListState()
-    val prefs = state.readerPrefs
-    val starts = state.paragraphStarts
-    val currentParagraph =
-        remember(state.currentSentence, starts) {
-            if (state.currentSentence < 0) -1 else starts.indexOfLast { it <= state.currentSentence }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val layout = pageLayout(maxWidth)
+        val listState = rememberLazyListState()
+        val prefs = state.readerPrefs
+        val starts = state.paragraphStarts
+        val heading = state.heading
+        // A TOC-only heading is an extra item above paragraph 0.
+        val itemOffset = if (heading != null && !heading.fromContent) 1 else 0
+        val currentParagraph =
+            remember(state.currentSentence, starts) {
+                if (state.currentSentence < 0) -1 else starts.indexOfLast { it <= state.currentSentence }
+            }
+        LaunchedEffect(currentParagraph, state.chapterIndex) {
+            if (currentParagraph < 0) return@LaunchedEffect
+            val target = currentParagraph + itemOffset
+            val visible = listState.layoutInfo.visibleItemsInfo.map { it.index }
+            val fullyVisible = visible.drop(1).dropLast(1)
+            if (target !in fullyVisible) {
+                if (state.isPlaying ||
+                    visible.isEmpty()
+                ) {
+                    listState.animateScrollToItem(target)
+                } else {
+                    listState.scrollToItem(target)
+                }
+            }
         }
-    LaunchedEffect(currentParagraph, state.chapterIndex) {
-        if (currentParagraph < 0) return@LaunchedEffect
-        val visible = listState.layoutInfo.visibleItemsInfo.map { it.index }
-        val fullyVisible = visible.drop(1).dropLast(1)
-        if (currentParagraph !in fullyVisible) {
-            if (state.isPlaying ||
-                visible.isEmpty()
-            ) {
-                listState.animateScrollToItem(currentParagraph)
-            } else {
-                listState.scrollToItem(currentParagraph)
+        val fontSize = prefs.fontSizeSp * layout.fontScale
+        val family = if (prefs.serif) FontFamily.Serif else FontFamily.SansSerif
+        val bodyStyle =
+            TextStyle(
+                color = colors.text,
+                fontSize = fontSize.sp,
+                lineHeight = (fontSize * prefs.lineSpacing).sp,
+                fontFamily = family,
+                textAlign = TextAlign.Justify,
+            )
+        val headingStyle =
+            TextStyle(
+                color = colors.text,
+                fontSize = (fontSize * HEADING_SCALE).sp,
+                lineHeight = (fontSize * HEADING_SCALE * HEADING_LINE_HEIGHT).sp,
+                fontFamily = family,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+        val paragraphGap = (fontSize * PARAGRAPH_GAP_EM).dp
+        // At least one blank line between heading and text, more air above the heading.
+        val headingTop = (fontSize * HEADING_TOP_EM).dp
+        val headingBottom = (fontSize * prefs.lineSpacing * HEADING_BOTTOM_LINES).dp
+
+        LazyColumn(
+            state = listState,
+            contentPadding =
+                PaddingValues(
+                    start = layout.sidePadding,
+                    end = layout.sidePadding,
+                    top = 8.dp,
+                    bottom = 48.dp,
+                ),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            if (heading != null && !heading.fromContent) {
+                item(key = "${state.chapterIndex}/toc-heading") {
+                    Text(
+                        heading.text,
+                        style = headingStyle,
+                        modifier = Modifier.fillMaxWidth().padding(top = headingTop, bottom = headingBottom),
+                    )
+                }
+            }
+            itemsIndexed(starts, key = { p, _ -> "${state.chapterIndex}/$p" }) { p, start ->
+                val end = starts.getOrNull(p + 1) ?: state.sentences.size
+                val highlighted = state.currentSentence.takeIf { it in start until end }
+                val paragraph =
+                    remember(state.sentences, start, end, highlighted, colors) {
+                        paragraphText(state.sentences, start, end, highlighted, colors, onTapSentence)
+                    }
+                val isHeading = p == 0 && heading?.fromContent == true
+                Text(
+                    paragraph,
+                    style = if (isHeading) headingStyle else bodyStyle,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                top = if (isHeading) headingTop else 0.dp,
+                                bottom = if (isHeading) headingBottom else paragraphGap,
+                            ),
+                )
             }
         }
     }
-    val textStyle =
-        TextStyle(
-            color = colors.text,
-            fontSize = prefs.fontSizeSp.sp,
-            lineHeight = (prefs.fontSizeSp * prefs.lineSpacing).sp,
-            fontFamily = if (prefs.serif) FontFamily.Serif else FontFamily.SansSerif,
-        )
-    LazyColumn(
-        state = listState,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy((prefs.fontSizeSp * 0.8f).dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        itemsIndexed(starts, key = { p, _ -> "${state.chapterIndex}/$p" }) { p, start ->
-            val end = starts.getOrNull(p + 1) ?: state.sentences.size
-            val highlighted = state.currentSentence.takeIf { it in start until end }
-            val paragraph =
-                remember(state.sentences, start, end, highlighted, colors) {
-                    paragraphText(state.sentences, start, end, highlighted, colors, onTapSentence)
-                }
-            Text(paragraph, style = textStyle)
-        }
-    }
 }
+
+private const val HEADING_SCALE = 1.4f
+private const val HEADING_LINE_HEIGHT = 1.3f
+private const val HEADING_TOP_EM = 1.5f
+private const val HEADING_BOTTOM_LINES = 1.2f
+private const val PARAGRAPH_GAP_EM = 0.75f
 
 private fun paragraphText(
     sentences: List<String>,
