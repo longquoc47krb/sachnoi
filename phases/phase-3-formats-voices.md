@@ -12,14 +12,14 @@ Mở được hầu hết sách người dùng có, và có nhiều giọng đ�
 - [x] Chuyển MOBI/KF8 sang HTML, dùng lại pipeline của EPUB.
 - [x] Phát hiện file có DRM và báo "không hỗ trợ file có DRM". **Không** gỡ DRM. _(cả KFX/Topaz cũng báo chưa hỗ trợ)_
 
-### Tuần 3 — Các định dạng khác
+### Tuần 3 — Các định dạng khác _(tạm bỏ qua, 29/11/2026)_
 - [ ] DOCX (parse `word/document.xml`), FB2 (XML), HTML, RTF.
 - [ ] Mỗi định dạng có test bằng file mẫu.
 
 ### Tuần 4–5 — PDF khó
-- [ ] Nhận diện bố cục: nhiều cột, bỏ bảng, chú thích chân trang, hình.
-- [ ] OCR cho PDF scan (ML Kit hoặc Tesseract + `vie.traineddata`), chạy nền theo trang, có tiến độ.
-- [ ] Cho người dùng xem và sửa text đã trích hoặc OCR.
+- [x] Nhận diện bố cục: nhiều cột, bỏ bảng, chú thích chân trang, hình. _(`PdfLayout`)_
+- [x] OCR cho PDF scan (ML Kit hoặc Tesseract + `vie.traineddata`), chạy nền theo trang, có tiến độ. _(Tesseract4Android + tessdata_fast `vie` đóng gói sẵn; CER 2,9% trên bản scan rõ)_
+- [x] Cho người dùng xem và sửa text đã trích hoặc OCR.
 
 ### Tuần 6 — Thêm giọng
 - [ ] Thêm giọng nam/nữ, giọng miền (nếu có model đúng license), giọng tiếng Anh.

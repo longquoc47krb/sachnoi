@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,16 +22,22 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,10 +70,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import app.sachnoi.core.data.ReaderSettingsRepository
+import app.sachnoi.core.data.ocr.OcrStatus
 import app.sachnoi.core.model.ReaderPrefs
 import app.sachnoi.core.model.ReaderTheme
 import app.sachnoi.core.model.ReadingPosition
@@ -109,6 +119,7 @@ fun ReaderScreen(
         }
     }
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     val colors = readerColors(state.readerPrefs.theme)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -130,7 +141,30 @@ fun ReaderScreen(
                         enabled = state.sentences.isNotEmpty(),
                     ) { Text("Đánh dấu") }
                     TextButton(onClick = { sheet = Sheet.DISPLAY }) { Text("Aa") }
-                    TextButton(onClick = { sheet = Sheet.PRERENDER }) { Text("Tải trước") }
+                    Box {
+                        var menu by remember { mutableStateOf(false) }
+                        TextButton(onClick = { menu = true }) { Text("⋮") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Tải trước audio") }, onClick = {
+                                menu = false
+                                sheet = Sheet.PRERENDER
+                            })
+                            if (state.isPdf) {
+                                DropdownMenuItem(text = { Text("Nhận dạng chữ (OCR)") }, onClick = {
+                                    menu = false
+                                    sheet = Sheet.OCR
+                                })
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Sửa chữ chương này") },
+                                enabled = !state.loading,
+                                onClick = {
+                                    menu = false
+                                    editing = true
+                                },
+                            )
+                        }
+                    }
                 },
             )
         },
@@ -139,6 +173,15 @@ fun ReaderScreen(
         Column(Modifier.padding(padding).fillMaxSize().background(colors.background)) {
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             ChapterNav(state, viewModel, colors)
+            OcrBanner(state, viewModel)
+            if (state.chapterEdited) {
+                Text(
+                    "Chương này đang dùng chữ bạn đã sửa.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
             state.message?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
             }
@@ -169,15 +212,154 @@ fun ReaderScreen(
                     sheet = Sheet.NONE
                 }
             }
+        Sheet.OCR ->
+            ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
+                OcrOptions(state, viewModel, onDone = { sheet = Sheet.NONE })
+            }
         Sheet.PRERENDER ->
             ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
                 PrerenderOptions(state, viewModel)
             }
         Sheet.NONE -> Unit
     }
+    if (editing) EditChapterDialog(state, viewModel, onClose = { editing = false })
 }
 
-private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER }
+private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER, OCR }
+
+/** Scanned PDF: offer OCR, then show its progress until the pages are recognised. */
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun OcrBanner(
+    state: ReaderUiState,
+    viewModel: ReaderViewModel,
+) {
+    val ocr = state.ocr
+    val running = ocr?.state == OcrStatus.State.RUNNING || ocr?.state == OcrStatus.State.QUEUED
+    if (!running && !(state.scanned && state.ocrPages == 0 && ocr?.state != OcrStatus.State.DONE)) return
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (running && ocr != null) {
+                Text(
+                    "Đang nhận dạng chữ… ${(ocr.progress * 100).toInt()}%",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                LinearProgressIndicator(progress = { ocr.progress }, modifier = Modifier.fillMaxWidth())
+                Text(
+                    "Chạy nền, có thể rời màn hình này. Các chương nhận dạng xong sẽ hiện chữ dần.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = viewModel::cancelOcr) { Text("Dừng") }
+            } else {
+                Text("Sách này là bản scan (ảnh chụp trang)", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Cần nhận dạng chữ (OCR) trước khi đọc. Chạy ngay trên máy, không cần mạng, " +
+                        "khoảng 2 giây mỗi trang.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (ocr?.state == OcrStatus.State.FAILED) {
+                    Text("Lần trước bị lỗi: ${ocr.message ?: "không rõ"}", color = MaterialTheme.colorScheme.error)
+                }
+                Button(onClick = { viewModel.startOcr(allPages = false) }) { Text("Nhận dạng chữ") }
+            }
+        }
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun OcrOptions(
+    state: ReaderUiState,
+    viewModel: ReaderViewModel,
+    onDone: () -> Unit,
+) {
+    Column(
+        Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Nhận dạng chữ (OCR)", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Đọc chữ từ ảnh trang PDF bằng Tesseract, chạy ngay trên máy. " +
+                "Đã nhận dạng ${state.ocrPages} trang.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Button(
+            onClick = {
+                viewModel.startOcr(allPages = false)
+                onDone()
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Nhận dạng các trang chưa có chữ") }
+        OutlinedButton(
+            onClick = {
+                viewModel.startOcr(allPages = true)
+                onDone()
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Nhận dạng lại toàn bộ sách") }
+        Text(
+            "Dùng “nhận dạng lại” khi chữ có sẵn trong PDF bị sai nhiều (PDF scan kèm lớp chữ kém). " +
+                "Chữ bạn đã tự sửa trong các chương vẫn được giữ.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+/** Full-screen editor for the current chapter's text (what is shown and read aloud). */
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun EditChapterDialog(
+    state: ReaderUiState,
+    viewModel: ReaderViewModel,
+    onClose: () -> Unit,
+) {
+    var text by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.chapterIndex) { text = viewModel.chapterTextForEdit() }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Sửa chữ: ${state.chapterTitles.getOrNull(state.chapterIndex).orEmpty()}",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    "Mỗi dòng là một đoạn. Sửa lỗi nhận dạng hoặc chữ sai; file sách gốc không bị thay đổi. " +
+                        "Vị trí đang nghe trong chương có thể lệch vài câu.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                val current = text
+                if (current == null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    OutlinedTextField(
+                        value = current,
+                        onValueChange = { text = it },
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            text?.let(viewModel::saveEdit)
+                            onClose()
+                        },
+                        enabled = !current.isNullOrBlank(),
+                    ) { Text("Lưu") }
+                    OutlinedButton(onClick = onClose) { Text("Huỷ") }
+                    if (state.chapterEdited) {
+                        TextButton(onClick = {
+                            viewModel.revertEdit()
+                            onClose()
+                        }) { Text("Khôi phục chữ gốc") }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable

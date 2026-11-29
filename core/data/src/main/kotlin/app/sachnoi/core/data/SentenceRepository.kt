@@ -1,8 +1,11 @@
 package app.sachnoi.core.data
 
 import android.util.LruCache
+import app.sachnoi.core.common.ApplicationScope
 import app.sachnoi.text.normalizer.SentenceSplitter
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -38,9 +41,26 @@ class SentenceRepository
     @Inject
     constructor(
         private val library: LibraryRepository,
+        @ApplicationScope appScope: CoroutineScope,
     ) {
         private val splitter = SentenceSplitter()
         private val cache = LruCache<String, ChapterSentences>(CACHED_CHAPTERS)
+
+        init {
+            // OCR or a hand edit changed a book's text: drop its split chapters.
+            appScope.launch {
+                library.textChanged.collect { bookId -> invalidate(bookId) }
+            }
+        }
+
+        /** Drops the split chapters of [bookId] so the next read sees new text. */
+        fun invalidate(bookId: String) {
+            cache
+                .snapshot()
+                .keys
+                .filter { it.startsWith("$bookId/") }
+                .forEach { cache.remove(it) }
+        }
 
         suspend fun sentences(
             bookId: String,

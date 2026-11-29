@@ -12,6 +12,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Tesseract4Android (Apache-2.0) is only published on JitPack; nothing else comes from there.
+        exclusiveContent {
+            forRepository { maven("https://jitpack.io") }
+            filter { includeGroup("cz.adaptech.tesseract4android") }
+        }
     }
 }
 
@@ -38,6 +43,7 @@ include(":parser:mobi")
 include(":parser:txt-docx-fb2")
 
 include(":audio:cache")
+include(":ocr")
 include(":tts:api")
 include(":tts:system")
 include(":tts:onnx")

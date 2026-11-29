@@ -3,7 +3,7 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":parser:api"))
+    api(project(":parser:api"))
     implementation(libs.pdfbox.android)
 }
 

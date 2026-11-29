@@ -19,15 +19,20 @@ import app.sachnoi.core.model.Bookmark
 import app.sachnoi.core.model.LibraryBook
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.core.model.TocEntry
+import app.sachnoi.parser.api.PagedBook
 import app.sachnoi.parser.api.ParsedBook
+import app.sachnoi.parser.pdf.PdfTextCleaner
 import app.sachnoi.text.normalizer.UnicodeNormalizer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -76,6 +81,7 @@ class LibraryRepository
         private val parsers: BookParsers,
         private val covers: CoverExtractor,
         private val textStore: ChapterTextStore,
+        private val overrides: BookTextOverrides,
         @param:Dispatcher(SachNoiDispatcher.IO) private val io: CoroutineDispatcher,
         @param:ApplicationScope private val appScope: CoroutineScope,
     ) {
@@ -88,6 +94,13 @@ class LibraryRepository
 
         /** Book id → fraction of chapters whose text is ready, while background preparation runs. */
         val preparation: StateFlow<Map<String, Float>> = _preparation.asStateFlow()
+
+        private val _textChanged = MutableSharedFlow<String>(extraBufferCapacity = 16)
+
+        /** Book ids whose chapter text changed (OCR finished, chapter edited): reload what is shown. */
+        val textChanged: SharedFlow<String> = _textChanged.asSharedFlow()
+
+        private val scanned = HashMap<String, Boolean>()
 
         private val booksDir get() = File(context.filesDir, "books").apply { mkdirs() }
         private val coversDir get() = File(context.filesDir, "covers").apply { mkdirs() }
@@ -125,8 +138,19 @@ class LibraryRepository
             chapter: Int,
         ): String =
             withContext(io) {
-                textStore.read(bookId, chapter) ?: run {
-                    val raw = sessionMutex.withLock { session(bookId).chapterText(chapter) }
+                overrides.edit(bookId, chapter) ?: textStore.read(bookId, chapter) ?: run {
+                    val raw =
+                        sessionMutex.withLock {
+                            val book = session(bookId)
+                            if (book is PagedBook && overrides.ocrPageCount(bookId) > 0) {
+                                // OCR replaces the pages it covers; the rest keep their text layer.
+                                book.chapterText(chapter) { page ->
+                                    overrides.ocrPage(bookId, page) ?: book.pageText(page)
+                                }
+                            } else {
+                                book.chapterText(chapter)
+                            }
+                        }
                     val clean =
                         raw
                             .lineSequence()
@@ -171,6 +195,107 @@ class LibraryRepository
                     prepare(book.id)
                 }
             }
+        }
+
+        // ------------------------------------------------------------------ PDF pages, OCR, edits
+
+        /** The stored file of a book (for page rendering). */
+        suspend fun bookFile(bookId: String): File? = bookDao.get(bookId)?.book?.let { File(booksDir, it.fileName) }
+
+        /** Page count of a page-based book (PDF), or null. */
+        suspend fun pageCount(bookId: String): Int? =
+            withContext(io) { sessionMutex.withLock { (session(bookId) as? PagedBook)?.pageCount } }
+
+        /** Letters in the text layer of one page (0 for a scanned page). */
+        suspend fun layerLetters(
+            bookId: String,
+            page: Int,
+        ): Int =
+            withContext(io) {
+                sessionMutex.withLock { (session(bookId) as? PagedBook)?.pageText(page)?.count { it.isLetter() } ?: 0 }
+            }
+
+        /**
+         * True for a PDF that is mostly images of pages (a scan without a text layer), judged on up
+         * to [SCAN_SAMPLE_PAGES] pages spread through the book.
+         */
+        suspend fun isScanned(bookId: String): Boolean {
+            synchronized(scanned) { scanned[bookId] }?.let { return it }
+            val book = bookDao.get(bookId)?.book ?: return false
+            if (book.format != BookFormat.PDF.name) return false
+            val pages = pageCount(bookId) ?: return false
+            if (pages == 0) return false
+            val step = maxOf(1, pages / SCAN_SAMPLE_PAGES)
+            val sample = (0 until pages step step).take(SCAN_SAMPLE_PAGES)
+            val empty = sample.count { layerLetters(bookId, it) < MIN_LAYER_LETTERS }
+            val result = empty * 2 >= sample.size
+            synchronized(scanned) { scanned[bookId] = result }
+            return result
+        }
+
+        fun ocrPageCount(bookId: String): Int = overrides.ocrPageCount(bookId)
+
+        fun hasOcrPage(
+            bookId: String,
+            page: Int,
+        ): Boolean = overrides.hasOcrPage(bookId, page)
+
+        /** Saves OCR text (paragraphs separated by blank lines) for one page. */
+        fun saveOcrPage(
+            bookId: String,
+            page: Int,
+            text: String,
+        ) {
+            val nl = LINE_BREAK
+            val formatted =
+                text
+                    .split(Regex("""\n\s*\n"""))
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .joinToString("") { para -> para + nl + PdfTextCleaner.PARAGRAPH_END + nl }
+            overrides.writeOcrPage(bookId, page, formatted)
+        }
+
+        /** Drops OCR results so every page is recognised again. */
+        fun clearOcr(bookId: String) = overrides.clearOcr(bookId)
+
+        fun hasEdit(
+            bookId: String,
+            chapter: Int,
+        ): Boolean = overrides.edit(bookId, chapter) != null
+
+        /** Replaces a chapter's text with the user's correction (one paragraph per line). */
+        suspend fun saveEdit(
+            bookId: String,
+            chapter: Int,
+            text: String,
+        ) = withContext(io) {
+            val clean =
+                text
+                    .lineSequence()
+                    .map(UnicodeNormalizer::normalize)
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .joinToString(LINE_BREAK)
+            overrides.writeEdit(bookId, chapter, clean)
+            _textChanged.tryEmit(bookId)
+        }
+
+        /** Goes back to the extracted (or OCR) text of a chapter. */
+        suspend fun revertEdit(
+            bookId: String,
+            chapter: Int,
+        ) = withContext(io) {
+            overrides.deleteEdit(bookId, chapter)
+            _textChanged.tryEmit(bookId)
+        }
+
+        /** Forgets cached chapter text (after OCR) and extracts it again in the background. */
+        fun textSourcesChanged(bookId: String) {
+            synchronized(preparing) { preparing.remove(bookId)?.cancel() }
+            textStore.delete(bookId)
+            _textChanged.tryEmit(bookId)
+            prepare(bookId)
         }
 
         /** Caller must hold [sessionMutex]. */
@@ -257,6 +382,7 @@ class LibraryRepository
                 sessionMutex.withLock { sessions.remove(id)?.close() }
                 bookDao.delete(id)
                 textStore.delete(id)
+                overrides.delete(id)
                 File(booksDir, book.fileName).delete()
                 book.coverFileName?.let { File(coversDir, it).delete() }
             }
@@ -358,6 +484,8 @@ class LibraryRepository
         private companion object {
             const val MAX_EXCERPT = 200
             const val MAX_OPEN_BOOKS = 2
+            const val SCAN_SAMPLE_PAGES = 8
+            const val MIN_LAYER_LETTERS = 20
             val LINE_BREAK: String = Char(10).toString()
         }
     }

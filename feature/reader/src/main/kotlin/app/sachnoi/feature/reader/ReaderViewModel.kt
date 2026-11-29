@@ -15,6 +15,9 @@ import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.data.SentenceRepository
+import app.sachnoi.core.data.ocr.Ocr
+import app.sachnoi.core.data.ocr.OcrStatus
+import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.Bookmark
 import app.sachnoi.core.model.ReaderPrefs
 import app.sachnoi.core.model.ReadingPosition
@@ -30,6 +33,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
@@ -58,6 +62,14 @@ data class ReaderUiState(
     val prerender: PrerenderStatus? = null,
     /** False on devices that cannot store audio (no Opus encoder before Android 10). */
     val prerenderSupported: Boolean = true,
+    val isPdf: Boolean = false,
+    /** A PDF made of page images: it needs OCR before it can be read. */
+    val scanned: Boolean = false,
+    /** Pages recognised so far. */
+    val ocrPages: Int = 0,
+    val ocr: OcrStatus? = null,
+    /** The current chapter shows the user's corrected text. */
+    val chapterEdited: Boolean = false,
 )
 
 /**
@@ -117,7 +129,37 @@ class ReaderViewModel
                 Prerender.observe(context, bookId).collect { p -> _state.update { it.copy(prerender = p) } }
             }
             _state.update { it.copy(prerenderSupported = audioCache.enabled) }
+            viewModelScope.launch {
+                val pdf = repository.book(bookId)?.format == BookFormat.PDF
+                _state.update { it.copy(isPdf = pdf, ocrPages = repository.ocrPageCount(bookId)) }
+                if (!pdf) return@launch
+                launch { Ocr.observe(context, bookId).collect { o -> _state.update { it.copy(ocr = o) } } }
+                val scanned = runCatching { repository.isScanned(bookId) }.getOrDefault(false)
+                _state.update { it.copy(scanned = scanned) }
+            }
+            viewModelScope.launch {
+                // OCR progress or an edit changed the text: show it without stopping playback.
+                repository.textChanged.filter { it == bookId }.collect {
+                    sentenceRepository.invalidate(bookId)
+                    _state.update { s -> s.copy(ocrPages = repository.ocrPageCount(bookId)) }
+                    val s = _state.value
+                    loadChapter(s.chapterIndex, highlight = s.currentSentence, stopPlayback = false)
+                }
+            }
         }
+
+        /** Recognises scanned pages; [allPages] also replaces an existing (poor) text layer. */
+        fun startOcr(allPages: Boolean) = Ocr.start(context, bookId, allPages)
+
+        fun cancelOcr() = Ocr.cancel(context, bookId)
+
+        /** The current chapter's text as it is read (one paragraph per line), for editing. */
+        suspend fun chapterTextForEdit(): String = repository.chapterText(bookId, _state.value.chapterIndex)
+
+        fun saveEdit(text: String) =
+            viewModelScope.launch { repository.saveEdit(bookId, _state.value.chapterIndex, text) }
+
+        fun revertEdit() = viewModelScope.launch { repository.revertEdit(bookId, _state.value.chapterIndex) }
 
         /** Renders this chapter, or from it to the end of the book, the next time the phone charges. */
         fun prerender(wholeBook: Boolean) {
@@ -222,7 +264,8 @@ class ReaderViewModel
                         heading = chapter?.let { c -> headingOf(index, c.sentences, c.paragraphStarts) },
                         currentSentence = current,
                         loading = false,
-                        message = if (sentences.isEmpty()) NO_TEXT_MESSAGE else null,
+                        message = if (sentences.isEmpty() && !it.scanned) NO_TEXT_MESSAGE else null,
+                        chapterEdited = repository.hasEdit(bookId, index),
                     )
                 }
                 if (stopPlayback) repository.savePosition(bookId, ReadingPosition(index, current.coerceAtLeast(0)))
