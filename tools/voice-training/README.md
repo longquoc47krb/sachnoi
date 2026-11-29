@@ -34,7 +34,7 @@ Giọng tách ra thường còn chút dư âm nhạc và hơi méo ở đoạn n
 |---|---|---|
 | 1 | Cấu hình: tên giọng, số epoch, batch size | — |
 | 2 | Kiểm tra GPU, kết nối Drive | 1 phút |
-| 3 | Cài Piper train (piper1-gpl), Whisper, sherpa-onnx | 5–10 phút/phiên |
+| 3 | Cài Piper train (piper1-gpl), Whisper (Transformers), sherpa-onnx | 5–10 phút/phiên |
 | 3b | *(tuỳ chọn)* Tách giọng khỏi nhạc nền bằng Demucs → `raw-vocals/` | ~1/10 thời lượng audio |
 | 4 | Whisper chép lời, cắt câu 1–15 giây, đổi số ra chữ, kiểm tra lời | ~1/5 thời lượng audio |
 | 5 | Tải checkpoint gốc VAIS-1000 (849 MB, lưu trên Drive) | 1 lần |

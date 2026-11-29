@@ -57,7 +57,7 @@ MAX_EPOCHS = 1500  #@param {type:"integer"}
 #@markdown Batch size: 16 cho T4 (16 GB); 32 nếu GPU từ 24 GB.
 BATCH_SIZE = 16  #@param {type:"integer"}
 #@markdown Model Whisper để chép lời tự động (large-v3 chính xác nhất cho tiếng Việt):
-WHISPER_MODEL = "large-v3"  #@param ["large-v3", "medium", "small"]
+WHISPER_MODEL = "large-v3"  #@param ["large-v3", "large-v3-turbo", "medium", "small"]
 #@markdown Audio có nhạc nền / tiếng ồn: tách lấy riêng giọng nói trước khi chép lời (Demucs, bước 3b):
 TACH_NHAC_NEN = False  #@param {type:"boolean"}
 
@@ -105,7 +105,7 @@ code(r"""
 !python3 -m pip install -q -e '.[train]'
 !bash ./build_monotonic_align.sh
 !python3 setup.py -q build_ext --inplace
-!python3 -m pip install -q faster-whisper soundfile librosa onnx sherpa-onnx
+!python3 -m pip install -q soundfile librosa onnx sherpa-onnx transformers accelerate
 if TACH_NHAC_NEN:
     !python3 -m pip install -q demucs
 %cd /content
@@ -196,7 +196,7 @@ md(r"""
 ## Bước 4 — Chuẩn bị dữ liệu
 
 - Nếu `dataset/metadata.csv` **đã có**, ô này chỉ kiểm tra, không làm lại.
-- Nếu chưa có: Whisper chép lời các file trong `raw/` (hoặc `raw-vocals/` khi bật tách nhạc nền), cắt thành câu dài 1–15 giây, đổi sang 22 050 Hz mono.
+- Nếu chưa có: Whisper chép lời (lưu sau mỗi file, ngắt thì chạy lại để làm tiếp) các file trong `raw/` (hoặc `raw-vocals/` khi bật tách nhạc nền), cắt thành câu dài 1–15 giây, đổi sang 22 050 Hz mono.
 - **Sau khi chạy xong, mở `SachNoi-voice/dataset/metadata.csv` trên Drive và sửa lời sai** (giữ định dạng `ten_file.wav|Lời đọc`), rồi chạy lại ô này để kiểm tra.
 
 Số được đổi ra chữ ("1915" → "một nghìn chín trăm mười lăm") giống cách app đọc. Dòng có chữ viết tắt, ký hiệu lạ sẽ được liệt kê để bạn sửa tay.
@@ -267,32 +267,66 @@ if not os.path.isfile(CSV_PATH):
     )
     if not files:
         raise SystemExit(f"Chưa có audio trong {SOURCE_DIR}" + (" (chạy bước 3b trước)" if TACH_NHAC_NEN else ""))
-    from faster_whisper import WhisperModel
-    whisper = WhisperModel(WHISPER_MODEL, device="cuda", compute_type="float16")
-    rows, kept, dropped, idx = [], 0.0, 0.0, 0
+    # Whisper on PyTorch (Transformers): matches Colab's CUDA, unlike faster-whisper's CTranslate2 build.
+    import torch
+    from transformers import pipeline
+    asr = pipeline(
+        "automatic-speech-recognition",
+        model=f"openai/whisper-{WHISPER_MODEL}",
+        torch_dtype=torch.float16,
+        device="cuda:0",
+    )
+    # Saved file by file: a disconnect only loses the file being transcribed.
+    partial = CSV_PATH + ".partial"
+    done_list = f"{DATASET_DIR}/.done-files.txt"
+    done = set(open(done_list, encoding="utf-8").read().splitlines()) if os.path.isfile(done_list) else set()
+    idx = sum(1 for _ in open(partial, encoding="utf-8")) if os.path.isfile(partial) else 0
+    kept = dropped = 0.0
     for path in files:
+        base = os.path.basename(path)
+        if base in done:
+            continue
         audio, _ = librosa.load(path, sr=SAMPLE_RATE, mono=True)
-        # Whisper gets samples, not the path: its own decoder (PyAV) breaks with recent PyAV releases.
         audio16 = librosa.resample(audio, orig_sr=SAMPLE_RATE, target_sr=16000).astype(np.float32)
-        segments, _ = whisper.transcribe(audio16, language="vi", vad_filter=True, beam_size=5)
-        for seg in segments:
-            dur = seg.end - seg.start
-            if dur < 1.0 or dur > 15.0 or seg.avg_logprob < -0.7 or seg.no_speech_prob > 0.5:
+        result = asr(
+            {"raw": audio16, "sampling_rate": 16000},
+            chunk_length_s=30,
+            batch_size=8,
+            return_timestamps=True,
+            generate_kwargs={"language": "vi", "task": "transcribe"},
+        )
+        rows = []
+        for chunk in result["chunks"]:
+            start, end = chunk["timestamp"]
+            text = chunk["text"].strip()
+            if start is None:
+                continue
+            if end is None:
+                end = len(audio) / SAMPLE_RATE
+            dur = end - start
+            # Keep 1–15 s sentences; drop hallucinated or garbled text (far too many/few letters per second).
+            rate = len(text) / dur if dur > 0 else 0
+            if dur < 1.0 or dur > 15.0 or not text or rate > 25 or rate < 3:
                 dropped += max(dur, 0)
                 continue
-            a = audio[int(max(0, seg.start - 0.05) * SAMPLE_RATE): int((seg.end + 0.15) * SAMPLE_RATE)]
+            a = audio[int(max(0, start - 0.05) * SAMPLE_RATE): int((end + 0.15) * SAMPLE_RATE)]
             peak = float(np.max(np.abs(a))) or 1.0
             a = a / peak * 0.95
             name = f"{idx:05d}.wav"
             sf.write(f"{WAVS_DIR}/{name}", a, SAMPLE_RATE, subtype="PCM_16")
-            rows.append((name, normalize_text(seg.text)))
+            rows.append((name, normalize_text(text)))
             kept += dur
             idx += 1
-        print(f"✓ {os.path.basename(path)}: {idx} đoạn tới giờ")
-    with open(CSV_PATH, "w", encoding="utf-8", newline="") as f:
-        for name, text in rows:
-            f.write(f"{name}|{text}\n")
-    print(f"Giữ {kept / 60:.1f} phút, bỏ {dropped / 60:.1f} phút (quá ngắn/dài hoặc Whisper không chắc).")
+        with open(partial, "a", encoding="utf-8", newline="") as f:
+            for name, text in rows:
+                f.write(f"{name}|{text}\n")
+        with open(done_list, "a", encoding="utf-8") as f:
+            f.write(base + "\n")
+        print(f"✓ {base}: {len(rows)} câu (tổng {idx})", flush=True)
+    os.replace(partial, CSV_PATH)
+    if os.path.isfile(done_list):
+        os.remove(done_list)
+    print(f"Phiên này giữ {kept / 60:.1f} phút, bỏ {dropped / 60:.1f} phút (quá ngắn/dài hoặc lời không khớp).")
 
 # Check (also for hand-made datasets).
 rows, problems, seconds = [], [], 0.0
