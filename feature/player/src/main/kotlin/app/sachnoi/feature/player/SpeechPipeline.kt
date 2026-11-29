@@ -2,11 +2,14 @@ package app.sachnoi.feature.player
 
 import android.util.Log
 import app.sachnoi.audio.cache.AudioCache
+import app.sachnoi.text.normalizer.LanguageGuesser
 import app.sachnoi.text.normalizer.PauseRules
+import app.sachnoi.text.normalizer.PronunciationDictionary
 import app.sachnoi.text.normalizer.VietnameseNormalizer
 import app.sachnoi.tts.api.PcmAudio
 import app.sachnoi.tts.api.TtsEngine
 import app.sachnoi.tts.api.Voice
+import app.sachnoi.tts.system.SystemTtsEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,7 +35,7 @@ class SpeechPipeline(
     private val engines: EngineHolder,
     private val listener: Listener,
     /** What the engine should say for a displayed sentence (numbers, dates, abbreviations → words). */
-    speechText: (String) -> String = VietnameseNormalizer::normalize,
+    speechText: (text: String, voiceId: String) -> String = { text, _ -> VietnameseNormalizer.normalize(text) },
     /** Sentences heard before or pre-rendered are played from here instead of being synthesized. */
     cache: AudioCache? = null,
 ) {
@@ -65,17 +68,20 @@ class SpeechPipeline(
         voiceId: String,
         speed: Float,
         pitch: Float,
+        /** Voice for English sentences, or null to read everything with [voiceId]. */
+        englishVoiceId: String? = null,
     ) {
         stop()
         paused = false
         if (from !in sentences.indices) return
+        val voices = LanguageVoices.assign(sentences, voiceId, englishVoiceId)
         job =
             scope.launch {
                 val chunks = Channel<Pair<Int, PcmAudio?>>(PREFETCH)
                 val producer =
                     launch(Dispatchers.Default) {
                         for (i in from until sentences.size) {
-                            chunks.send(i to synthesize(i, sentences[i], voiceId, speed, pitch))
+                            chunks.send(i to synthesize(i, sentences[i], voices[i], speed, pitch))
                         }
                         chunks.close()
                     }
@@ -171,7 +177,7 @@ class SpeechPipeline(
  */
 class SentenceAudio(
     private val engines: EngineHolder,
-    private val speechText: (String) -> String,
+    private val speechText: (text: String, voiceId: String) -> String,
     private val cache: AudioCache?,
     /** Where cache writes run without holding up playback. */
     private val scope: CoroutineScope,
@@ -183,7 +189,7 @@ class SentenceAudio(
         speed: Float,
         pitch: Float,
     ): Pair<PcmAudio, Float> {
-        val spoken = speechText(text).ifBlank { text }
+        val spoken = speechText(text, voiceId).ifBlank { text }
         val engine = engines.get(voiceId)
         // Above what the engine does naturally, synthesize at its limit and time-stretch the rest.
         val engineSpeed = speed.coerceAtMost(engine.maxSpeed)
@@ -203,7 +209,7 @@ class SentenceAudio(
         pitch: Float,
     ): Boolean {
         val c = cache?.takeIf { it.enabled } ?: return false
-        val spoken = speechText(text).ifBlank { text }
+        val spoken = speechText(text, voiceId).ifBlank { text }
         val engine = engines.get(voiceId)
         val engineSpeed = speed.coerceAtMost(engine.maxSpeed)
         val key = c.key(spoken, voiceId, engineSpeed, pitch)
@@ -221,33 +227,65 @@ class EngineHolder(
     private val factory: (voiceId: String) -> TtsEngine,
     private val engineIdOf: (voiceId: String) -> String,
 ) {
-    private var engine: TtsEngine? = null
-    private var voiceId: String? = null
+    // One engine per kind (Piper, Android TTS) so English sentences can go to Android TTS between
+    // Vietnamese Piper sentences without reloading the model each time.
+    private val engines = HashMap<String, TtsEngine>()
+    private val voices = HashMap<String, String>()
     private val mutex = Mutex()
 
     suspend fun get(voiceId: String): TtsEngine =
         mutex.withLock {
-            val current = engine
-            if (current != null && this.voiceId == voiceId) return@withLock current
-            if (current != null && current.id != engineIdOf(voiceId)) {
-                current.release()
-                engine = null
+            val kind = engineIdOf(voiceId)
+            val e = engines.getOrPut(kind) { factory(voiceId) }
+            if (voices[kind] != voiceId) {
+                e.init(Voice(id = voiceId, engineId = e.id, displayName = voiceId, language = "vi-VN"))
+                voices[kind] = voiceId
             }
-            val e = engine ?: factory(voiceId).also { engine = it }
-            e.init(Voice(id = voiceId, engineId = e.id, displayName = voiceId, language = "vi-VN"))
-            this.voiceId = voiceId
             e
         }
 
     suspend fun reset() =
         mutex.withLock {
-            engine?.release()
-            engine = null
-            voiceId = null
+            engines.values.forEach { it.release() }
+            engines.clear()
+            voices.clear()
         }
 
     fun release() {
-        engine?.release()
-        engine = null
+        engines.values.forEach { it.release() }
+        engines.clear()
+        voices.clear()
+    }
+}
+
+/**
+ * What the engine is given for a sentence: the user's pronunciations, then (for Vietnamese voices)
+ * the Vietnamese normalizer. English voices get the text as written: they read numbers themselves.
+ */
+object SpeechText {
+    fun of(dictionary: () -> PronunciationDictionary): (String, String) -> String =
+        { text, voiceId ->
+            val t = dictionary().apply(text)
+            if (SystemTtsEngine.isEnglish(voiceId)) t else VietnameseNormalizer.normalize(t)
+        }
+}
+
+/** Which voice reads each sentence: English sentences go to [english] when it is set. */
+object LanguageVoices {
+    fun assign(
+        sentences: List<String>,
+        primary: String,
+        english: String?,
+    ): List<String> {
+        if (english == null) return List(sentences.size) { primary }
+        return LanguageGuesser.assign(sentences).map {
+            if (it ==
+                LanguageGuesser.Language.ENGLISH
+            ) {
+                english
+            } else {
+                primary
+            }
+        }
     }
 }

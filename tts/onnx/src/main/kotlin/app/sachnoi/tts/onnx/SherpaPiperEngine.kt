@@ -134,17 +134,21 @@ class SherpaPiperEngine(
 
     /** The phonemizer writes tones as digits; models whose token set lacks them would drop the tones. */
     private fun compatible(dir: File): Boolean =
-        File(dir, "tokens.txt")
-            .takeIf { it.isFile }
-            ?.readLines()
-            ?.map { it.substringBeforeLast(' ') }
-            ?.containsAll(listOf("2", "4", "5", "6")) == true
+        File(dir, "tokens.txt").takeIf { it.isFile }?.readLines()?.let(::isCompatibleTokens) == true
 
     companion object {
         const val ID = "sherpa-piper"
 
         /** Voice ids of this engine start with this, so the player can pick the engine from the id. */
         const val VOICE_PREFIX = "piper:"
+
+        /**
+         * True when a voice's `tokens.txt` has the tone digits our phonemizer writes (models trained
+         * on espeak-ng `vi` phonemes, like vi_VN-vais1000); other token sets would lose the tones.
+         */
+        fun isCompatibleTokens(lines: List<String>): Boolean =
+            lines.map { it.substringBeforeLast(' ') }.containsAll(listOf("2", "4", "5", "6"))
+
         private const val MAX_MODEL_SPEED = 2f
     }
 }

@@ -21,7 +21,6 @@ import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.SentenceRepository
-import app.sachnoi.text.normalizer.VietnameseNormalizer
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -156,13 +155,19 @@ class PrerenderWorker(
                 val audio =
                     SentenceAudio(
                         engines,
-                        speechText = { VietnameseNormalizer.normalize(dictionary.apply(it)) },
+                        speechText = SpeechText.of { dictionary },
                         cache = cache,
                         scope = this,
                     )
                 val chapters = to - from + 1
                 for (chapter in from..to) {
                     val sentences = deps.sentences().sentences(bookId, chapter)
+                    val voices =
+                        LanguageVoices.assign(
+                            sentences,
+                            prefs.voiceId,
+                            prefs.englishVoiceId.takeIf { prefs.autoLanguage },
+                        )
                     sentences.forEachIndexed { i, sentence ->
                         if (isStopped) return@coroutineScope Result.success()
                         if (cache.isNearlyFull()) {
@@ -171,7 +176,7 @@ class PrerenderWorker(
                         }
                         try {
                             withTimeout(SENTENCE_TIMEOUT_MS) {
-                                audio.prerender(sentence, prefs.voiceId, prefs.speed, prefs.pitch)
+                                audio.prerender(sentence, voices[i], prefs.speed, prefs.pitch)
                             }
                         } catch (e: TimeoutCancellationException) {
                             Log.w(TAG, "sentence $chapter/$i timed out", e)

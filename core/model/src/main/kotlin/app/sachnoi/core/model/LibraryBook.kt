@@ -36,6 +36,10 @@ data class PlaybackPrefs(
     val speed: Float = 1f,
     /** 0.5–2.0. */
     val pitch: Float = 1f,
+    /** Read English sentences with [englishVoiceId] instead of the Vietnamese voice. */
+    val autoLanguage: Boolean = true,
+    /** Android TTS English voice ("en:<name>", or "en:default" for the engine's best). */
+    val englishVoiceId: String = "en:default",
 )
 
 enum class ReaderTheme { SYSTEM, LIGHT, DARK, SEPIA }

@@ -28,7 +28,25 @@ class SystemTtsEngine(
     override suspend fun init(voice: Voice) =
         mutex.withLock {
             ensureInit()
-            tts.selectVoice(voice.id.takeIf { it != DEFAULT_VOICE_ID })
+            if (isEnglish(voice.id)) {
+                tts.selectEnglishVoice(voice.id.removePrefix(ENGLISH_PREFIX).takeIf { it != DEFAULT_VOICE_ID })
+            } else {
+                tts.selectVoice(voice.id.takeIf { it != DEFAULT_VOICE_ID })
+            }
+        }
+
+    /** Offline English voices of the system engine, for reading English passages. */
+    suspend fun englishVoices(): List<Voice> =
+        mutex.withLock {
+            ensureInit()
+            tts.englishVoiceNames().map { name ->
+                Voice(
+                    id = ENGLISH_PREFIX + name,
+                    engineId = ID,
+                    displayName = englishDisplayName(name),
+                    language = "en",
+                )
+            }
         }
 
     override suspend fun synthesize(
@@ -75,6 +93,27 @@ class SystemTtsEngine(
 
         /** Let the engine pick its best offline Vietnamese voice. */
         const val DEFAULT_VOICE_ID = "default"
+
+        /** English voices of the system engine: "en:<voice name>", or [ENGLISH_DEFAULT]. */
+        const val ENGLISH_PREFIX = "en:"
+        const val ENGLISH_DEFAULT = ENGLISH_PREFIX + DEFAULT_VOICE_ID
+
+        fun isEnglish(voiceId: String): Boolean = voiceId.startsWith(ENGLISH_PREFIX)
+
+        /** "en-us-x-iol-local" → "Tiếng Anh (Mỹ) · iol". */
+        fun englishDisplayName(voiceName: String): String {
+            val lower = voiceName.lowercase()
+            val region =
+                when {
+                    lower.startsWith("en-us") -> "Mỹ"
+                    lower.startsWith("en-gb") -> "Anh"
+                    lower.startsWith("en-au") -> "Úc"
+                    lower.startsWith("en-in") -> "Ấn Độ"
+                    else -> lower.substringAfter("en-").substringBefore("-").uppercase()
+                }
+            val code = lower.substringAfter("-x-", "").substringBefore("-")
+            return "Tiếng Anh ($region)" + if (code.isNotEmpty()) " · $code" else ""
+        }
 
         /** "vi-vn-x-vid-local" → "Giọng vid (offline)". */
         fun displayName(voiceName: String): String {

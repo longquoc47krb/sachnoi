@@ -55,9 +55,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -225,6 +227,10 @@ fun ReaderScreen(
     }
     if (editing) EditChapterDialog(state, viewModel, onClose = { editing = false })
 }
+
+/** The sentence being read stays between this margin from the top and this fraction of the screen. */
+private const val FOLLOW_MARGIN_DP = 48
+private const val FOLLOW_BOTTOM_FRACTION = 0.75f
 
 private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER, OCR }
 
@@ -506,18 +512,33 @@ private fun ChapterText(
             remember(state.currentSentence, starts) {
                 if (state.currentSentence < 0) -1 else starts.indexOfLast { it <= state.currentSentence }
             }
-        LaunchedEffect(currentParagraph, state.chapterIndex) {
-            if (currentParagraph < 0) return@LaunchedEffect
+        // Text layout of each visible paragraph, to find the line of the sentence being read.
+        val layouts = remember(state.chapterIndex) { HashMap<Int, TextLayoutResult>() }
+        val density = LocalDensity.current
+        // Follow the sentence being read, not just its paragraph: a paragraph can be taller than
+        // the screen (PDF, OCR), and the reader must turn the "page" inside it.
+        LaunchedEffect(state.currentSentence, state.chapterIndex) {
+            if (currentParagraph < 0 || listState.isScrollInProgress) return@LaunchedEffect
             val target = currentParagraph + itemOffset
-            val visible = listState.layoutInfo.visibleItemsInfo.map { it.index }
-            val fullyVisible = visible.drop(1).dropLast(1)
-            if (target !in fullyVisible) {
-                if (state.isPlaying ||
-                    visible.isEmpty()
-                ) {
-                    listState.animateScrollToItem(target)
+            val info = listState.layoutInfo
+            val viewport = info.viewportEndOffset - info.viewportStartOffset
+            val start = starts[currentParagraph]
+            val charOffset = (start until state.currentSentence).sumOf { state.sentences[it].length + 1 }
+            val lineTop =
+                layouts[currentParagraph]?.let { l ->
+                    val textOffset = charOffset.coerceIn(0, (l.layoutInput.text.length - 1).coerceAtLeast(0))
+                    l.getLineTop(l.getLineForOffset(textOffset)).toInt()
+                } ?: 0
+            val item = info.visibleItemsInfo.firstOrNull { it.index == target }
+            val onScreen = item?.let { it.offset + lineTop }
+            val margin = with(density) { FOLLOW_MARGIN_DP.dp.roundToPx() }
+            val visible = onScreen != null && onScreen >= 0 && onScreen <= viewport * FOLLOW_BOTTOM_FRACTION
+            if (!visible) {
+                val scrollOffset = (lineTop - margin).coerceAtLeast(0)
+                if (state.isPlaying && item != null) {
+                    listState.animateScrollToItem(target, scrollOffset)
                 } else {
-                    listState.scrollToItem(target)
+                    listState.scrollToItem(target, scrollOffset)
                 }
             }
         }
@@ -575,6 +596,7 @@ private fun ChapterText(
                 val isHeading = p == 0 && heading?.fromContent == true
                 Text(
                     paragraph,
+                    onTextLayout = { layouts[p] = it },
                     style = if (isHeading) headingStyle else bodyStyle,
                     modifier =
                         Modifier

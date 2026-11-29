@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -92,6 +93,9 @@ fun SettingsScreen(
         )
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        EnglishSection(state, viewModel)
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
         PronunciationSection(state, viewModel)
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -138,6 +142,55 @@ private fun CacheSection(
 private const val GB = 1024 * AudioCache.MB
 
 private fun mb(bytes: Long) = "%.0f MB".format(bytes / AudioCache.MB.toDouble())
+
+@Composable
+private fun EnglishSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text("Đoạn tiếng Anh", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Tự nhận câu tiếng Anh trong sách và đọc bằng giọng tiếng Anh của Android.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Switch(checked = state.prefs.autoLanguage, onCheckedChange = viewModel::setAutoLanguage)
+    }
+    if (!state.prefs.autoLanguage) return
+    val options =
+        listOf(SystemTtsEngine.ENGLISH_DEFAULT to "Tự chọn giọng tiếng Anh") +
+            state.englishVoices.map { it.id to it.displayName }
+    if (state.englishVoices.isEmpty() && !state.loadingVoices) {
+        Text(
+            "Máy chưa có giọng tiếng Anh offline: cài trong Cài đặt › Chuyển văn bản sang lời nói.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    options.take(MAX_ENGLISH_OPTIONS).forEach { (id, label) ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .selectable(
+                        selected = state.prefs.englishVoiceId == id,
+                        onClick = { viewModel.selectEnglishVoice(id) },
+                    ),
+        ) {
+            RadioButton(selected = state.prefs.englishVoiceId == id, onClick = { viewModel.selectEnglishVoice(id) })
+            Text(label)
+        }
+    }
+    OutlinedButton(
+        onClick = viewModel::previewEnglish,
+        enabled = !state.previewing,
+    ) { Text("Nghe thử giọng tiếng Anh") }
+}
+
+private const val MAX_ENGLISH_OPTIONS = 12
 
 @Composable
 private fun PronunciationSection(

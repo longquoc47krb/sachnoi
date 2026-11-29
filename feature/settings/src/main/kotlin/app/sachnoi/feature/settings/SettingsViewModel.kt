@@ -33,6 +33,8 @@ data class SettingsUiState(
     val pronunciations: List<Pronunciation> = emptyList(),
     val cache: AudioCache.Usage? = null,
     val cacheSupported: Boolean = true,
+    /** Offline English voices of Android TTS, for English passages. */
+    val englishVoices: List<Voice> = emptyList(),
 )
 
 @HiltViewModel
@@ -67,9 +69,11 @@ class SettingsViewModel
                 // Neural (Piper) voices first: they sound more natural; Android TTS is the fallback.
                 val piper = runCatching { piperEngine.availableVoices() }.getOrDefault(emptyList())
                 val voices = runCatching { piper + systemEngine.availableVoices() }
+                val english = runCatching { systemEngine.englishVoices() }.getOrDefault(emptyList())
                 _state.update {
                     it.copy(
                         voices = voices.getOrDefault(emptyList()),
+                        englishVoices = english,
                         loadingVoices = false,
                         message =
                             when {
@@ -90,10 +94,19 @@ class SettingsViewModel
 
         fun previewVoice() = speak(SAMPLE)
 
-        /** Reads [text] with the current voice, speed, pitch and pronunciation dictionary. */
-        fun speak(text: String) {
+        fun setAutoLanguage(enabled: Boolean) = viewModelScope.launch { settings.setAutoLanguage(enabled) }
+
+        fun selectEnglishVoice(id: String) = viewModelScope.launch { settings.setEnglishVoice(id) }
+
+        fun previewEnglish() = speak(VoicePreview.ENGLISH_SAMPLE, voiceId = _state.value.prefs.englishVoiceId)
+
+        /** Reads [text] with the current voice (or [voiceId]), speed, pitch and pronunciation dictionary. */
+        fun speak(
+            text: String,
+            voiceId: String? = null,
+        ) {
             preview?.cancel()
-            val p = _state.value.prefs
+            val p = _state.value.prefs.let { if (voiceId != null) it.copy(voiceId = voiceId) else it }
             preview =
                 viewModelScope.launch {
                     _state.update { it.copy(previewing = true) }

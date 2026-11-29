@@ -3,6 +3,7 @@ package app.sachnoi.core.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -30,6 +31,8 @@ class PlaybackSettingsRepository
                         voiceId = p[VOICE] ?: PlaybackPrefs().voiceId,
                         speed = (p[SPEED] ?: 1f).coerceIn(MIN_SPEED, MAX_SPEED),
                         pitch = (p[PITCH] ?: 1f).coerceIn(MIN_PITCH, MAX_PITCH),
+                        autoLanguage = p[AUTO_LANGUAGE] ?: PlaybackPrefs().autoLanguage,
+                        englishVoiceId = p[ENGLISH_VOICE] ?: PlaybackPrefs().englishVoiceId,
                     )
                 }.distinctUntilChanged()
 
@@ -39,6 +42,14 @@ class PlaybackSettingsRepository
 
         suspend fun setSpeed(speed: Float) {
             context.playbackStore.edit { it[SPEED] = speed.coerceIn(MIN_SPEED, MAX_SPEED) }
+        }
+
+        suspend fun setAutoLanguage(enabled: Boolean) {
+            context.playbackStore.edit { it[AUTO_LANGUAGE] = enabled }
+        }
+
+        suspend fun setEnglishVoice(voiceId: String) {
+            context.playbackStore.edit { it[ENGLISH_VOICE] = voiceId }
         }
 
         suspend fun setPitch(pitch: Float) {
@@ -55,5 +66,7 @@ class PlaybackSettingsRepository
             private val VOICE = stringPreferencesKey("voice")
             private val SPEED = floatPreferencesKey("speed")
             private val PITCH = floatPreferencesKey("pitch")
+            private val AUTO_LANGUAGE = booleanPreferencesKey("auto_language")
+            private val ENGLISH_VOICE = stringPreferencesKey("english_voice")
         }
     }

@@ -22,9 +22,9 @@ Mở được hầu hết sách người dùng có, và có nhiều giọng đ�
 - [x] Cho người dùng xem và sửa text đã trích hoặc OCR.
 
 ### Tuần 6 — Thêm giọng
-- [ ] Thêm giọng nam/nữ, giọng miền (nếu có model đúng license), giọng tiếng Anh.
-- [ ] Nhận diện ngôn ngữ từng đoạn (ML Kit Language ID), tự đổi sang giọng phù hợp.
-- [ ] (Tuỳ chọn) Google Play Billing: mua một lần để mở khoá giọng hoặc tính năng nâng cao.
+- [x] Thêm giọng nam/nữ, giọng miền (nếu có model đúng license), giọng tiếng Anh. _(Tiếng Anh: giọng offline của Android TTS. Giọng Việt: chỉ vi_VN-vais1000 khớp bộ âm vị; các model vi khác (vivos, 25hours) khác bộ âm vị và không dùng thương mại được, nên thay vào đó có **thêm giọng từ file .zip** cho giọng tự train.)_
+- [x] Nhận diện ngôn ngữ từng đoạn (ML Kit Language ID), tự đổi sang giọng phù hợp. _(`LanguageGuesser` tự viết thay ML Kit: Việt/Anh theo chữ cái đặc trưng tiếng Việt và từ chức năng tiếng Anh, theo câu, câu mơ hồ theo câu trước.)_
+- [ ] (Tuỳ chọn, bỏ qua) Google Play Billing: mua một lần để mở khoá giọng hoặc tính năng nâng cao.
 
 ### Chạy song song — Chuẩn bị giọng riêng
 - [ ] Tìm và ký hợp đồng với người đọc, hoặc mua dataset có license thương mại.

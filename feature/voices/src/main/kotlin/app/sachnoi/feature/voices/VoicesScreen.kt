@@ -1,9 +1,12 @@
 package app.sachnoi.feature.voices
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,6 +41,10 @@ fun VoicesScreen(
     viewModel: VoicesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val pickZip =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let(viewModel::importVoice)
+        }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -48,6 +56,9 @@ fun VoicesScreen(
             NeuralVoiceCard(status, state, viewModel)
         }
         SystemVoiceCard(state, viewModel)
+        UserVoices(state, viewModel, onImport = {
+            pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+        })
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         TextButton(onClick = onOpenLab) { Text("Công cụ đo hiệu năng giọng (thử nghiệm)") }
     }
@@ -202,6 +213,35 @@ private fun SystemVoiceCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun UserVoices(
+    state: VoicesUiState,
+    viewModel: VoicesViewModel,
+    onImport: () -> Unit,
+) {
+    Text("Giọng bạn đã thêm", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Giọng Piper tự train hoặc tải về, đóng gói .zip gồm file .onnx (xuất cho sherpa-onnx) và tokens.txt. " +
+            "Giọng phải train tiếp từ vi_VN-vais1000 (cùng bộ âm vị) thì mới đọc đúng thanh điệu.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    state.userVoices.forEach { (id, name) ->
+        val inUse = state.currentVoiceId == id
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(if (inUse) "✓ $name" else name, modifier = Modifier.weight(1f))
+            TextButton(onClick = { viewModel.preview(id) }, enabled = state.previewing == null) { Text("Nghe") }
+            if (!inUse) TextButton(onClick = { viewModel.use(id) }) { Text("Dùng") }
+            TextButton(onClick = { viewModel.deleteUserVoice(id) }) { Text("Xoá") }
+        }
+    }
+    if (state.importing) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text("Đang kiểm tra và cài giọng…", style = MaterialTheme.typography.bodySmall)
+    } else {
+        OutlinedButton(onClick = onImport) { Text("Thêm giọng từ file (.zip)") }
     }
 }
 

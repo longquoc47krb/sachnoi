@@ -142,6 +142,33 @@ class SystemTts(
         if (chosen != null) engine.voice = chosen
     }
 
+    /** Installed offline English voices, American first, then British and others. */
+    fun englishVoiceNames(): List<String> = offlineVoices("en").map { it.name }
+
+    /** Uses the English voice called [name], or the best offline English voice (en-US first). */
+    fun selectEnglishVoice(name: String?) {
+        val engine = tts ?: return
+        val voices = offlineVoices("en")
+        val chosen = voices.firstOrNull { it.name == name } ?: voices.firstOrNull()
+        if (chosen != null) {
+            engine.voice = chosen
+        } else {
+            engine.language = Locale.US
+        }
+    }
+
+    private fun offlineVoices(language: String): List<android.speech.tts.Voice> =
+        runCatching { tts?.voices.orEmpty() }
+            .getOrDefault(emptySet())
+            .filter { it.locale.language == language && !it.isNetworkConnectionRequired }
+            .filter { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
+            .sortedWith(
+                compareByDescending<android.speech.tts.Voice> { it.locale.country == "US" }
+                    .thenByDescending { it.locale.country == "GB" }
+                    .thenByDescending { it.name.endsWith("-local") }
+                    .thenBy { it.name },
+            )
+
     /**
      * Synthesizes [text] into a WAV [file] without playing it. Returns false on engine error.
      * Calls must not overlap; the caller serialises them.

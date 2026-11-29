@@ -25,7 +25,6 @@ import app.sachnoi.core.data.SentenceRepository
 import app.sachnoi.core.model.PlaybackPrefs
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.text.normalizer.PronunciationDictionary
-import app.sachnoi.text.normalizer.VietnameseNormalizer
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -65,7 +64,7 @@ class TtsPlayer(
             scope,
             engines,
             PipelineListener(),
-            speechText = { text -> VietnameseNormalizer.normalize(dictionary.apply(text)) },
+            speechText = SpeechText.of { dictionary },
             cache = cache,
         )
     private val audioManager = context.getSystemService(AudioManager::class.java)
@@ -309,7 +308,14 @@ class TtsPlayer(
                     ?.toString()
                     .orEmpty()
             }
-        pipeline.start(texts, index, prefs.voiceId, prefs.speed, prefs.pitch)
+        pipeline.start(
+            texts,
+            index,
+            prefs.voiceId,
+            prefs.speed,
+            prefs.pitch,
+            englishVoiceId = prefs.englishVoiceId.takeIf { prefs.autoLanguage },
+        )
     }
 
     private inner class PipelineListener : SpeechPipeline.Listener {
