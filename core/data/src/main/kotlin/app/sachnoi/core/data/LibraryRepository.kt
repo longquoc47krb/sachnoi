@@ -11,12 +11,15 @@ import app.sachnoi.core.database.BookEntity
 import app.sachnoi.core.database.BookWithPosition
 import app.sachnoi.core.database.BookmarkEntity
 import app.sachnoi.core.database.ChapterEntity
+import app.sachnoi.core.database.ReadingCheckpointEntity
 import app.sachnoi.core.database.ReadingDao
 import app.sachnoi.core.database.ReadingPositionEntity
 import app.sachnoi.core.database.TocEntryEntity
 import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.Bookmark
+import app.sachnoi.core.model.CheckpointReason
 import app.sachnoi.core.model.LibraryBook
+import app.sachnoi.core.model.ReadingCheckpoint
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.core.model.TocEntry
 import app.sachnoi.parser.api.PagedBook
@@ -27,6 +30,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -394,8 +398,69 @@ class LibraryRepository
             ReadingPositionEntity(bookId, position.chapterIndex, position.sentenceIndex, System.currentTimeMillis()),
         )
 
+        /**
+         * Saves the position on the app scope: callers that are being torn down (the player when the
+         * service stops, a screen being left) cannot cancel the write half way.
+         */
+        fun savePositionDetached(
+            bookId: String,
+            position: ReadingPosition,
+        ) {
+            appScope.launch(io + NonCancellable) { savePosition(bookId, position) }
+        }
+
         suspend fun position(bookId: String): ReadingPosition? =
             readingDao.position(bookId)?.let { ReadingPosition(it.chapterIndex, it.sentenceIndex) }
+
+        /**
+         * Records a point of the reading history. The same spot twice in a row is recorded once;
+         * only the newest [MAX_CHECKPOINTS] of a book are kept.
+         */
+        fun checkpoint(
+            bookId: String,
+            position: ReadingPosition,
+            excerpt: String,
+            reason: CheckpointReason,
+        ) {
+            appScope.launch(io + NonCancellable) {
+                val last = readingDao.latestCheckpoint(bookId)
+                if (last != null &&
+                    last.chapterIndex == position.chapterIndex &&
+                    last.sentenceIndex == position.sentenceIndex
+                ) {
+                    return@launch
+                }
+                readingDao.addCheckpoint(
+                    ReadingCheckpointEntity(
+                        bookId = bookId,
+                        chapterIndex = position.chapterIndex,
+                        sentenceIndex = position.sentenceIndex,
+                        excerpt = excerpt.take(MAX_EXCERPT),
+                        reason = reason.name,
+                        createdAtMillis = System.currentTimeMillis(),
+                    ),
+                )
+                readingDao.pruneCheckpoints(bookId, MAX_CHECKPOINTS)
+            }
+        }
+
+        fun observeCheckpoints(bookId: String): Flow<List<ReadingCheckpoint>> =
+            readingDao.observeCheckpoints(bookId).map { rows ->
+                rows.map {
+                    ReadingCheckpoint(
+                        id = it.id,
+                        position = ReadingPosition(it.chapterIndex, it.sentenceIndex),
+                        excerpt = it.excerpt,
+                        reason =
+                            runCatching {
+                                CheckpointReason.valueOf(
+                                    it.reason,
+                                )
+                            }.getOrDefault(CheckpointReason.PAUSE),
+                        createdAtMillis = it.createdAtMillis,
+                    )
+                }
+            }
 
         fun observeBookmarks(bookId: String): Flow<List<Bookmark>> =
             readingDao.observeBookmarks(bookId).map { rows ->
@@ -483,6 +548,7 @@ class LibraryRepository
 
         private companion object {
             const val MAX_EXCERPT = 200
+            const val MAX_CHECKPOINTS = 60
             const val MAX_OPEN_BOOKS = 2
             const val SCAN_SAMPLE_PAGES = 8
             const val MIN_LAYER_LETTERS = 20

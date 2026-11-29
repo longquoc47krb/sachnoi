@@ -26,6 +26,38 @@ data class Bookmark(
     val createdAtMillis: Long,
 )
 
+/** A point in a book's reading history, saved automatically so a lost place can be found again. */
+data class ReadingCheckpoint(
+    val id: Long,
+    val position: ReadingPosition,
+    val excerpt: String,
+    val reason: CheckpointReason,
+    val createdAtMillis: Long,
+)
+
+enum class CheckpointReason {
+    /** Listening paused (button, headphones, call). */
+    PAUSE,
+
+    /** Listening moved on to a new chapter. */
+    CHAPTER,
+
+    /** Every few minutes while listening. */
+    PERIODIC,
+
+    /** The sleep timer stopped listening. */
+    SLEEP,
+
+    /** Listening stopped (service closed). */
+    STOP,
+
+    /** The reader screen was left. */
+    LEAVE,
+
+    /** Where the reader was just before jumping elsewhere (TOC, bookmark, chapter button). */
+    BEFORE_JUMP,
+}
+
 enum class LibrarySort { RECENT, TITLE, AUTHOR, ADDED }
 
 /** Reading voice and prosody chosen by the user. */

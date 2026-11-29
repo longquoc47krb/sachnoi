@@ -22,6 +22,7 @@ import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.SentenceRepository
+import app.sachnoi.core.model.CheckpointReason
 import app.sachnoi.core.model.PlaybackPrefs
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.text.normalizer.PronunciationDictionary
@@ -113,6 +114,7 @@ class TtsPlayer(
     }
 
     private fun sleepNow() {
+        if (playWhenReady) checkpoint(CheckpointReason.SLEEP)
         if (playWhenReady) pause(Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
         setSleepTimer(SleepTimer.OFF)
         invalidateState()
@@ -263,6 +265,9 @@ class TtsPlayer(
     }
 
     override fun handleRelease(): ListenableFuture<*> {
+        lastSaved = null
+        savePosition()
+        checkpoint(CheckpointReason.STOP)
         pipeline.stop()
         abandonFocus()
         unregisterNoisy()
@@ -297,6 +302,7 @@ class TtsPlayer(
         reason: Int,
         keepFocus: Boolean = false,
     ) {
+        if (playWhenReady) checkpoint(CheckpointReason.PAUSE)
         playWhenReady = false
         playWhenReadyReason = reason
         pipeline.pause()
@@ -333,6 +339,11 @@ class TtsPlayer(
             this@TtsPlayer.index = index
             invalidateState()
             savePosition()
+            val now = System.currentTimeMillis()
+            if (now - lastPeriodicCheckpoint >= PERIODIC_CHECKPOINT_MS) {
+                lastPeriodicCheckpoint = now
+                checkpoint(CheckpointReason.PERIODIC)
+            }
         }
 
         override fun onFinished() {
@@ -381,6 +392,7 @@ class TtsPlayer(
                         if (autoPlay && playWhenReady) startPipeline() else pipeline.stop()
                         invalidateState()
                         savePosition()
+                        checkpoint(CheckpointReason.CHAPTER)
                         return@launch
                     }
                     next++
@@ -398,7 +410,24 @@ class TtsPlayer(
         val id = SentenceId.parse(items.getOrNull(index)?.mediaId) ?: return
         if (id == lastSaved) return
         lastSaved = id
-        scope.launch { library.savePosition(id.bookId, ReadingPosition(id.chapter, id.sentence)) }
+        // App scope: a write started here must finish even if the service is going away.
+        library.savePositionDetached(id.bookId, ReadingPosition(id.chapter, id.sentence))
+    }
+
+    private var lastPeriodicCheckpoint = System.currentTimeMillis()
+
+    /** Adds the sentence being read to the book's reading history. */
+    private fun checkpoint(reason: CheckpointReason) {
+        val item = items.getOrNull(index) ?: return
+        val id = SentenceId.parse(item.mediaId) ?: return
+        library.checkpoint(
+            id.bookId,
+            ReadingPosition(id.chapter, id.sentence),
+            item.mediaMetadata.title
+                ?.toString()
+                .orEmpty(),
+            reason,
+        )
     }
 
     // ---------------------------------------------------------------- audio focus & noisy
@@ -484,6 +513,7 @@ class TtsPlayer(
     }
 
     private companion object {
+        const val PERIODIC_CHECKPOINT_MS = 5 * 60_000L
         const val TAG = "TtsPlayer"
         const val WAKE_LOCK_TIMEOUT_MS = 3 * 60 * 60 * 1000L
         const val MINUTE_MS = 60_000L

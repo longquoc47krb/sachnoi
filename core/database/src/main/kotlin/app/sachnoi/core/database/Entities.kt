@@ -80,6 +80,23 @@ data class BookmarkEntity(
     val createdAtMillis: Long,
 )
 
+/** Automatic reading history (see [app.sachnoi.core.model.ReadingCheckpoint]); a few dozen per book. */
+@Entity(
+    tableName = "reading_checkpoints",
+    foreignKeys = [ForeignKey(BookEntity::class, ["id"], ["bookId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("bookId", "createdAtMillis")],
+)
+data class ReadingCheckpointEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookId: String,
+    val chapterIndex: Int,
+    val sentenceIndex: Int,
+    val excerpt: String,
+    /** [app.sachnoi.core.model.CheckpointReason] name. */
+    val reason: String,
+    val createdAtMillis: Long,
+)
+
 /** A user pronunciation: [term] as written in books is read as [spoken]. */
 @Entity(
     tableName = "pronunciations",

@@ -92,6 +92,25 @@ interface ReadingDao {
 
     @Query("SELECT * FROM bookmarks WHERE bookId = :bookId ORDER BY chapterIndex, sentenceIndex")
     fun observeBookmarks(bookId: String): Flow<List<BookmarkEntity>>
+
+    @Insert
+    suspend fun addCheckpoint(checkpoint: ReadingCheckpointEntity): Long
+
+    @Query("SELECT * FROM reading_checkpoints WHERE bookId = :bookId ORDER BY createdAtMillis DESC, id DESC LIMIT 1")
+    suspend fun latestCheckpoint(bookId: String): ReadingCheckpointEntity?
+
+    @Query("SELECT * FROM reading_checkpoints WHERE bookId = :bookId ORDER BY createdAtMillis DESC, id DESC")
+    fun observeCheckpoints(bookId: String): Flow<List<ReadingCheckpointEntity>>
+
+    /** Keeps the newest [keep] checkpoints of a book. */
+    @Query(
+        "DELETE FROM reading_checkpoints WHERE bookId = :bookId AND id NOT IN " +
+            "(SELECT id FROM reading_checkpoints WHERE bookId = :bookId ORDER BY createdAtMillis DESC, id DESC LIMIT :keep)",
+    )
+    suspend fun pruneCheckpoints(
+        bookId: String,
+        keep: Int,
+    )
 }
 
 @Dao

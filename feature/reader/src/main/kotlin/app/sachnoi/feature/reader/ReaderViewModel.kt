@@ -19,7 +19,9 @@ import app.sachnoi.core.data.ocr.Ocr
 import app.sachnoi.core.data.ocr.OcrStatus
 import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.Bookmark
+import app.sachnoi.core.model.CheckpointReason
 import app.sachnoi.core.model.ReaderPrefs
+import app.sachnoi.core.model.ReadingCheckpoint
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.core.model.TocEntry
 import app.sachnoi.feature.player.ChapterQueue
@@ -34,7 +36,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,7 +43,6 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
@@ -64,6 +64,8 @@ data class ReaderUiState(
     /** The book's own table of contents (may be nested); falls back to chapter titles when empty. */
     val toc: List<TocEntry> = emptyList(),
     val bookmarks: List<Bookmark> = emptyList(),
+    /** Automatic reading history, newest first. */
+    val checkpoints: List<ReadingCheckpoint> = emptyList(),
     val sleep: SleepTimer.State = SleepTimer.State(),
     /** Pre-rendering requested for this book, or null. */
     val prerender: PrerenderStatus? = null,
@@ -145,6 +147,9 @@ class ReaderViewModel
                 repository.observeBookmarks(bookId).collect { b ->
                     _state.update { it.copy(bookmarks = b) }
                 }
+            }
+            viewModelScope.launch {
+                repository.observeCheckpoints(bookId).collect { c -> _state.update { it.copy(checkpoints = c) } }
             }
             viewModelScope.launch { connect() }
             viewModelScope.launch {
@@ -275,12 +280,23 @@ class ReaderViewModel
 
         /** Leaving the reader: remember where the reader was looking, unless the player is reading this book. */
         fun onLeave() {
-            val sentence = viewedSentence ?: return
             if (!restored || playingThisBook()) return
-            val chapter = _state.value.chapterIndex
-            viewModelScope.launch {
-                withContext(NonCancellable) { repository.savePosition(bookId, ReadingPosition(chapter, sentence)) }
-            }
+            val here = currentSpot() ?: return
+            val (position, excerpt) = here
+            repository.savePositionDetached(bookId, position)
+            repository.checkpoint(bookId, position, excerpt, CheckpointReason.LEAVE)
+        }
+
+        /** Where the reader is now: the sentence read or highlighted, else the paragraph at the top of the screen. */
+        private fun currentSpot(): Pair<ReadingPosition, String>? {
+            val s = _state.value
+            if (s.sentences.isEmpty()) return null
+            val sentence =
+                (viewedSentence ?: s.currentSentence.takeIf { it >= 0 } ?: 0).coerceIn(
+                    0,
+                    s.sentences.lastIndex,
+                )
+            return ReadingPosition(s.chapterIndex, sentence) to s.sentences[sentence]
         }
 
         /** Mirrors the service: highlight, play state, and the chapter it moved on to. */
@@ -326,6 +342,14 @@ class ReaderViewModel
         ): Job {
             if (index !in 0 until chapterCount) return Job().apply { complete() }
             // Only the newest request may change the screen: two loads finishing out of order showed the wrong chapter.
+            // Jumping away by hand (TOC, bookmark, history, chapter buttons): keep the way back.
+            if (stopPlayback && restored) {
+                currentSpot()?.let { (position, excerpt) ->
+                    if (position.chapterIndex != index || position.sentenceIndex != highlight.coerceAtLeast(0)) {
+                        repository.checkpoint(bookId, position, excerpt, CheckpointReason.BEFORE_JUMP)
+                    }
+                }
+            }
             loadJob?.cancel()
             viewedSentence = null
             return viewModelScope

@@ -85,6 +85,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.data.ocr.OcrStatus
+import app.sachnoi.core.model.CheckpointReason
 import app.sachnoi.core.model.ReaderPrefs
 import app.sachnoi.core.model.ReaderTheme
 import app.sachnoi.core.model.ReadingPosition
@@ -741,8 +742,13 @@ private fun ContentsSheet(
         PrimaryTabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Mục lục") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Đánh dấu (${state.bookmarks.size})") })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Lịch sử") })
         }
-        if (tab == 0) TocList(state, onJump) else BookmarkList(state, onJump, onDeleteBookmark)
+        when (tab) {
+            0 -> TocList(state, onJump)
+            1 -> BookmarkList(state, onJump, onDeleteBookmark)
+            else -> HistoryList(state, onJump)
+        }
     }
 }
 
@@ -768,6 +774,79 @@ private fun TocList(
                         .padding(start = (20 + 16 * entry.depth).dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
             )
         }
+    }
+}
+
+/** Reading history: the automatic checkpoints of this book, newest first; tap to go back there. */
+@Composable
+private fun HistoryList(
+    state: ReaderUiState,
+    onJump: (ReadingPosition) -> Unit,
+) {
+    if (state.checkpoints.isEmpty()) {
+        Text(
+            "Chưa có lịch sử. App tự ghi lại khi bạn tạm dừng, sang chương mới, rời màn đọc, " +
+                "trước khi nhảy sang chỗ khác và mỗi 5 phút nghe.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(20.dp),
+        )
+        return
+    }
+    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+        itemsIndexed(state.checkpoints, key = { _, c -> c.id }) { _, c ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onJump(c.position) }
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    "${checkpointTime(c.createdAtMillis)} · ${checkpointLabel(c.reason)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    (state.chapterTitles.getOrNull(c.position.chapterIndex) ?: "Phần ${c.position.chapterIndex + 1}") +
+                        " · câu ${c.position.sentenceIndex + 1}",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                if (c.excerpt.isNotBlank()) {
+                    Text(
+                        c.excerpt,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun checkpointLabel(reason: CheckpointReason): String =
+    when (reason) {
+        CheckpointReason.PAUSE -> "Tạm dừng"
+        CheckpointReason.CHAPTER -> "Sang chương mới"
+        CheckpointReason.PERIODIC -> "Đang nghe"
+        CheckpointReason.SLEEP -> "Hẹn giờ tắt"
+        CheckpointReason.STOP -> "Dừng nghe"
+        CheckpointReason.LEAVE -> "Rời màn đọc"
+        CheckpointReason.BEFORE_JUMP -> "Trước khi chuyển chỗ"
+    }
+
+/** "Hôm nay 14:05", "Hôm qua 21:30", "27/11 08:10". */
+private fun checkpointTime(millis: Long): String {
+    val zone = java.time.ZoneId.systemDefault()
+    val at =
+        java.time.Instant
+            .ofEpochMilli(millis)
+            .atZone(zone)
+    val today = java.time.LocalDate.now(zone)
+    val time = "%02d:%02d".format(at.hour, at.minute)
+    return when (at.toLocalDate()) {
+        today -> "Hôm nay $time"
+        today.minusDays(1) -> "Hôm qua $time"
+        else -> "%02d/%02d %s".format(at.dayOfMonth, at.monthValue, time)
     }
 }
 
