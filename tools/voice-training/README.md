@@ -18,7 +18,7 @@ Notebook [`SachNoi_voice_training.ipynb`](SachNoi_voice_training.ipynb) train ti
 
 ## Audio có nhạc nền
 
-Bật **TACH_NHAC_NEN** ở ô 1 rồi chạy ô 3b: Demucs (`htdemucs_ft`, giấy phép MIT, qua thư viện `audio-separator`) tách giọng nói khỏi nhạc và tiếng ồn, lưu vào `MyDrive/SachNoi-voice/raw-vocals/`; ô 4 dùng thư mục này thay cho `raw/`.
+Bật **TACH_NHAC_NEN** ở ô 1 rồi chạy ô 3b: Demucs (`htdemucs_ft`, giấy phép MIT) tách giọng nói khỏi nhạc và tiếng ồn, lưu vào `MyDrive/SachNoi-voice/raw-vocals/`; ô 4 dùng thư mục này thay cho `raw/`.
 
 Giọng tách ra thường còn chút dư âm nhạc và hơi méo ở đoạn nhạc to, nên giọng train ra kém hơn khi dùng bản thu sạch. Nghe thử vài file trong `raw-vocals/`; đoạn nào còn nhạc rõ thì xoá dòng tương ứng trong `metadata.csv` sau bước 4.
 

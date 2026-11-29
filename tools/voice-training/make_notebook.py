@@ -107,7 +107,7 @@ code(r"""
 !python3 setup.py -q build_ext --inplace
 !python3 -m pip install -q faster-whisper soundfile librosa onnx sherpa-onnx
 if TACH_NHAC_NEN:
-    !python3 -m pip install -q "audio-separator[gpu]"
+    !python3 -m pip install -q demucs
 %cd /content
 !python3 -m piper.train fit --help > /dev/null && echo "✓ Piper train sẵn sàng"
 """, title="3")
@@ -117,34 +117,60 @@ code(r"""
 #@markdown Demucs `htdemucs_ft` (MIT) tách mỗi file trong `raw/` thành giọng nói và phần còn lại;
 #@markdown chỉ giữ giọng, lưu vào `raw-vocals/` trên Drive (file đã tách thì bỏ qua). Khoảng 1/10 thời lượng audio trên T4.
 #@markdown Giọng tách ra còn dư âm nhạc ở đoạn nhạc to: hãy nghe thử vài file trước khi train.
-import glob, shutil, subprocess
+import glob, traceback
+import numpy as np, soundfile as sf, librosa, torch
 AUDIO_EXT = (".wav", ".mp3", ".m4a", ".flac", ".ogg", ".aac", ".mp4")
+CHUNK_S, CONTEXT_S = 300, 2  # 5-minute pieces with 2 s of context each side: long files fit in RAM/GPU
+
+def separate_vocals(model, path):
+    sr = model.samplerate
+    audio, _ = librosa.load(path, sr=sr, mono=False)
+    if audio.ndim == 1:
+        audio = np.stack([audio, audio])
+    audio = audio[:2]
+    ref = audio.mean(0)
+    mean, std = float(ref.mean()), float(ref.std()) or 1.0
+    vocal_index = model.sources.index("vocals")
+    n, chunk, ctx = audio.shape[1], CHUNK_S * sr, CONTEXT_S * sr
+    parts = []
+    for start in range(0, n, chunk):
+        a, b = max(0, start - ctx), min(n, start + chunk + ctx)
+        x = torch.from_numpy((audio[:, a:b] - mean) / std).float()
+        with torch.no_grad():
+            y = apply_model(model, x[None], device="cuda", split=True, overlap=0.25, progress=False)[0, vocal_index]
+        y = y.cpu().numpy() * std + mean
+        parts.append(y[:, start - a: start - a + min(chunk, n - start)])
+    return np.concatenate(parts, axis=1).mean(0), sr
+
 if not TACH_NHAC_NEN:
     print("Bỏ qua: TACH_NHAC_NEN đang tắt (ô 1).")
 else:
-    files = sorted(f for f in glob.glob(f"{SOURCE_DIR}/**/*", recursive=True) if f.lower().endswith(AUDIO_EXT))
+    from demucs.pretrained import get_model
+    from demucs.apply import apply_model
+    files = sorted(f for f in glob.glob(f"{RAW_DIR}/**/*", recursive=True) if f.lower().endswith(AUDIO_EXT))
     if not files:
-        raise SystemExit(f"Chưa có audio trong {SOURCE_DIR}" + (" (chạy bước 3b trước)" if TACH_NHAC_NEN else ""))
-    out_tmp = "/content/separated"
+        raise SystemExit(f"Chưa có audio trong {RAW_DIR}")
+    model = get_model("htdemucs_ft")
+    model.eval()
+    ok = failed = 0
     for path in files:
         stem = os.path.splitext(os.path.basename(path))[0]
         target = f"{VOCALS_DIR}/{stem}.wav"
         if os.path.isfile(target):
+            ok += 1
             continue
-        shutil.rmtree(out_tmp, ignore_errors=True)
-        os.makedirs(out_tmp)
-        r = subprocess.run(
-            ["audio-separator", path, "--model_filename", "htdemucs_ft.yaml",
-             "--single_stem", "Vocals", "--output_format", "WAV", "--output_dir", out_tmp],
-            capture_output=True, text=True,
-        )
-        produced = glob.glob(f"{out_tmp}/*.wav")
-        if r.returncode != 0 or not produced:
-            print(f"✗ {stem}: tách không được:", r.stderr[-800:])
-            continue
-        shutil.copy(produced[0], target)
-        print(f"✓ {stem}")
-    print(f"Giọng đã tách nằm trong {VOCALS_DIR}. Nghe thử vài file rồi chạy bước 4.")
+        try:
+            vocals, sr = separate_vocals(model, path)
+            sf.write(target + ".part.wav", vocals, sr, subtype="PCM_16")
+            os.replace(target + ".part.wav", target)
+            ok += 1
+            print(f"✓ {stem} ({len(vocals) / sr / 60:.1f} phút)")
+        except Exception:
+            failed += 1
+            print(f"✗ {stem}: tách không được")
+            traceback.print_exc()
+        torch.cuda.empty_cache()
+    print(f"Xong {ok} file, lỗi {failed}. Giọng đã tách nằm trong {VOCALS_DIR}: nghe thử vài file rồi chạy bước 4.")
 """, title="3b")
 
 md(r"""
@@ -216,9 +242,9 @@ VIET_OK = re.compile(r"^[\w\s.,!?;:…\-–—'\"“”‘’()]+$")
 AUDIO_EXT = (".wav", ".mp3", ".m4a", ".flac", ".ogg", ".aac", ".mp4")
 
 if not os.path.isfile(CSV_PATH):
-    files = sorted(f for f in glob.glob(f"{RAW_DIR}/**/*", recursive=True) if f.lower().endswith(AUDIO_EXT))
+    files = sorted(f for f in glob.glob(f"{SOURCE_DIR}/**/*", recursive=True) if f.lower().endswith(AUDIO_EXT))
     if not files:
-        raise SystemExit(f"Chưa có audio trong {RAW_DIR}")
+        raise SystemExit(f"Chưa có audio trong {SOURCE_DIR}" + (" (chạy bước 3b trước)" if TACH_NHAC_NEN else ""))
     from faster_whisper import WhisperModel
     whisper = WhisperModel(WHISPER_MODEL, device="cuda", compute_type="float16")
     rows, kept, dropped, idx = [], 0.0, 0.0, 0
