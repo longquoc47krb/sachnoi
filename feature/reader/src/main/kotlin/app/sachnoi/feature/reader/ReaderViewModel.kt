@@ -15,9 +15,10 @@ import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.data.SentenceRepository
+import app.sachnoi.core.data.ai.OpenRouterClient
 import app.sachnoi.core.data.ocr.Ocr
 import app.sachnoi.core.data.ocr.OcrStatus
-import app.sachnoi.core.data.spellcheck.GeminiSpellChecker
+import app.sachnoi.core.data.spellcheck.SpellChecker
 import app.sachnoi.core.data.spellcheck.SpellFix
 import app.sachnoi.core.data.spellcheck.SpellFixes
 import app.sachnoi.core.model.BilingualMode
@@ -52,7 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
-/** Gemini spelling check of the current chapter (see [ReaderViewModel.startSpellCheck]). */
+/** AI (OpenRouter) spelling check of the current chapter (see [ReaderViewModel.startSpellCheck]). */
 data class SpellCheckState(
     val running: Boolean = false,
     val progress: Float = 0f,
@@ -64,7 +65,8 @@ data class SpellCheckState(
     val paragraphs: List<String> = emptyList(),
     val error: String? = null,
     val configured: Boolean = false,
-    val model: String = GeminiSpellChecker.DEFAULT_MODEL,
+    val model: String = OpenRouterClient.DEFAULT_MODEL,
+    val freeModels: List<String> = emptyList(),
     /** E.g. a fallback model was used because the chosen one was busy. */
     val note: String? = null,
     /** Number of fixes applied by the last "Áp dụng". */
@@ -136,7 +138,9 @@ class ReaderViewModel
         private val settings: PlaybackSettingsRepository,
         private val readerSettings: ReaderSettingsRepository,
         private val audioCache: AudioCache,
-        private val spellChecker: GeminiSpellChecker,
+        private val spellChecker: SpellChecker,
+        private val ai: OpenRouterClient,
+        private val transliterator: BookTransliterator,
         private val foreignScanner: BookForeignScanner,
         savedState: SavedStateHandle,
     ) : ViewModel() {
@@ -163,7 +167,15 @@ class ReaderViewModel
                     repository.markOpened(bookId)
                     // First opening: find the book's foreign words in the background for its dictionary.
                     if (!foreignScanner.hasScan(bookId)) {
-                        viewModelScope.launch { runCatching { foreignScanner.scan(bookId) } }
+                        viewModelScope.launch {
+                            runCatching {
+                                val terms = foreignScanner.scan(bookId)
+                                // With an OpenRouter key: the book's dictionary fills itself.
+                                if (ai.settings.value.let { it.configured && it.autoTransliterate }) {
+                                    transliterator.transliterate(bookId, terms)
+                                }
+                            }
+                        }
                     }
                     chapterCount = meta.chapterCount
                     _state.update {
@@ -274,22 +286,27 @@ class ReaderViewModel
         val spell: StateFlow<SpellCheckState> = _spell.asStateFlow()
         private var spellJob: Job? = null
 
-        /** Opens the spelling check: shows whether a Gemini key is set, without sending anything yet. */
+        /** Opens the spelling check: shows whether an OpenRouter key is set, without sending anything yet. */
         fun openSpellCheck() {
             if (_spell.value.running) return
-            _spell.value = SpellCheckState(configured = spellChecker.isConfigured, model = spellChecker.model)
+            val s = ai.settings.value
+            _spell.value = SpellCheckState(configured = s.configured, model = s.model, freeModels = ai.freeModels.value)
+            viewModelScope.launch {
+                ai.refreshFreeModels()
+                _spell.update { it.copy(freeModels = ai.freeModels.value) }
+            }
         }
 
-        fun saveGeminiSettings(
+        fun saveAiSettings(
             apiKey: String,
             model: String,
         ) {
-            if (apiKey.isNotBlank()) spellChecker.apiKey = apiKey
-            spellChecker.model = model
-            _spell.update { it.copy(configured = spellChecker.isConfigured, model = spellChecker.model, error = null) }
+            ai.save(apiKey, model)
+            val s = ai.settings.value
+            _spell.update { it.copy(configured = s.configured, model = s.model, error = null) }
         }
 
-        /** Sends the current chapter to Gemini and lists its suggestions, all selected. */
+        /** Sends the current chapter to the AI model and lists its suggestions, all selected. */
         fun startSpellCheck() {
             spellJob?.cancel()
             spellJob =

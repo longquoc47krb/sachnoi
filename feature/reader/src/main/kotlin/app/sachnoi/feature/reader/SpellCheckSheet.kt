@@ -2,6 +2,8 @@ package app.sachnoi.feature.reader
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -31,11 +34,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import app.sachnoi.core.data.ai.OpenRouterClient
 import app.sachnoi.core.data.spellcheck.SpellFix
 import app.sachnoi.core.data.spellcheck.SpellFixes
 
 /**
- * Gemini spelling check of the current chapter: set the API key, run the check, then review each
+ * AI spelling check (OpenRouter) of the current chapter: set the API key, run the check, then review each
  * suggestion (letters or numbers) and apply only the accepted ones.
  */
 @Composable
@@ -49,23 +53,23 @@ internal fun SpellCheckSheet(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Soát chính tả (Gemini)", style = MaterialTheme.typography.titleMedium)
+        Text("Soát chính tả (AI)", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Gửi chữ của chương này lên Google Gemini để tìm lỗi chính tả, lỗi dấu và lỗi số " +
+            "Gửi chữ của chương này tới model AI qua OpenRouter để tìm lỗi chính tả, lỗi dấu và lỗi số " +
                 "(thường gặp ở sách scan). Đây là chức năng duy nhất cần mạng và gửi nội dung sách ra ngoài. " +
                 "Không có gì bị sửa cho tới khi bạn chấp nhận.",
             style = MaterialTheme.typography.bodySmall,
         )
         when {
             !spell.configured || editingKey ->
-                KeyForm(spell, onSave = { key, model ->
-                    viewModel.saveGeminiSettings(key, model)
+                AiKeyForm(spell.configured, spell.model, spell.freeModels, onSave = { key, model ->
+                    viewModel.saveAiSettings(key, model)
                     editingKey = false
                 }, onCancel = if (spell.configured) ({ editingKey = false }) else null)
             spell.running -> {
                 LinearProgressIndicator(progress = { spell.progress }, modifier = Modifier.fillMaxWidth())
                 Text(
-                    "Đang kiểm tra… ${(spell.progress * 100).toInt()}% (Gemini quá tải thì app tự chờ và thử lại)",
+                    "Đang kiểm tra… ${(spell.progress * 100).toInt()}% (model bận thì app tự chờ, thử lại hoặc đổi model miễn phí khác)",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedButton(onClick = viewModel::cancelSpellCheck) { Text("Dừng") }
@@ -106,37 +110,59 @@ internal fun SpellCheckSheet(
     }
 }
 
+/** OpenRouter key and a free model, shared by the spelling check and the book dictionary. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun KeyForm(
-    spell: SpellCheckState,
+fun AiKeyForm(
+    configured: Boolean,
+    currentModel: String,
+    freeModels: List<String>,
     onSave: (String, String) -> Unit,
     onCancel: (() -> Unit)?,
 ) {
     var key by rememberSaveable { mutableStateOf("") }
-    var model by rememberSaveable { mutableStateOf(spell.model) }
+    var model by rememberSaveable { mutableStateOf(currentModel) }
     Text(
-        "Tạo khoá API miễn phí tại aistudio.google.com/apikey rồi dán vào đây. Khoá chỉ lưu trên máy này.",
+        "Tạo khoá API tại openrouter.ai/keys (đăng ký miễn phí) rồi dán vào đây. Khoá chỉ lưu trên máy này. " +
+            "App chỉ dùng các model miễn phí của OpenRouter (đuôi “:free”).",
         style = MaterialTheme.typography.bodySmall,
     )
     OutlinedTextField(
         value = key,
         onValueChange = { key = it },
-        label = { Text(if (spell.configured) "Khoá API mới (để trống: giữ khoá cũ)" else "Khoá API Gemini") },
+        label = { Text(if (configured) "Khoá API mới (để trống: giữ khoá cũ)" else "Khoá API OpenRouter") },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         modifier = Modifier.fillMaxWidth(),
     )
+    Text("Model miễn phí", style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        freeModels.forEach { m ->
+            FilterChip(
+                selected = m == model,
+                onClick = { model = m },
+                label = {
+                    Text(
+                        m.removeSuffix(OpenRouterClient.FREE_SUFFIX),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                },
+            )
+        }
+    }
     OutlinedTextField(
         value = model,
-        onValueChange = { model = it },
-        label = { Text("Model") },
+        onValueChange = { model = it.trim() },
+        label = { Text("Hoặc nhập tên model “…:free”") },
         singleLine = true,
+        isError = !OpenRouterClient.isFree(model),
         modifier = Modifier.fillMaxWidth(),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = {
-            onSave(key, model)
-        }, enabled = (key.isNotBlank() || spell.configured) && model.isNotBlank()) { Text("Lưu") }
+        Button(
+            onClick = { onSave(key, model) },
+            enabled = (key.isNotBlank() || configured) && OpenRouterClient.isFree(model),
+        ) { Text("Lưu") }
         onCancel?.let { TextButton(onClick = it) { Text("Huỷ") } }
     }
 }

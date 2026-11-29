@@ -24,6 +24,16 @@ class ForeignWordsTest {
     }
 
     @Test
+    fun `vietnamese abbreviations are found and read as their meaning`() {
+        val terms = ForeignWords.scan(sequenceOf("HLV của CLB đã gặp HĐND tỉnh và đội HLV khác."))
+        val names = terms.map { it.term }
+        assertTrue(names.containsAll(listOf("HLV", "CLB", "HĐND")))
+        assertEquals(2, terms.first { it.term == "HLV" }.count)
+        assertEquals("huấn luyện viên", ForeignWords.autoReading("HLV"))
+        assertEquals("câu lạc bộ", ForeignWords.autoReading("CLB"))
+    }
+
+    @Test
     fun `each term keeps a sentence it appears in`() {
         val python = ForeignWords.scan(chapters).first { it.term == "Python" }
         assertEquals("Thầy dạy machine learning bằng Python.", python.example)

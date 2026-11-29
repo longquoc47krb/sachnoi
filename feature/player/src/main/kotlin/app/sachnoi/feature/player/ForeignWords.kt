@@ -11,7 +11,8 @@ import app.sachnoi.text.phonemizer.VietnamesePhonemizer
  * acronyms, with how often they occur and a sentence they occur in.
  */
 object ForeignWords {
-    private val ACRONYM = Regex("""(?<![\p{L}\d])[A-Z]{2,6}(?![\p{L}\d])""")
+    /** All-capital abbreviations, Vietnamese ones included ("HLV", "CLB", "HĐND", "NSƯT", "NASA"). */
+    private val ACRONYM = Regex("""(?<![\p{L}\d])\p{Lu}{2,8}(?![\p{L}\d])""")
     private val SPACES = Regex("""\s+""")
     private val EDGE_PUNCTUATION = charArrayOf(',', '.', ';', ':', '!', '?', '"', '“', '”', '(', ')')
     private const val MAX_PHRASE_WORDS = 4
@@ -55,7 +56,10 @@ object ForeignWords {
             .map { (key, n) -> ForeignTerm(shown.getValue(key), n, example.getValue(key)) }
     }
 
-    /** How the app says [term] when nothing is set: Vietnamese syllables ("mơ sin"), or letters for an acronym. */
+    /**
+     * How the app says [term] when nothing is set: Vietnamese syllables ("mơ sin"); for an
+     * abbreviation its meaning when the app knows it ("HLV" → "huấn luyện viên"), else its letters.
+     */
     fun autoReading(term: String): String =
         if (ACRONYM.matches(term)) {
             app.sachnoi.text.normalizer.VietnameseNormalizer

@@ -271,7 +271,7 @@ fun ReaderScreen(
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Soát chính tả (Gemini)") },
+                                    text = { Text("Soát chính tả (AI)") },
                                     enabled = !state.loading && state.sentences.isNotEmpty(),
                                     onClick = {
                                         menu = false

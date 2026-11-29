@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -30,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -57,6 +59,8 @@ import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.Pronunciation
 import app.sachnoi.core.data.PronunciationRepository
+import app.sachnoi.core.data.ai.AiSettings
+import app.sachnoi.core.data.ai.OpenRouterClient
 import app.sachnoi.core.designsystem.SachNoiColors
 import app.sachnoi.core.model.ForeignTerm
 import app.sachnoi.feature.player.ForeignWords
@@ -138,6 +142,12 @@ data class BookDictionaryState(
     val query: String = "",
     val previewing: Boolean = false,
     val message: String? = null,
+    /** AI transliteration running, and its progress. */
+    val transliterating: Boolean = false,
+    val aiProgress: Float = 0f,
+    val ai: AiSettings = AiSettings(),
+    val freeModels: List<String> = emptyList(),
+    val showAiForm: Boolean = false,
 )
 
 @HiltViewModel
@@ -149,6 +159,8 @@ class BookDictionaryViewModel
         private val pronunciations: PronunciationRepository,
         private val settings: PlaybackSettingsRepository,
         private val scanner: BookForeignScanner,
+        private val ai: OpenRouterClient,
+        private val transliterator: BookTransliterator,
         savedState: SavedStateHandle,
     ) : ViewModel() {
         val bookId: String = checkNotNull(savedState["bookId"])
@@ -156,8 +168,14 @@ class BookDictionaryViewModel
         private var preview: Job? = null
 
         val state: StateFlow<BookDictionaryState> =
-            combine(local, pronunciations.bookEntries(bookId)) { s, entries -> s.copy(entries = entries) }
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
+            combine(
+                local,
+                pronunciations.bookEntries(bookId),
+                ai.settings,
+                ai.freeModels,
+            ) { s, entries, aiSettings, free ->
+                s.copy(entries = entries, ai = aiSettings, freeModels = free)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
 
         init {
             viewModelScope.launch {
@@ -183,6 +201,57 @@ class BookDictionaryViewModel
         }
 
         fun setQuery(q: String) = local.update { it.copy(query = q) }
+
+        /** Asks the AI model how to say the words found that have no reading yet, and saves the answers. */
+        fun transliterate() {
+            if (!ai.settings.value.configured) {
+                showAiForm(true)
+                return
+            }
+            if (local.value.transliterating) return
+            viewModelScope.launch {
+                local.update { it.copy(transliterating = true, aiProgress = 0f, message = null) }
+                val result =
+                    runCatching {
+                        transliterator.transliterate(bookId, local.value.found.map { it.term }) { p ->
+                            local.update { it.copy(aiProgress = p) }
+                        }
+                    }
+                local.update {
+                    it.copy(
+                        transliterating = false,
+                        message =
+                            result.fold(
+                                { n ->
+                                    if (n ==
+                                        0
+                                    ) {
+                                        "Mọi từ đã có cách đọc."
+                                    } else {
+                                        "Đã phiên âm $n từ; bấm vào từ để sửa nếu chưa đúng."
+                                    }
+                                },
+                                { e -> "Phiên âm lỗi: ${e.message}" },
+                            ),
+                    )
+                }
+            }
+        }
+
+        fun showAiForm(show: Boolean) {
+            local.update { it.copy(showAiForm = show) }
+            if (show) viewModelScope.launch { ai.refreshFreeModels() }
+        }
+
+        fun saveAi(
+            key: String,
+            model: String,
+        ) {
+            ai.save(key, model)
+            local.update { it.copy(showAiForm = false) }
+        }
+
+        fun setAutoTransliterate(enabled: Boolean) = ai.setAutoTransliterate(enabled)
 
         fun save(
             term: String,
@@ -261,6 +330,12 @@ fun BookDictionaryScreen(
                     ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Quay lại") }
                 },
                 actions = {
+                    IconButton(
+                        onClick = viewModel::transliterate,
+                        enabled = !s.transliterating && s.found.isNotEmpty(),
+                    ) {
+                        Icon(Icons.Filled.AutoAwesome, "Phiên âm bằng AI")
+                    }
                     IconButton(onClick = { editing = listOf("", "", "") }) { Icon(Icons.Filled.Add, "Thêm từ") }
                     IconButton(
                         onClick = viewModel::scan,
@@ -306,6 +381,31 @@ fun BookDictionaryScreen(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+                if (s.transliterating) {
+                    LinearProgressIndicator(
+                        progress = { s.aiProgress },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    )
+                    Text(
+                        "Đang phiên âm bằng AI (OpenRouter)… ${(s.aiProgress * 100).toInt()}%",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Tự phiên âm sách mới bằng AI", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (s.ai.configured) {
+                                "Lần đầu mở sách, từ nước ngoài được gửi tới ${s.ai.model} để phiên âm. Bấm ✦ để phiên âm ngay."
+                            } else {
+                                "Cần khoá API OpenRouter (bấm ✦ để nhập)."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = s.ai.autoTransliterate, onCheckedChange = viewModel::setAutoTransliterate)
+                }
             }
             item { Section("Cách đọc riêng của sách (${s.entries.size})") }
             if (entries.isEmpty()) {
@@ -347,7 +447,7 @@ fun BookDictionaryScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             item {
-                Section("Từ nước ngoài trong sách" + if (s.scanned) " (${s.found.size})" else "")
+                Section("Từ nước ngoài và chữ viết tắt" + if (s.scanned) " (${s.found.size})" else "")
                 if (s.scanning) {
                     LinearProgressIndicator(
                         progress = { s.progress },
@@ -355,7 +455,7 @@ fun BookDictionaryScreen(
                     )
                     Text("Đang quét sách… ${(s.progress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
                 } else if (s.scanned && s.found.isEmpty()) {
-                    Text("Không thấy từ nước ngoài nào.", style = MaterialTheme.typography.bodySmall)
+                    Text("Không thấy từ nước ngoài hay chữ viết tắt nào.", style = MaterialTheme.typography.bodySmall)
                 }
             }
             items(found, key = { "found-" + it.term.term }) { f ->
@@ -408,6 +508,21 @@ fun BookDictionaryScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
+    }
+
+    if (s.showAiForm) {
+        AlertDialog(
+            onDismissRequest = { viewModel.showAiForm(false) },
+            title = { Text("AI phiên âm (OpenRouter)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AiKeyForm(s.ai.configured, s.ai.model, s.freeModels, onSave = viewModel::saveAi, onCancel = {
+                        viewModel.showAiForm(false)
+                    })
+                }
+            },
+            confirmButton = {},
+        )
     }
 
     editing?.let { (term, spoken, example) ->
