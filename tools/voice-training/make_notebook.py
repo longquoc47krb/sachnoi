@@ -106,30 +106,50 @@ print("Thư mục làm việc:", DRIVE_DIR)
 
 code(r"""
 #@title 3. Cài Piper (train) và công cụ { display-mode: "form" }
-#@markdown Mất khoảng 5–10 phút mỗi phiên Colab.
-import glob, zipfile
+#@markdown Mất khoảng 5–10 phút mỗi phiên Colab. Thanh tiến độ hiện bước đang cài.
+import glob, subprocess, sys, zipfile
+from tqdm.auto import tqdm
 PIPER_VERSION = "1.8.0"
-%cd /content
-!apt-get -qq install -y build-essential cmake ninja-build espeak-ng > /dev/null
-![ -d piper1-gpl ] || git clone -q --depth 1 --branch v{PIPER_VERSION} https://github.com/OHF-voice/piper1-gpl.git
-%cd /content/piper1-gpl
-!python3 -m pip install -q -e '.[train]'
-!bash ./build_monotonic_align.sh
-# espeakbridge (C, espeak-ng linked in) is not built by the editable install and its own build is
-# fragile on Colab: take the prebuilt one, and its espeak-ng-data, from the PyPI wheel of the same version.
-!python3 -m pip download -q --no-deps "piper-tts=={PIPER_VERSION}" -d /content/piper-wheel
-with zipfile.ZipFile(glob.glob("/content/piper-wheel/piper_tts-*.whl")[0]) as z:
-    for name in z.namelist():
-        if name == "piper/espeakbridge.so" or name.startswith("piper/espeak-ng-data/"):
-            z.extract(name, "/content/piper1-gpl/src")
-!python3 -m pip install -q soundfile librosa onnx sherpa-onnx transformers accelerate
-if TACH_NHAC_NEN:
-    !python3 -m pip install -q demucs
-%cd /content
+PIPER_DIR = "/content/piper1-gpl"
+os.chdir("/content")
+
+def sh(cmd, cwd="/content"):
+    r = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stdout[-3000:], r.stderr[-3000:])
+        raise SystemExit(f"✗ Lỗi khi chạy: {cmd}")
+    return r.stdout.strip()
+
+def prebuilt_espeakbridge():
+    # espeakbridge (C, espeak-ng linked in) is not built by the editable install and its own build is
+    # fragile on Colab: take the prebuilt one, and its espeak-ng-data, from the PyPI wheel of the same version.
+    sh(f'python3 -m pip download -q --no-deps "piper-tts=={PIPER_VERSION}" -d /content/piper-wheel')
+    with zipfile.ZipFile(glob.glob("/content/piper-wheel/piper_tts-*.whl")[0]) as z:
+        for name in z.namelist():
+            if name == "piper/espeakbridge.so" or name.startswith("piper/espeak-ng-data/"):
+                z.extract(name, f"{PIPER_DIR}/src")
+
+steps = [
+    ("Công cụ hệ thống", lambda: sh("apt-get -qq install -y build-essential cmake ninja-build espeak-ng")),
+    ("Mã nguồn Piper", lambda: sh(f"[ -d {PIPER_DIR} ] || git clone -q --depth 1 --branch v{PIPER_VERSION} https://github.com/OHF-voice/piper1-gpl.git {PIPER_DIR}")),
+    ("Piper train (pip)", lambda: sh("python3 -m pip install -q -e '.[train]'", cwd=PIPER_DIR)),
+    ("monotonic_align", lambda: sh("bash ./build_monotonic_align.sh", cwd=PIPER_DIR)),
+    ("espeakbridge dựng sẵn", prebuilt_espeakbridge),
+    ("Whisper, sherpa-onnx…", lambda: sh("python3 -m pip install -q soundfile librosa onnx sherpa-onnx transformers accelerate" + (" demucs" if TACH_NHAC_NEN else ""))),
+]
+with tqdm(total=len(steps), desc="Cài đặt", unit="bước") as bar:
+    for name, run in steps:
+        bar.set_postfix_str(name)
+        run()
+        bar.update(1)
+
 # Fail here, loudly, rather than hours later in step 6.
-!python3 -c "from piper import espeakbridge; from piper.phonemize_espeak import EspeakPhonemizer; print('✓ espeak:', EspeakPhonemizer().phonemize('vi', 'Xin chào'))"
-!python3 -c "from piper.train.vits.monotonic_align import maximum_path; print('✓ monotonic_align')"
-!python3 -m piper.train fit --help > /dev/null && echo "✓ Piper train sẵn sàng"
+CHECK_ESPEAK = "from piper import espeakbridge; from piper.phonemize_espeak import EspeakPhonemizer; print('✓ espeak:', EspeakPhonemizer().phonemize('vi', 'Xin chào'))"
+print(subprocess.run([sys.executable, '-c', CHECK_ESPEAK], capture_output=True, text=True, check=True).stdout.strip())
+CHECK_ALIGN = "from piper.train.vits.monotonic_align import maximum_path; print('✓ monotonic_align')"
+print(subprocess.run([sys.executable, '-c', CHECK_ALIGN], capture_output=True, text=True, check=True).stdout.strip())
+sh("python3 -m piper.train fit --help")
+print("✓ Piper train sẵn sàng")
 """, title="3")
 
 code(r"""
@@ -137,9 +157,10 @@ code(r"""
 #@markdown Demucs `htdemucs_ft` (MIT) tách mỗi file trong `raw/` thành giọng nói và phần còn lại; chỉ giữ giọng.
 #@markdown **Tách đến đâu lưu đến đó:** mỗi khúc 5 phút được lưu ngay lên Drive (`raw-vocals/.parts/`);
 #@markdown bị ngắt hay lỗi thì chạy lại ô này, nó làm tiếp từ khúc dở. Xong cả file thì ghép thành `raw-vocals/<tên>.wav`.
-#@markdown Giọng tách ra còn dư âm nhạc ở đoạn nhạc to: hãy nghe thử vài file trước khi train.
+#@markdown Thanh trên: số file; thanh dưới: các khúc của file đang tách.
 import glob, shutil, subprocess, traceback
 import numpy as np, soundfile as sf, torch
+from tqdm.auto import tqdm
 AUDIO_EXT = (".wav", ".mp3", ".m4a", ".flac", ".ogg", ".aac", ".mp4")
 CHUNK_S, CONTEXT_S = 300, 2  # 5-minute pieces, 2 s of context each side so cuts do not click
 LOCAL_INPUT = "/content/sep-input.wav"
@@ -155,25 +176,27 @@ def separate_file(model, path, target):
     chunk, ctx = CHUNK_S * sr, CONTEXT_S * sr
     count = (n + chunk - 1) // chunk
     vocal_index = model.sources.index("vocals")
-    for k in range(count):
-        part = f"{parts_dir}/{k:04d}.wav"
-        if os.path.isfile(part):
-            continue
-        begin = k * chunk
-        a, b = max(0, begin - ctx), min(n, begin + chunk + ctx)
-        x, _ = sf.read(LOCAL_INPUT, start=a, stop=b, dtype="float32", always_2d=True)
-        x = x.T
-        ref = x.mean(0)
-        mean, std = float(ref.mean()), float(ref.std()) or 1.0
-        with torch.no_grad():
-            y = apply_model(model, torch.from_numpy((x - mean) / std)[None], device="cuda",
-                            split=True, overlap=0.25, progress=False)[0, vocal_index]
-        y = y.cpu().numpy() * std + mean
-        y = y[:, begin - a: begin - a + min(chunk, n - begin)].mean(0)
-        sf.write(part + ".tmp.wav", y, sr, subtype="PCM_16")
-        os.replace(part + ".tmp.wav", part)
-        print(f"  {stem}: khúc {k + 1}/{count} đã lưu", flush=True)
-        torch.cuda.empty_cache()
+    done = sum(os.path.isfile(f"{parts_dir}/{k:04d}.wav") for k in range(count))
+    with tqdm(total=count, initial=done, desc=stem[:40], unit="khúc", leave=False) as bar:
+        for k in range(count):
+            part = f"{parts_dir}/{k:04d}.wav"
+            if os.path.isfile(part):
+                continue
+            begin = k * chunk
+            a, b = max(0, begin - ctx), min(n, begin + chunk + ctx)
+            x, _ = sf.read(LOCAL_INPUT, start=a, stop=b, dtype="float32", always_2d=True)
+            x = x.T
+            ref = x.mean(0)
+            mean, std = float(ref.mean()), float(ref.std()) or 1.0
+            with torch.no_grad():
+                y = apply_model(model, torch.from_numpy((x - mean) / std)[None], device="cuda",
+                                split=True, overlap=0.25, progress=False)[0, vocal_index]
+            y = y.cpu().numpy() * std + mean
+            y = y[:, begin - a: begin - a + min(chunk, n - begin)].mean(0)
+            sf.write(part + ".tmp.wav", y, sr, subtype="PCM_16")
+            os.replace(part + ".tmp.wav", part)
+            bar.update(1)
+            torch.cuda.empty_cache()
     # Every piece is on Drive: join them into the final file.
     with sf.SoundFile(target + ".tmp.wav", "w", sr, 1, subtype="PCM_16") as out:
         for k in range(count):
@@ -193,22 +216,23 @@ else:
     model = get_model("htdemucs_ft")
     model.eval()
     ok = failed = 0
-    for path in files:
-        stem = os.path.splitext(os.path.basename(path))[0]
-        target = f"{VOCALS_DIR}/{stem}.wav"
-        if os.path.isfile(target):
-            ok += 1
-            continue
-        print(f"▶ {stem}", flush=True)
-        try:
-            seconds = separate_file(model, path, target)
-            ok += 1
-            print(f"✓ {stem} ({seconds / 60:.1f} phút)")
-        except Exception:
-            failed += 1
-            print(f"✗ {stem}: tách không được (các khúc đã xong vẫn được giữ, chạy lại ô này để làm tiếp)")
-            traceback.print_exc()
-        torch.cuda.empty_cache()
+    with tqdm(files, desc="Tách nhạc", unit="file") as bar:
+        for path in bar:
+            stem = os.path.splitext(os.path.basename(path))[0]
+            target = f"{VOCALS_DIR}/{stem}.wav"
+            if os.path.isfile(target):
+                ok += 1
+                continue
+            bar.set_postfix_str(stem[:30])
+            try:
+                seconds = separate_file(model, path, target)
+                ok += 1
+                tqdm.write(f"✓ {stem} ({seconds / 60:.1f} phút)")
+            except Exception:
+                failed += 1
+                tqdm.write(f"✗ {stem}: tách không được (các khúc đã xong vẫn được giữ, chạy lại ô này để làm tiếp)")
+                traceback.print_exc()
+            torch.cuda.empty_cache()
     print(f"Xong {ok} file, lỗi {failed}. Giọng đã tách nằm trong {VOCALS_DIR}: nghe thử vài file rồi chạy bước 4.")
     # Free the GPU for Whisper (step 4) and training (step 6).
     import gc
@@ -317,10 +341,13 @@ if not os.path.isfile(CSV_PATH):
     done = set(open(done_list, encoding="utf-8").read().splitlines()) if os.path.isfile(done_list) else set()
     idx = sum(1 for _ in open(partial, encoding="utf-8")) if os.path.isfile(partial) else 0
     kept = dropped = 0.0
-    for path in files:
+    from tqdm.auto import tqdm
+    file_bar = tqdm(files, desc="Chép lời", unit="file", initial=0)
+    for path in file_bar:
         base = os.path.basename(path)
         if base in done:
             continue
+        file_bar.set_postfix_str(base[:30])
         audio, _ = librosa.load(path, sr=SAMPLE_RATE, mono=True)
         audio16 = librosa.resample(audio, orig_sr=SAMPLE_RATE, target_sr=16000).astype(np.float32)
         result, batch = None, ASR_BATCH
@@ -340,7 +367,7 @@ if not os.path.isfile(CSV_PATH):
                 if batch == 1:
                     raise
                 batch = max(1, batch // 2)
-                print(f"  hết bộ nhớ GPU, thử lại với batch {batch}", flush=True)
+                tqdm.write(f"  hết bộ nhớ GPU, thử lại với batch {batch}")
         rows = []
         for chunk in result["chunks"]:
             start, end = chunk["timestamp"]
@@ -368,16 +395,19 @@ if not os.path.isfile(CSV_PATH):
                 f.write(f"{name}|{text}\n")
         with open(done_list, "a", encoding="utf-8") as f:
             f.write(base + "\n")
-        print(f"✓ {base}: {len(rows)} câu (tổng {idx})", flush=True)
+        tqdm.write(f"✓ {base}: {len(rows)} câu (tổng {idx})")
     os.replace(partial, CSV_PATH)
     if os.path.isfile(done_list):
         os.remove(done_list)
     print(f"Phiên này giữ {kept / 60:.1f} phút, bỏ {dropped / 60:.1f} phút (quá ngắn/dài hoặc lời không khớp).")
 
 # Check (also for hand-made datasets).
+from tqdm.auto import tqdm
 rows, problems, seconds = [], [], 0.0
 with open(CSV_PATH, encoding="utf-8") as f:
-    for line_no, line in enumerate(f, 1):
+    lines = f.readlines()
+for line_no, line in enumerate(tqdm(lines, desc="Kiểm tra dữ liệu", unit="câu"), 1):
+    if True:
         line = line.rstrip("\n")
         if not line:
             continue
@@ -412,20 +442,37 @@ else:
 
 code(r"""
 #@title 5. Tải checkpoint gốc VAIS-1000 (849 MB, lưu trên Drive) { display-mode: "form" }
+import urllib.request
+from tqdm.auto import tqdm
 BASE_URL = "https://huggingface.co/datasets/rhasspy/piper-checkpoints/resolve/main/vi/vi_VN/vais1000/medium"
-if not os.path.isfile(BASE_CKPT):
-    !wget -q --show-progress -O "{BASE_CKPT}.part" "{BASE_URL}/epoch%3D1499-step%3D90000.ckpt" && mv "{BASE_CKPT}.part" "{BASE_CKPT}"
-if not os.path.isfile(BASE_CONFIG):
-    !wget -q -O "{BASE_CONFIG}" "{BASE_URL}/config.json"
+
+def download(url, target, label):
+    if os.path.isfile(target):
+        return
+    part = target + ".part"
+    with urllib.request.urlopen(url) as r, open(part, "wb") as out:
+        total = int(r.headers.get("Content-Length") or 0) or None
+        with tqdm(total=total, desc=label, unit="B", unit_scale=True, unit_divisor=1024) as bar:
+            while True:
+                block = r.read(1 << 20)
+                if not block:
+                    break
+                out.write(block)
+                bar.update(len(block))
+    os.replace(part, target)
+
+download(f"{BASE_URL}/epoch%3D1499-step%3D90000.ckpt", BASE_CKPT, "Checkpoint VAIS-1000")
+download(f"{BASE_URL}/config.json", BASE_CONFIG, "Cấu hình")
 print("✓ Checkpoint:", BASE_CKPT, f"({os.path.getsize(BASE_CKPT) / 1e6:.0f} MB)")
 """, title="5")
 
 code(r"""
 #@title 6. Train (chạy lại ô này sau khi Colab ngắt: tự train tiếp) { display-mode: "form" }
-#@markdown Mỗi epoch in một dòng: thời gian mỗi epoch và ước tính thời gian còn lại.
+#@markdown Thanh trên: số epoch (kèm giây/epoch và thời gian còn lại); thanh dưới: các bước của epoch đang chạy.
 #@markdown **Nghe thử giữa chừng:** từ khoảng epoch 200, bấm ■ (dừng) → chạy ô 7 và 8 → chạy lại ô này để train tiếp
 #@markdown (chỉ mất phần dở của epoch đang chạy). Giọng ổn thì dừng hẳn, không cần chờ hết MAX_EPOCHS.
 import glob, math, re, subprocess, sys, time
+from tqdm.auto import tqdm
 lasts = sorted(glob.glob(f"{RUN_DIR}/lightning_logs/version_*/checkpoints/last.ckpt"), key=os.path.getmtime)
 cmd = [
     sys.executable, "-m", "piper.train", "fit",
@@ -449,9 +496,14 @@ else:
     cmd += ["--model.warmstart_ckpt", BASE_CKPT]
     print("Bắt đầu từ giọng VAIS-1000")
 utterances = sum(1 for line in open(CSV_PATH, encoding="utf-8") if line.strip())
-print(f"{utterances} câu, batch {BATCH_SIZE} → {math.ceil(utterances / BATCH_SIZE)} bước mỗi epoch, tối đa {MAX_EPOCHS} epoch")
+steps_per_epoch = math.ceil(utterances / BATCH_SIZE)
+print(f"{utterances} câu, batch {BATCH_SIZE} → {steps_per_epoch} bước mỗi epoch, tối đa {MAX_EPOCHS} epoch")
+print("(Lần đầu mỗi phiên, Piper chuẩn bị âm vị và audio trước khi vào epoch đầu: có thể mất vài phút.)")
 
 EPOCH = re.compile(r"Epoch (\d+):")
+STEP = re.compile(r"\|\s*(\d+)/(\d+)\s*\[")
+epoch_bar = tqdm(total=MAX_EPOCHS, desc="Epoch", unit="epoch")
+step_bar = tqdm(total=steps_per_epoch, desc="Epoch đang chạy", unit="bước")
 proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd="/content", bufsize=0)
 buffer, current, epoch_started, durations = b"", None, time.time(), []
 try:
@@ -469,18 +521,29 @@ try:
             m = EPOCH.search(text)
             if m:
                 epoch = int(m.group(1))
-                if current is not None and epoch != current:
-                    durations.append(time.time() - epoch_started)
-                    recent = durations[-10:]
-                    per_epoch = sum(recent) / len(recent)
-                    left = (MAX_EPOCHS - epoch) * per_epoch / 3600
-                    print(f"Epoch {epoch}/{MAX_EPOCHS} · {per_epoch:.0f} s/epoch · còn khoảng {left:.1f} giờ", flush=True)
                 if epoch != current:
+                    if current is not None:
+                        durations.append(time.time() - epoch_started)
+                        recent = durations[-10:]
+                        per_epoch = sum(recent) / len(recent)
+                        left = (MAX_EPOCHS - epoch) * per_epoch / 3600
+                        epoch_bar.set_postfix_str(f"{per_epoch:.0f} s/epoch · còn ~{left:.1f} giờ")
+                    epoch_bar.n = epoch
+                    epoch_bar.refresh()
+                    step_bar.reset(total=steps_per_epoch)
+                    step_bar.set_description(f"Epoch {epoch}")
                     current, epoch_started = epoch, time.time()
+                s = STEP.search(text)
+                if s:
+                    done, total = int(s.group(1)), int(s.group(2))
+                    if step_bar.total != total:
+                        step_bar.total = total
+                    step_bar.n = done
+                    step_bar.refresh()
                 continue
-            if "it/s" in text or "s/it" in text:
+            if "Validation" in text or "it/s" in text or "s/it" in text:
                 continue
-            print(text[:400], flush=True)
+            tqdm.write(text[:400])
 except KeyboardInterrupt:
     # Stop the training process too, not only this cell.
     proc.terminate()
@@ -488,17 +551,25 @@ except KeyboardInterrupt:
         proc.wait(timeout=60)
     except subprocess.TimeoutExpired:
         proc.kill()
+    step_bar.close()
+    epoch_bar.close()
     print("■ Đã dừng. Checkpoint của epoch xong gần nhất (last.ckpt) đã lưu trên Drive:")
     print("  chạy ô 7 và 8 để nghe thử; chạy lại ô 6 để train tiếp.")
 else:
     code = proc.wait()
+    if code == 0 and current is not None:
+        epoch_bar.n = current + 1  # the last epoch finished
+        epoch_bar.refresh()
+    step_bar.close()
+    epoch_bar.close()
     print("✓ Train xong" if code == 0 else f"✗ Train dừng với mã {code} (xem lỗi phía trên)")
 """, title="6")
 
 code(r"""
 #@title 7. Xuất giọng cho Sách Nói (.zip) { display-mode: "form" }
 #@markdown Dùng checkpoint mới nhất. Có thể chạy giữa chừng để nghe thử rồi train tiếp.
-import json, shutil, zipfile, onnx
+import json, shutil, subprocess, zipfile, onnx
+from tqdm.auto import tqdm
 
 ckpts = sorted(glob.glob(f"{RUN_DIR}/lightning_logs/version_*/checkpoints/last.ckpt"), key=os.path.getmtime)
 if not ckpts:
@@ -508,45 +579,62 @@ out_dir = f"/content/export/vi_VN-{VOICE_NAME}-medium"
 shutil.rmtree(out_dir, ignore_errors=True)
 os.makedirs(out_dir)
 onnx_path = f"{out_dir}/vi_VN-{VOICE_NAME}-medium.onnx"
-!python3 -m piper.train.export_onnx --checkpoint "{ckpt}" --output-file "{onnx_path}"
-
 config = json.load(open(CONFIG_PATH, encoding="utf-8"))
 id_map = config["phoneme_id_map"]
-
-# tokens.txt exactly like sherpa-onnx's piper script: "<symbol> <id>" per line.
-with open(f"{out_dir}/tokens.txt", "w", encoding="utf-8") as f:
-    for symbol, ids in id_map.items():
-        f.write(f"{symbol} {ids[0]}\n")
-
-# Metadata sherpa-onnx reads from Piper models.
-model = onnx.load(onnx_path)
-meta = {
-    "model_type": "vits",
-    "comment": "piper",
-    "language": (config.get("language") or {}).get("name_english", "Vietnamese"),
-    "voice": (config.get("espeak") or {}).get("voice", "vi"),
-    "has_espeak": 1,
-    "n_speakers": config.get("num_speakers", 1),
-    "sample_rate": (config.get("audio") or {}).get("sample_rate", SAMPLE_RATE),
-}
-for k, v in meta.items():
-    p = model.metadata_props.add()
-    p.key, p.value = k, str(v)
-onnx.save(model, onnx_path)
-
-# Same check the app makes: tone digits must be phoneme symbols, and ids must match VAIS-1000.
-missing = [d for d in "2456" if d not in id_map]
-base_map = json.load(open(BASE_CONFIG, encoding="utf-8"))["phoneme_id_map"]
-differ = [s for s in base_map if id_map.get(s) != base_map[s]]
-if missing:
-    raise SystemExit(f"✗ Bộ âm vị thiếu thanh điệu {missing}: app sẽ không nhận giọng này.")
-if differ:
-    print(f"⚠ {len(differ)} ký hiệu âm vị có id khác VAIS-1000 (ví dụ {differ[:5]}). App vẫn dùng tokens.txt của giọng này.")
-
 zip_path = f"{EXPORT_DIR}/{VOICE_NAME}.zip"
-with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
-    z.write(onnx_path, os.path.basename(onnx_path))
-    z.write(f"{out_dir}/tokens.txt", "tokens.txt")
+
+def export_onnx():
+    r = subprocess.run([sys.executable, "-m", "piper.train.export_onnx", "--checkpoint", ckpt, "--output-file", onnx_path],
+                       capture_output=True, text=True, cwd="/content")
+    if r.returncode != 0:
+        print(r.stdout[-3000:], r.stderr[-3000:])
+        raise SystemExit("✗ Xuất ONNX không được")
+
+def write_tokens():
+    # tokens.txt exactly like sherpa-onnx's piper script: "<symbol> <id>" per line, Unix line ends.
+    with open(f"{out_dir}/tokens.txt", "w", encoding="utf-8", newline="\n") as f:
+        for symbol, ids in id_map.items():
+            f.write(f"{symbol} {ids[0]}\n")
+
+def add_metadata():
+    # Metadata sherpa-onnx reads from Piper models.
+    model = onnx.load(onnx_path)
+    meta = {
+        "model_type": "vits",
+        "comment": "piper",
+        "language": (config.get("language") or {}).get("name_english", "Vietnamese"),
+        "voice": (config.get("espeak") or {}).get("voice", "vi"),
+        "has_espeak": 1,
+        "n_speakers": config.get("num_speakers", 1),
+        "sample_rate": (config.get("audio") or {}).get("sample_rate", SAMPLE_RATE),
+    }
+    for k, v in meta.items():
+        p = model.metadata_props.add()
+        p.key, p.value = k, str(v)
+    onnx.save(model, onnx_path)
+
+def check_phonemes():
+    # Same check the app makes: tone digits must be phoneme symbols, and ids should match VAIS-1000.
+    missing = [d for d in "2456" if d not in id_map]
+    if missing:
+        raise SystemExit(f"✗ Bộ âm vị thiếu thanh điệu {missing}: app sẽ không nhận giọng này.")
+    base_map = json.load(open(BASE_CONFIG, encoding="utf-8"))["phoneme_id_map"]
+    differ = [s for s in base_map if id_map.get(s) != base_map[s]]
+    if differ:
+        tqdm.write(f"⚠ {len(differ)} ký hiệu âm vị có id khác VAIS-1000 (ví dụ {differ[:5]}). App vẫn dùng tokens.txt của giọng này.")
+
+def make_zip():
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(onnx_path, os.path.basename(onnx_path))
+        z.write(f"{out_dir}/tokens.txt", "tokens.txt")
+
+steps = [("Xuất ONNX", export_onnx), ("tokens.txt", write_tokens), ("Metadata sherpa-onnx", add_metadata),
+         ("Kiểm tra âm vị", check_phonemes), ("Đóng gói .zip", make_zip)]
+with tqdm(total=len(steps), desc="Xuất giọng", unit="bước") as bar:
+    for name, run in steps:
+        bar.set_postfix_str(name)
+        run()
+        bar.update(1)
 print(f"✓ {zip_path} ({os.path.getsize(zip_path) / 1e6:.0f} MB), từ {os.path.basename(os.path.dirname(os.path.dirname(ckpt)))}/{os.path.basename(ckpt)}")
 print("Tải file này về điện thoại → Sách Nói → Giọng đọc → Thêm giọng từ file (.zip).")
 """, title="7")
