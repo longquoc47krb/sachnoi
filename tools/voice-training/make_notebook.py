@@ -90,7 +90,15 @@ if gpu.returncode != 0:
 print("GPU:", gpu.stdout.strip())
 
 from google.colab import drive
-drive.mount("/content/drive")
+try:
+    drive.mount("/content/drive", force_remount=True)
+except ValueError:
+    print("✗ Chưa kết nối được Google Drive. Chạy lại ô này và trong cửa sổ đăng nhập:")
+    print("  1. chọn đúng tài khoản Google có thư mục SachNoi-voice;")
+    print("  2. ở màn hình quyền bấm 'Select all' (tích hết các ô), rồi Continue.")
+    print("  Cửa sổ không hiện: cho phép popup và cookie bên thứ ba cho colab.research.google.com.")
+    print("  Vẫn lỗi: Runtime → Disconnect and delete runtime, rồi chạy lại từ ô 1.")
+    raise
 for d in (RAW_DIR, VOCALS_DIR, WAVS_DIR, RUN_DIR, BASE_DIR, EXPORT_DIR, CACHE_DIR):
     os.makedirs(d, exist_ok=True)
 print("Thư mục làm việc:", DRIVE_DIR)
