@@ -42,3 +42,4 @@ include(":tts:system")
 include(":tts:onnx")
 
 include(":text:normalizer-vi")
+include(":text:phonemizer-vi")

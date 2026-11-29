@@ -10,7 +10,7 @@ val extractSherpaOnnx =
     tasks.register<ExtractAarTask>("extractSherpaOnnx") {
         url =
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaOnnxVersion/sherpa-onnx-$sherpaOnnxVersion.aar"
-        sha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
+        sha256 = "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50"
         cacheFile = File(gradle.gradleUserHomeDir, "caches/sachnoi/sherpa-onnx-$sherpaOnnxVersion.aar")
         classesJar = layout.buildDirectory.file("sherpa-onnx/classes.jar")
         jniDir = layout.buildDirectory.dir("sherpa-onnx/jni")
@@ -30,6 +30,7 @@ androidComponents {
 
 dependencies {
     api(project(":tts:api"))
+    implementation(project(":text:phonemizer-vi"))
     implementation(project(":core:common"))
     implementation(files(extractSherpaOnnx.flatMap { it.classesJar }))
 }

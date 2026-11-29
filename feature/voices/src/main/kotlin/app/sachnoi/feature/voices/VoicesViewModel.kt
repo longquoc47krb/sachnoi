@@ -178,7 +178,12 @@ class VoicesViewModel
                 viewModelScope.launch(Dispatchers.Default) {
                     sentences.forEachIndexed { i, sentence ->
                         val start = System.nanoTime()
-                        val pcm = engine.synthesize(sentence, speed)
+                        val pcm =
+                            engine.synthesize(
+                                app.sachnoi.text.normalizer.VietnameseNormalizer
+                                    .normalize(sentence),
+                                speed,
+                            )
                         synthMs.addAndGet(elapsedMs(start))
                         audioMs.addAndGet(pcm.durationMs)
                         chunks.send(i to pcm)

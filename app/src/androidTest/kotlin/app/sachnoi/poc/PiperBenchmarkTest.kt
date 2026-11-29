@@ -170,8 +170,10 @@ class PiperBenchmarkTest {
         val splitter = SentenceSplitter()
         return text
             .lineSequence()
-            .map { UnicodeNormalizer.normalize(it) }
-            .flatMap { line -> splitter.split(line).map { it.text } }
+            .map {
+                app.sachnoi.text.normalizer.VietnameseNormalizer
+                    .normalize(UnicodeNormalizer.normalize(it))
+            }.flatMap { line -> splitter.split(line).map { it.text } }
             .toList()
     }
 

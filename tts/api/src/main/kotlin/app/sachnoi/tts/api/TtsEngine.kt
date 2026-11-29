@@ -4,6 +4,9 @@ package app.sachnoi.tts.api
 interface TtsEngine {
     val id: String
 
+    /** Fastest [synthesize] speed that still sounds natural; the player time-stretches beyond it. */
+    val maxSpeed: Float get() = DEFAULT_MAX_SPEED
+
     /** Loads the engine/model for [voice]. Calling it again switches voice. */
     suspend fun init(voice: Voice)
 
@@ -21,6 +24,10 @@ interface TtsEngine {
     suspend fun availableVoices(): List<Voice> = emptyList()
 
     fun release()
+
+    companion object {
+        const val DEFAULT_MAX_SPEED = 3f
+    }
 }
 
 class PcmAudio(

@@ -17,10 +17,10 @@ Giọng đọc nghe "như người thật", không cần mạng. Cuối phase ph
 - [x] Bộ test 500+ trường hợp. _(161 ca viết tay + kiểm tra đọc ngược 0–100.000 và 20.000 số ngẫu nhiên)_
 
 ### Tuần 3–4 — Engine neural
-- [ ] `:tts:onnx`: tích hợp sherpa-onnx + Piper, copy `espeak-ng-data` từ assets ra filesystem.
-- [ ] Pipeline producer/consumer: Channel, prefetch 3–5 câu, huỷ khi seek hoặc đổi giọng.
-- [ ] Phát PCM qua AudioTrack bên trong `SimpleBasePlayer`; time-stretch bằng Sonic khi tốc độ > 2x.
-- [ ] Cắt câu dài hơn ~300 ký tự ở dấu phẩy hoặc chấm phẩy.
+- [x] `:tts:onnx`: tích hợp sherpa-onnx + Piper, ~~copy `espeak-ng-data` từ assets ra filesystem~~ _(sherpa-onnx 2.0.3 + `:text:phonemizer-vi`, không còn espeak-ng — ADR 0003)_
+- [x] Pipeline producer/consumer: Channel, prefetch 3–5 câu, huỷ khi seek hoặc đổi giọng. _(làm từ Phase 1)_
+- [x] Phát PCM qua AudioTrack bên trong `SimpleBasePlayer`; time-stretch bằng Sonic khi tốc độ > 2x.
+- [x] Cắt câu dài hơn ~300 ký tự ở dấu phẩy hoặc chấm phẩy. _(`SentenceSplitter`, từ Phase 0)_
 
 ### Tuần 5 — Quản lý giọng đọc
 - [ ] Danh sách giọng: nghe thử, tải xuống (WorkManager, tải tiếp khi bị gián đoạn, kiểm tra checksum), xoá.

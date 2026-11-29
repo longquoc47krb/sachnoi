@@ -13,7 +13,6 @@ import androidx.media3.session.SessionResult
 import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.SentenceRepository
-import app.sachnoi.tts.system.SystemTtsEngine
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
@@ -33,7 +32,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        val player = TtsPlayer(this, library, sentences, settings) { SystemTtsEngine(this) }
+        val player = TtsPlayer(this, library, sentences, settings)
         val builder =
             MediaSession
                 .Builder(this, player)

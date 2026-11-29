@@ -5,8 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.model.PlaybackPrefs
+import app.sachnoi.feature.player.Engines
 import app.sachnoi.feature.player.PcmStreamPlayer
+import app.sachnoi.feature.player.TimeStretch
+import app.sachnoi.text.normalizer.VietnameseNormalizer
 import app.sachnoi.tts.api.Voice
+import app.sachnoi.tts.onnx.SherpaPiperEngine
 import app.sachnoi.tts.system.SystemTtsEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -38,13 +42,16 @@ class SettingsViewModel
         private val _state = MutableStateFlow(SettingsUiState())
         val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
-        private val engine = SystemTtsEngine(context)
+        private val systemEngine = SystemTtsEngine(context)
+        private val piperEngine = SherpaPiperEngine(Engines.voicesDir(context))
         private var preview: Job? = null
 
         init {
             viewModelScope.launch { settings.prefs.collect { p -> _state.update { it.copy(prefs = p) } } }
             viewModelScope.launch {
-                val voices = runCatching { engine.availableVoices() }
+                // Neural (Piper) voices first: they sound more natural; Android TTS is the fallback.
+                val piper = runCatching { piperEngine.availableVoices() }.getOrDefault(emptyList())
+                val voices = runCatching { piper + systemEngine.availableVoices() }
                 _state.update {
                     it.copy(
                         voices = voices.getOrDefault(emptyList()),
@@ -73,15 +80,21 @@ class SettingsViewModel
                 viewModelScope.launch {
                     _state.update { it.copy(previewing = true) }
                     try {
+                        val engine =
+                            if (Engines.engineIdOf(p.voiceId) ==
+                                SherpaPiperEngine.ID
+                            ) {
+                                piperEngine
+                            } else {
+                                systemEngine
+                            }
                         engine.init(
-                            Voice(
-                                id = p.voiceId,
-                                engineId = SystemTtsEngine.ID,
-                                displayName = p.voiceId,
-                                language = "vi-VN",
-                            ),
+                            Voice(id = p.voiceId, engineId = engine.id, displayName = p.voiceId, language = "vi-VN"),
                         )
-                        val pcm = engine.synthesize(SAMPLE, p.speed, p.pitch)
+                        val spoken = VietnameseNormalizer.normalize(SAMPLE)
+                        val engineSpeed = p.speed.coerceAtMost(engine.maxSpeed)
+                        val raw = engine.synthesize(spoken, engineSpeed, p.pitch)
+                        val pcm = if (p.speed > engineSpeed) TimeStretch.apply(raw, p.speed / engineSpeed) else raw
                         withContext(Dispatchers.IO) {
                             val out = PcmStreamPlayer(pcm.sampleRate)
                             try {
@@ -102,7 +115,8 @@ class SettingsViewModel
 
         override fun onCleared() {
             preview?.cancel()
-            engine.release()
+            systemEngine.release()
+            piperEngine.release()
         }
 
         private companion object {

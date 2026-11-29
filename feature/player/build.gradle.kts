@@ -5,6 +5,7 @@ plugins {
 dependencies {
     api(project(":tts:api"))
     implementation(project(":tts:system"))
+    implementation(project(":tts:onnx"))
     implementation(project(":core:data"))
     implementation(project(":text:normalizer-vi"))
     implementation(libs.kotlinx.coroutines.android)

@@ -41,7 +41,7 @@ fun SettingsScreen(
         Text("Giọng đọc", style = MaterialTheme.typography.titleMedium)
         if (state.loadingVoices) LinearProgressIndicator(Modifier.fillMaxWidth())
         val options =
-            listOf(SystemTtsEngine.DEFAULT_VOICE_ID to "Tự chọn giọng tốt nhất") +
+            listOf(SystemTtsEngine.DEFAULT_VOICE_ID to "Android TTS · tự chọn giọng") +
                 state.voices.map { it.id to it.displayName }
         options.forEach { (id, label) ->
             Row(

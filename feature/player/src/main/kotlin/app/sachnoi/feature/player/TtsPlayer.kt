@@ -22,7 +22,6 @@ import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.SentenceRepository
 import app.sachnoi.core.model.PlaybackPrefs
 import app.sachnoi.core.model.ReadingPosition
-import app.sachnoi.tts.api.TtsEngine
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -49,10 +48,9 @@ class TtsPlayer(
     private val library: LibraryRepository,
     private val sentenceRepository: SentenceRepository,
     private val settings: PlaybackSettingsRepository,
-    engineFactory: () -> TtsEngine,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val engines = EngineHolder(engineFactory)
+    private val engines = EngineHolder({ voiceId -> Engines.create(context, voiceId) }, Engines::engineIdOf)
     private val pipeline = SpeechPipeline(scope, engines, PipelineListener())
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val wakeLock =

@@ -132,7 +132,13 @@ class SpeechPipeline(
         repeat(ATTEMPTS) { attempt ->
             try {
                 val spoken = speechText(text).ifBlank { text }
-                return withTimeout(WATCHDOG_MS) { engines.get(voiceId).synthesize(spoken, speed, pitch) }
+                return withTimeout(WATCHDOG_MS) {
+                    val engine = engines.get(voiceId)
+                    // Above what the engine does naturally, synthesize at its limit and time-stretch the rest.
+                    val engineSpeed = speed.coerceAtMost(engine.maxSpeed)
+                    val pcm = engine.synthesize(spoken, engineSpeed, pitch)
+                    if (speed > engineSpeed) TimeStretch.apply(pcm, speed / engineSpeed) else pcm
+                }
             } catch (e: TimeoutCancellationException) {
                 Log.w(TAG, "sentence $index: engine stuck for ${WATCHDOG_MS}ms, restarting (attempt ${attempt + 1})")
                 lastError = e
@@ -157,9 +163,13 @@ class SpeechPipeline(
     }
 }
 
-/** Owns the TTS engine; recreates it when the watchdog fires or the voice changes. */
+/**
+ * Owns the TTS engine; recreates it when the watchdog fires, the voice changes, or the new voice
+ * belongs to another engine ([factory] picks the engine from the voice id).
+ */
 class EngineHolder(
-    private val factory: () -> TtsEngine,
+    private val factory: (voiceId: String) -> TtsEngine,
+    private val engineIdOf: (voiceId: String) -> String,
 ) {
     private var engine: TtsEngine? = null
     private var voiceId: String? = null
@@ -169,7 +179,11 @@ class EngineHolder(
         mutex.withLock {
             val current = engine
             if (current != null && this.voiceId == voiceId) return@withLock current
-            val e = current ?: factory().also { engine = it }
+            if (current != null && current.id != engineIdOf(voiceId)) {
+                current.release()
+                engine = null
+            }
+            val e = engine ?: factory(voiceId).also { engine = it }
             e.init(Voice(id = voiceId, engineId = e.id, displayName = voiceId, language = "vi-VN"))
             this.voiceId = voiceId
             e
