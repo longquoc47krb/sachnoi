@@ -382,7 +382,7 @@ class Pronunciations private constructor(
         val cmudict: Pronunciations by lazy {
             val stream =
                 checkNotNull(
-                    Pronunciations::class.java.getResourceAsStream("cmudict.txt.gz"),
+                    Pronunciations::class.java.getResourceAsStream("/app/sachnoi/text/english/cmudict.txt.gz"),
                 ) { "cmudict.txt.gz missing" }
             Pronunciations(GZIPInputStream(stream).bufferedReader(Charsets.UTF_8).use { it.readText() })
         }

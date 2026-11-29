@@ -104,9 +104,12 @@ class VietnamesePhonemizer private constructor(
         /** Loads the bundled table (once per process; ~18.6k entries, ~300 KB). */
         val instance: VietnamesePhonemizer by lazy { load() }
 
+        /** Absolute path: R8 moves classes to other packages, so a path relative to the class breaks. */
+        private const val SYLLABLES = "/app/sachnoi/text/phonemizer/vi_syllables.tsv"
+
         private fun load(): VietnamesePhonemizer {
             val stream =
-                checkNotNull(VietnamesePhonemizer::class.java.getResourceAsStream("vi_syllables.tsv")) {
+                checkNotNull(VietnamesePhonemizer::class.java.getResourceAsStream(SYLLABLES)) {
                     "vi_syllables.tsv missing from resources"
                 }
             val map = HashMap<String, String>(TABLE_CAPACITY)
