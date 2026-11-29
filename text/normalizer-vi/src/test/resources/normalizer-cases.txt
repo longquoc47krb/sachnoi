@@ -1,0 +1,194 @@
+# Vietnamese normalizer cases: "input ⇒ expected spoken text". Blank lines and # comments are ignored.
+
+# --- Plain numbers
+0 ⇒ không
+1 ⇒ một
+5 ⇒ năm
+10 ⇒ mười
+11 ⇒ mười một
+14 ⇒ mười bốn
+15 ⇒ mười lăm
+19 ⇒ mười chín
+20 ⇒ hai mươi
+21 ⇒ hai mươi mốt
+24 ⇒ hai mươi tư
+25 ⇒ hai mươi lăm
+30 ⇒ ba mươi
+41 ⇒ bốn mươi mốt
+55 ⇒ năm mươi lăm
+99 ⇒ chín mươi chín
+100 ⇒ một trăm
+101 ⇒ một trăm linh một
+104 ⇒ một trăm linh bốn
+105 ⇒ một trăm linh năm
+110 ⇒ một trăm mười
+111 ⇒ một trăm mười một
+115 ⇒ một trăm mười lăm
+121 ⇒ một trăm hai mươi mốt
+200 ⇒ hai trăm
+999 ⇒ chín trăm chín mươi chín
+1000 ⇒ một nghìn
+1001 ⇒ một nghìn không trăm linh một
+1010 ⇒ một nghìn không trăm mười
+1050 ⇒ một nghìn không trăm năm mươi
+1100 ⇒ một nghìn một trăm
+1985 ⇒ một nghìn chín trăm tám mươi lăm
+2000 ⇒ hai nghìn
+2024 ⇒ hai nghìn không trăm hai mươi tư
+2026 ⇒ hai nghìn không trăm hai mươi sáu
+10000 ⇒ mười nghìn
+15000 ⇒ mười lăm nghìn
+21000 ⇒ hai mươi mốt nghìn
+100000 ⇒ một trăm nghìn
+1000000 ⇒ một triệu
+1000005 ⇒ một triệu không trăm linh năm
+1005000 ⇒ một triệu không trăm linh năm nghìn
+1.250.000 ⇒ một triệu hai trăm năm mươi nghìn
+12.500.000 ⇒ mười hai triệu năm trăm nghìn
+1.000.000.000 ⇒ một tỷ
+2.400.000.000 ⇒ hai tỷ bốn trăm triệu
+1.000.000.000.000 ⇒ một nghìn tỷ
+Có 3 người. ⇒ Có ba người.
+Nhà số 105 ⇒ Nhà số một trăm linh năm
+
+# --- Decimals
+3,5 ⇒ ba phẩy năm
+3,25 ⇒ ba phẩy hai mươi lăm
+3,05 ⇒ ba phẩy không năm
+0,5 ⇒ không phẩy năm
+3.5 ⇒ ba chấm năm
+1.250.000,5 ⇒ một triệu hai trăm năm mươi nghìn phẩy năm
+
+# --- Long digit strings (phone numbers, codes)
+0912345678 ⇒ không chín một hai ba bốn năm sáu bảy tám
+Gọi 0912345678 nhé ⇒ Gọi không chín một hai ba bốn năm sáu bảy tám nhé
+
+# --- Money
+1.250.000 đ ⇒ một triệu hai trăm năm mươi nghìn đồng
+12.500.000 đ ⇒ mười hai triệu năm trăm nghìn đồng
+15.000đ ⇒ mười lăm nghìn đồng
+500 VNĐ ⇒ năm trăm đồng
+20 USD ⇒ hai mươi đô la Mỹ
+$5 ⇒ năm đô la
+€20 ⇒ hai mươi ơ rô
+50k ⇒ năm mươi nghìn
+5tr ⇒ năm triệu
+15.000đ/kg ⇒ mười lăm nghìn đồng một ki lô gam
+2,4 tỷ đồng ⇒ hai phẩy bốn tỷ đồng
+
+# --- Units and percent
+3,5 kg ⇒ ba phẩy năm ki lô gam
+45% ⇒ bốn mươi lăm phần trăm
+37°C ⇒ ba mươi bảy độ xê
+14°C ⇒ mười bốn độ xê
+5,2%/năm ⇒ năm phẩy hai phần trăm một năm
+60 km/h ⇒ sáu mươi ki lô mét trên giờ
+25 km/h ⇒ hai mươi lăm ki lô mét trên giờ
+1.726 km ⇒ một nghìn bảy trăm hai mươi sáu ki lô mét
+500 ml ⇒ năm trăm mi li lít
+2 lít ⇒ hai lít
+100 m ⇒ một trăm mét
+50 m2 ⇒ năm mươi mét vuông
+30 cm ⇒ ba mươi xen ti mét
+64 GB ⇒ sáu mươi tư gi ga bai
+5000 mAh ⇒ năm nghìn mi li am pe giờ
+~5 km ⇒ khoảng năm ki lô mét
+5 người ⇒ năm người
+10 giờ ⇒ mười giờ
+
+# --- Dates
+27/11/2026 ⇒ ngày hai mươi bảy tháng mười một năm hai nghìn không trăm hai mươi sáu
+ngày 27/11/2026 ⇒ ngày hai mươi bảy tháng mười một năm hai nghìn không trăm hai mươi sáu
+Ngày 1/4/2025 ⇒ ngày một tháng tư năm hai nghìn không trăm hai mươi lăm
+27-11-2026 ⇒ ngày hai mươi bảy tháng mười một năm hai nghìn không trăm hai mươi sáu
+ngày 2/9 ⇒ ngày hai tháng chín
+tối 30/4 ⇒ tối ngày ba mươi tháng tư
+12/2025 ⇒ tháng mười hai năm hai nghìn không trăm hai mươi lăm
+tháng 12/2025 ⇒ tháng mười hai năm hai nghìn không trăm hai mươi lăm
+năm 1945 ⇒ năm một nghìn chín trăm bốn mươi lăm
+
+# --- Times
+20h30 ⇒ hai mươi giờ ba mươi phút
+6h15 ⇒ sáu giờ mười lăm phút
+lúc 8h ⇒ lúc tám giờ
+20:30 ⇒ hai mươi giờ ba mươi phút
+07:05 ⇒ bảy giờ năm phút
+8:30:15 ⇒ tám giờ ba mươi phút mười lăm giây
+
+# --- Ranges
+2025–2027 ⇒ hai nghìn không trăm hai mươi lăm đến hai nghìn không trăm hai mươi bảy
+1945-1954 ⇒ một nghìn chín trăm bốn mươi lăm đến một nghìn chín trăm năm mươi tư
+3–5 ngày ⇒ ba đến năm ngày
+
+# --- Ordinals
+thứ 2 ⇒ thứ hai
+thứ 4 ⇒ thứ tư
+thứ 1 ⇒ thứ nhất
+lần thứ 5 ⇒ lần thứ năm
+hạng 3 ⇒ hạng ba
+
+# --- Roman numerals
+Chương XIV ⇒ Chương mười bốn
+Chương I ⇒ Chương một
+thế kỷ XXI ⇒ thế kỷ hai mươi mốt
+Hồi IX ⇒ Hồi chín
+Phần II ⇒ Phần hai
+Chapter IV ⇒ Chapter bốn
+XIV ⇒ mười bốn
+XXVII. ⇒ hai mươi bảy
+
+# --- Fractions and maths
+3/4 ⇒ ba phần bốn
+3x4 ⇒ ba nhân bốn
+2+2=4 ⇒ hai cộng hai bằng bốn
+
+# --- Abbreviations
+TP.HCM ⇒ thành phố Hồ Chí Minh
+đi TP.HCM. ⇒ đi thành phố Hồ Chí Minh.
+TP. Huế ⇒ thành phố Huế
+GS.TS Minh ⇒ giáo sư tiến sĩ Minh
+PGS.TS Lan ⇒ phó giáo sư tiến sĩ Lan
+ThS. Hoa ⇒ thạc sĩ Hoa
+sửa mái nhà, v.v. ⇒ sửa mái nhà, vân vân
+UBND tỉnh ⇒ ủy ban nhân dân tỉnh
+Bộ KH&CN ⇒ Bộ khoa học và công nghệ
+công ty TNHH Bình An ⇒ công ty trách nhiệm hữu hạn Bình An
+Q.1 ⇒ quận một
+P. 3 ⇒ phường ba
+học sinh THPT ⇒ học sinh trung học phổ thông
+Mr. Smith ⇒ mít tơ Smith
+
+# --- Loanwords
+email ⇒ i meo
+kiểm tra email lần cuối ⇒ kiểm tra i meo lần cuối
+Facebook ⇒ phây búc
+tắt Wi-Fi ⇒ tắt oai phai
+chiếc laptop cũ ⇒ chiếc láp tóp cũ
+Android 14 ⇒ an đờ roi mười bốn
+xem video trên YouTube ⇒ xem vi đê ô trên diu túp
+OK ⇒ ô kê
+
+# --- Acronyms
+tàu SE3 ⇒ tàu ét e ba
+mạng 4G ⇒ mạng bốn giê
+H2O ⇒ hát hai ô
+GDP ⇒ giê đê pê
+USA ⇒ u ét a
+máy ATM ⇒ máy a tê em mờ
+TẮT ĐÈN ⇒ TẮT ĐÈN
+CON ĐƯỜNG ⇒ CON ĐƯỜNG
+AI ⇒ ây ai
+
+# --- Symbols
+Bình & An ⇒ Bình và An
+a@b ⇒ a a còng b
+
+# --- Sentences from testdata/tts-sample-vi.txt
+Tối ngày 27/11/2026, đúng 20h30, chuyến tàu SE3 rời ga Hà Nội đi TP.HCM. ⇒ Tối ngày hai mươi bảy tháng mười một năm hai nghìn không trăm hai mươi sáu, đúng hai mươi giờ ba mươi phút, chuyến tàu ét e ba rời ga Hà Nội đi thành phố Hồ Chí Minh.
+Trên toa số 5 có khoảng 64 hành khách; phần lớn là sinh viên về quê nghỉ lễ. ⇒ Trên toa số năm có khoảng sáu mươi tư hành khách; phần lớn là sinh viên về quê nghỉ lễ.
+Ông Minh, 58 tuổi, GS.TS ngành Vật lý của một trường đại học ở Huế, ngồi cạnh cửa sổ. ⇒ Ông Minh, năm mươi tám tuổi, giáo sư tiến sĩ ngành Vật lý của một trường đại học ở Huế, ngồi cạnh cửa sổ.
+Chị vừa nhận thưởng cuối năm 12.500.000 đ, tức là khoảng 3,5 tháng lương. ⇒ Chị vừa nhận thưởng cuối năm mười hai triệu năm trăm nghìn đồng, tức là khoảng ba phẩy năm tháng lương.
+Gần nửa đêm, nhiệt độ ngoài trời giảm xuống còn 14°C. ⇒ Gần nửa đêm, nhiệt độ ngoài trời giảm xuống còn mười bốn độ xê.
+Dự án được UBND tỉnh Thừa Thiên Huế và Bộ KH&CN tài trợ 2,4 tỷ đồng trong giai đoạn 2025–2027. ⇒ Dự án được ủy ban nhân dân tỉnh Thừa Thiên Huế và Bộ khoa học và công nghệ tài trợ hai phẩy bốn tỷ đồng trong giai đoạn hai nghìn không trăm hai mươi lăm đến hai nghìn không trăm hai mươi bảy.
+Sáng hôm sau, lúc 6h15, tàu dừng ở ga Đà Nẵng 20 phút. ⇒ Sáng hôm sau, lúc sáu giờ mười lăm phút, tàu dừng ở ga Đà Nẵng hai mươi phút.
+"Thế kỷ XXI rồi, mọi thứ đổi khác nhiều lắm," ông chậm rãi nói. ⇒ "Thế kỷ hai mươi mốt rồi, mọi thứ đổi khác nhiều lắm," ông chậm rãi nói.

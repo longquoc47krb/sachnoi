@@ -1,6 +1,8 @@
 package app.sachnoi.feature.player
 
 import android.util.Log
+import app.sachnoi.text.normalizer.PauseRules
+import app.sachnoi.text.normalizer.VietnameseNormalizer
 import app.sachnoi.tts.api.PcmAudio
 import app.sachnoi.tts.api.TtsEngine
 import app.sachnoi.tts.api.Voice
@@ -28,6 +30,8 @@ class SpeechPipeline(
     private val scope: CoroutineScope,
     private val engines: EngineHolder,
     private val listener: Listener,
+    /** What the engine should say for a displayed sentence (numbers, dates, abbreviations → words). */
+    private val speechText: (String) -> String = VietnameseNormalizer::normalize,
 ) {
     interface Listener {
         /** Main thread. The sentence at [index] starts playing. */
@@ -77,7 +81,7 @@ class SpeechPipeline(
                             if (pcm == null || pcm.samples.isEmpty()) continue
                             val out = playerFor(pcm.sampleRate)
                             if (!out.write(pcm)) break
-                            out.writeSilence((SENTENCE_GAP_MS / speed).toInt())
+                            out.writeSilence((PauseRules.gapAfterMs(sentences[i]) / speed).toInt())
                         }
                         player?.drain()
                     }
@@ -127,7 +131,8 @@ class SpeechPipeline(
         var lastError: Throwable? = null
         repeat(ATTEMPTS) { attempt ->
             try {
-                return withTimeout(WATCHDOG_MS) { engines.get(voiceId).synthesize(text, speed, pitch) }
+                val spoken = speechText(text).ifBlank { text }
+                return withTimeout(WATCHDOG_MS) { engines.get(voiceId).synthesize(spoken, speed, pitch) }
             } catch (e: TimeoutCancellationException) {
                 Log.w(TAG, "sentence $index: engine stuck for ${WATCHDOG_MS}ms, restarting (attempt ${attempt + 1})")
                 lastError = e
@@ -148,7 +153,6 @@ class SpeechPipeline(
         const val PREFETCH = 4
         const val WATCHDOG_MS = 10_000L
         private const val ATTEMPTS = 2
-        private const val SENTENCE_GAP_MS = 180
         private const val TAG = "SpeechPipeline"
     }
 }

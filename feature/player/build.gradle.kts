@@ -6,6 +6,7 @@ dependencies {
     api(project(":tts:api"))
     implementation(project(":tts:system"))
     implementation(project(":core:data"))
+    implementation(project(":text:normalizer-vi"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.guava)

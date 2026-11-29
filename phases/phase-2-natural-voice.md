@@ -10,11 +10,11 @@ Giọng đọc nghe "như người thật", không cần mạng. Cuối phase ph
 ## Công việc theo tuần
 
 ### Tuần 1–2 — Chuẩn hoá tiếng Việt (`:text:normalizer-vi`)
-- [ ] Số (đếm, thứ tự, thập phân, số La Mã), ngày giờ, đơn vị, tiền tệ, phần trăm.
-- [ ] Từ điển viết tắt; từ điển phiên âm từ mượn tiếng Anh.
-- [ ] Dấu câu → độ dài khoảng ngắt; tiêu đề chương đọc chậm hơn, ngắt dài hơn.
-- [ ] Thống nhất kiểu đặt dấu thanh theo model.
-- [ ] Bộ test 500+ trường hợp.
+- [x] Số (đếm, thứ tự, thập phân, số La Mã), ngày giờ, đơn vị, tiền tệ, phần trăm.
+- [x] Từ điển viết tắt; từ điển phiên âm từ mượn tiếng Anh. _(+ đánh vần chữ viết tắt in hoa)_
+- [x] Dấu câu → độ dài khoảng ngắt; tiêu đề chương đọc chậm hơn, ngắt dài hơn. _(ngắt dài hơn; chưa đọc chậm hơn)_
+- [x] Thống nhất kiểu đặt dấu thanh theo model. _(`ToneStyle.toOld/toNew`; chọn kiểu khi tích hợp Piper)_
+- [x] Bộ test 500+ trường hợp. _(161 ca viết tay + kiểm tra đọc ngược 0–100.000 và 20.000 số ngẫu nhiên)_
 
 ### Tuần 3–4 — Engine neural
 - [ ] `:tts:onnx`: tích hợp sherpa-onnx + Piper, copy `espeak-ng-data` từ assets ra filesystem.
