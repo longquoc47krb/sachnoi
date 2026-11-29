@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.sachnoi.core.model.PlaybackPrefs
@@ -33,6 +34,7 @@ class PlaybackSettingsRepository
                         pitch = (p[PITCH] ?: 1f).coerceIn(MIN_PITCH, MAX_PITCH),
                         autoLanguage = p[AUTO_LANGUAGE] ?: PlaybackPrefs().autoLanguage,
                         englishVoiceId = p[ENGLISH_VOICE] ?: PlaybackPrefs().englishVoiceId,
+                        expressiveness = (p[EXPRESSIVENESS] ?: PlaybackPrefs().expressiveness).coerceIn(0, 3),
                     )
                 }.distinctUntilChanged()
 
@@ -46,6 +48,10 @@ class PlaybackSettingsRepository
 
         suspend fun setAutoLanguage(enabled: Boolean) {
             context.playbackStore.edit { it[AUTO_LANGUAGE] = enabled }
+        }
+
+        suspend fun setExpressiveness(level: Int) {
+            context.playbackStore.edit { it[EXPRESSIVENESS] = level.coerceIn(0, 3) }
         }
 
         suspend fun setEnglishVoice(voiceId: String) {
@@ -68,5 +74,6 @@ class PlaybackSettingsRepository
             private val PITCH = floatPreferencesKey("pitch")
             private val AUTO_LANGUAGE = booleanPreferencesKey("auto_language")
             private val ENGLISH_VOICE = stringPreferencesKey("english_voice")
+            private val EXPRESSIVENESS = intPreferencesKey("expressiveness")
         }
     }

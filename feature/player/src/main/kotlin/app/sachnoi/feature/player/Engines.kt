@@ -17,9 +17,15 @@ object Engines {
     fun create(
         context: Context,
         voiceId: String,
+        tuning: PiperTuning = PiperTuning.DEFAULT,
     ): TtsEngine =
         when (engineIdOf(voiceId)) {
-            SherpaPiperEngine.ID -> SherpaPiperEngine(voicesDir(context))
+            SherpaPiperEngine.ID ->
+                SherpaPiperEngine(
+                    voicesDir(context),
+                    noiseScale = tuning.noiseScale,
+                    noiseScaleW = tuning.noiseScaleW,
+                )
             else -> SystemTtsEngine(context)
         }
 }

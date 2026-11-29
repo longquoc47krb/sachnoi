@@ -98,6 +98,11 @@ class SettingsViewModel
 
         fun selectEnglishVoice(id: String) = viewModelScope.launch { settings.setEnglishVoice(id) }
 
+        fun setExpressiveness(level: Int) = viewModelScope.launch { settings.setExpressiveness(level) }
+
+        /** Reads a short scene with dialogue and emotions at the chosen expressiveness. */
+        fun previewExpressive() = speak(VoicePreview.EXPRESSIVE_SAMPLE)
+
         fun previewEnglish() = speak(VoicePreview.ENGLISH_SAMPLE, voiceId = _state.value.prefs.englishVoiceId)
 
         /** Reads [text] with the current voice (or [voiceId]), speed, pitch and pronunciation dictionary. */
@@ -111,7 +116,15 @@ class SettingsViewModel
                 viewModelScope.launch {
                     _state.update { it.copy(previewing = true) }
                     try {
-                        VoicePreview.play(context, p.voiceId, p.speed, p.pitch, text, pronunciations.dictionary.first())
+                        VoicePreview.play(
+                            context,
+                            p.voiceId,
+                            p.speed,
+                            p.pitch,
+                            text,
+                            pronunciations.dictionary.first(),
+                            expressiveness = p.expressiveness,
+                        )
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
                         _state.update { it.copy(message = "Không đọc thử được: ${e.message}") }

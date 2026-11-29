@@ -6,6 +6,8 @@ import app.sachnoi.text.normalizer.LanguageGuesser
 import app.sachnoi.text.normalizer.MixedLanguage
 import app.sachnoi.text.normalizer.PauseRules
 import app.sachnoi.text.normalizer.PronunciationDictionary
+import app.sachnoi.text.normalizer.ProsodyAnalyzer
+import app.sachnoi.text.normalizer.ProsodyStyle
 import app.sachnoi.text.normalizer.VietnameseNormalizer
 import app.sachnoi.text.phonemizer.VietnamesePhonemizer
 import app.sachnoi.tts.api.PcmAudio
@@ -43,7 +45,10 @@ class SpeechPipeline(
     /** Sentences heard before or pre-rendered are played from here instead of being synthesized. */
     cache: AudioCache? = null,
 ) {
-    private val audio = SentenceAudio(engines, plan, cache, scope)
+    private val audio = SentenceAudio(engines, plan, cache, scope) { cacheTag }
+
+    /** Set by the owner when the Piper tuning changes (see [PiperTuning.cacheTag]). */
+    @Volatile var cacheTag: String = ""
 
     @Volatile private var englishVoice: String? = null
 
@@ -76,11 +81,19 @@ class SpeechPipeline(
         pitch: Float,
         /** Voice for English sentences, or null to read everything with [voiceId]. */
         englishVoiceId: String? = null,
+        /** Expressive reading strength (0 = flat), see [ProsodyStyle.scaled]. */
+        expressiveness: Float = 0f,
     ) {
         stop()
         paused = false
         if (from !in sentences.indices) return
         val voices = LanguageVoices.assign(sentences, voiceId, englishVoiceId)
+        val styles =
+            if (expressiveness > 0f) {
+                ProsodyAnalyzer.analyze(sentences).map { it.scaled(expressiveness) }
+            } else {
+                List(sentences.size) { ProsodyStyle.NEUTRAL }
+            }
         englishVoice = englishVoiceId
         job =
             scope.launch {
@@ -88,7 +101,7 @@ class SpeechPipeline(
                 val producer =
                     launch(Dispatchers.Default) {
                         for (i in from until sentences.size) {
-                            chunks.send(i to synthesize(i, sentences[i], voices[i], speed, pitch))
+                            chunks.send(i to synthesize(i, sentences[i], voices[i], speed, pitch, styles[i]))
                         }
                         chunks.close()
                     }
@@ -99,7 +112,9 @@ class SpeechPipeline(
                             if (pcm == null || pcm.samples.isEmpty()) continue
                             val out = playerFor(pcm.sampleRate)
                             if (!out.write(pcm)) break
-                            out.writeSilence((PauseRules.gapAfterMs(sentences[i]) / speed).toInt())
+                            out.writeSilence(
+                                (PauseRules.gapAfterMs(sentences[i]) * styles[i].pauseAfter / speed).toInt(),
+                            )
                         }
                         player?.drain()
                     }
@@ -145,13 +160,20 @@ class SpeechPipeline(
         voiceId: String,
         speed: Float,
         pitch: Float,
+        style: ProsodyStyle = ProsodyStyle.NEUTRAL,
     ): PcmAudio? {
         var lastError: Throwable? = null
         repeat(ATTEMPTS) { attempt ->
             try {
                 return withTimeout(WATCHDOG_MS) {
                     val (pcm, engineSpeed) = audio.engineAudio(text, voiceId, speed, pitch, englishVoice)
-                    if (speed > engineSpeed) TimeStretch.apply(pcm, speed / engineSpeed) else pcm
+                    // Prosody is applied after the cache: one cached sentence serves every style.
+                    TimeStretch.process(
+                        pcm,
+                        tempo = speed / engineSpeed * style.speed,
+                        pitch = style.pitch,
+                        gain = style.volume,
+                    )
                 }
             } catch (e: TimeoutCancellationException) {
                 Log.w(TAG, "sentence $index: engine stuck for ${WATCHDOG_MS}ms, restarting (attempt ${attempt + 1})")
@@ -195,6 +217,8 @@ class SentenceAudio(
     private val cache: AudioCache?,
     /** Where cache writes run without holding up playback. */
     private val scope: CoroutineScope,
+    /** Extra cache-key text for engine settings that change the sound (Piper noise scales). */
+    private val cacheTag: () -> String = { "" },
 ) {
     /** Returns the audio and the speed it was made at (above the engine's limit the caller time-stretches). */
     suspend fun engineAudio(
@@ -244,11 +268,11 @@ class SentenceAudio(
         pitch: Float,
     ): String =
         if (parts.size == 1) {
-            c.key(parts[0].spoken, parts[0].voiceId, engineSpeed, pitch)
+            c.key(parts[0].spoken, parts[0].voiceId + cacheTag(), engineSpeed, pitch)
         } else {
             c.key(
                 parts.joinToString(PART_SEPARATOR) { it.voiceId + VOICE_SEPARATOR + it.spoken },
-                MIXED,
+                MIXED + cacheTag(),
                 engineSpeed,
                 pitch,
             )

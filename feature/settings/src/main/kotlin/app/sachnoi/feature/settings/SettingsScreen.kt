@@ -35,6 +35,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.PlaybackSettingsRepository
+import app.sachnoi.feature.player.Expressiveness
 import app.sachnoi.tts.system.SystemTtsEngine
 
 @Composable
@@ -93,6 +94,9 @@ fun SettingsScreen(
         )
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        ExpressiveSection(state, viewModel)
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
         EnglishSection(state, viewModel)
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -142,6 +146,32 @@ private fun CacheSection(
 private const val GB = 1024 * AudioCache.MB
 
 private fun mb(bytes: Long) = "%.0f MB".format(bytes / AudioCache.MB.toDouble())
+
+@Composable
+private fun ExpressiveSection(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    Text("Biểu cảm khi đọc", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Đọc theo ngữ cảnh: lời thoại, câu hỏi, câu cảm thán, chỗ ngập ngừng và cảm xúc trong câu " +
+            "(“quát”, “thì thầm”, “khóc”, “reo lên”…) được đọc khác giọng kể. " +
+            "Mức Vừa và Mạnh còn làm giọng Piper bớt đều đều.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Expressiveness.LABELS.forEachIndexed { level, label ->
+            FilterChip(
+                selected = state.prefs.expressiveness == level,
+                onClick = { viewModel.setExpressiveness(level) },
+                label = { Text(label) },
+            )
+        }
+    }
+    OutlinedButton(onClick = viewModel::previewExpressive, enabled = !state.previewing) {
+        Text(if (state.previewing) "Đang đọc thử…" else "Nghe thử biểu cảm")
+    }
+}
 
 @Composable
 private fun EnglishSection(

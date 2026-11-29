@@ -149,7 +149,8 @@ class PrerenderWorker(
         runCatching { setForeground(foregroundInfo(book.title, 0f)) }
             .onFailure { Log.i(TAG, "running without a foreground notification", it) }
 
-        val engines = EngineHolder({ Engines.create(applicationContext, it) }, Engines::engineIdOf)
+        val tuning = Expressiveness.piperTuning(prefs.expressiveness)
+        val engines = EngineHolder({ Engines.create(applicationContext, it, tuning) }, Engines::engineIdOf)
         try {
             return coroutineScope {
                 val audio =
@@ -158,6 +159,7 @@ class PrerenderWorker(
                         plan = SpeechText.planner({ dictionary }),
                         cache = cache,
                         scope = this,
+                        cacheTag = { tuning.cacheTag },
                     )
                 val chapters = to - from + 1
                 for (chapter in from..to) {

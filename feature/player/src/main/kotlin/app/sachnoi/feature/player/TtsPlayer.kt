@@ -55,7 +55,10 @@ class TtsPlayer(
     cache: AudioCache,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val engines = EngineHolder({ voiceId -> Engines.create(context, voiceId) }, Engines::engineIdOf)
+
+    /** Piper's noise scales for the current expressiveness level; a change reloads the engine. */
+    @Volatile private var tuning = PiperTuning.DEFAULT
+    private val engines = EngineHolder({ voiceId -> Engines.create(context, voiceId, tuning) }, Engines::engineIdOf)
 
     /** User pronunciations, applied before the normalizer; edits take effect from the next sentence synthesized. */
     @Volatile private var dictionary = PronunciationDictionary.EMPTY
@@ -121,6 +124,12 @@ class TtsPlayer(
             settings.prefs.collect { p ->
                 val changed = p != prefs
                 prefs = p
+                val newTuning = Expressiveness.piperTuning(p.expressiveness)
+                if (newTuning != tuning) {
+                    tuning = newTuning
+                    pipeline.cacheTag = newTuning.cacheTag
+                    engines.reset()
+                }
                 if (changed && playWhenReady && pipeline.isRunning) startPipeline()
                 invalidateState()
             }
@@ -315,6 +324,7 @@ class TtsPlayer(
             prefs.speed,
             prefs.pitch,
             englishVoiceId = prefs.englishVoiceId.takeIf { prefs.autoLanguage },
+            expressiveness = Expressiveness.intensity(prefs.expressiveness),
         )
     }
 

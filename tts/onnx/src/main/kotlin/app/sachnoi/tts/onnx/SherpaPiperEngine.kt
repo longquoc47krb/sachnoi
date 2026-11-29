@@ -31,6 +31,9 @@ import java.io.File
 class SherpaPiperEngine(
     private val voicesRoot: File,
     private val numThreads: Int = 2,
+    /** VITS sampling noise: more [noiseScale] varies the intonation, more [noiseScaleW] the timing. */
+    private val noiseScale: Float = 0.667f,
+    private val noiseScaleW: Float = 0.8f,
 ) : TtsEngine {
     override val id: String = ID
 
@@ -60,6 +63,8 @@ class SherpaPiperEngine(
                                     OfflineTtsVitsModelConfig(
                                         model = model.absolutePath,
                                         tokens = File(dir, "tokens.txt").absolutePath,
+                                        noiseScale = noiseScale,
+                                        noiseScaleW = noiseScaleW,
                                     ),
                                 numThreads = numThreads,
                                 debug = false,
