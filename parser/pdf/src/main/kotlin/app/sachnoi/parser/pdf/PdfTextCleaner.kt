@@ -64,7 +64,8 @@ object PdfTextCleaner {
                     !((atEdge && (isBoilerplate || PAGE_NUMBER.matches(line.text))) || (line.glued && isBoilerplate))
                 }
             }
-        return joinParagraphs(kept).joinToString("\n")
+        // OCR'd pages and scanned PDFs' own text layers misread digits ("1ooo"): put them right.
+        return DigitConfusions.fix(joinParagraphs(kept).joinToString("\n"))
     }
 
     private fun lines(page: String): List<Line> {

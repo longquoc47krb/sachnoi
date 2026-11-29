@@ -64,6 +64,6 @@ class ChapterTextStore
         }
 
         private companion object {
-            const val VERSION = 3
+            const val VERSION = 4
         }
     }
