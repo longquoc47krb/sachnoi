@@ -41,6 +41,27 @@ class ForeignTermStore
 
         fun delete(bookId: String) {
             file(bookId).delete()
+            askedFile(bookId).delete()
+        }
+
+        private fun askedFile(bookId: String) = File(context.filesDir, "foreign/$bookId.asked")
+
+        /** Lookup keys of the words already sent to the AI model for [bookId]. */
+        fun asked(bookId: String): Set<String> =
+            askedFile(bookId)
+                .takeIf { it.isFile }
+                ?.readLines()
+                ?.filter { it.isNotBlank() }
+                ?.toSet()
+                .orEmpty()
+
+        fun markAsked(
+            bookId: String,
+            keys: Collection<String>,
+        ) {
+            val f = askedFile(bookId)
+            f.parentFile?.mkdirs()
+            f.appendText(keys.joinToString("") { it.replace('\n', ' ') + "\n" })
         }
 
         private fun clean(s: String) = s.replace(TAB, ' ').replace('\n', ' ')

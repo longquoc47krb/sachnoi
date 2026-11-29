@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     implementation(project(":core:data"))
+    implementation(project(":core:common"))
     implementation(project(":ocr"))
     implementation(project(":parser:epub"))
     implementation(project(":parser:pdf"))

@@ -175,7 +175,7 @@ class ReaderViewModel
                                 val terms = foreignScanner.scan(bookId)
                                 // With an OpenRouter key: the book's dictionary fills itself.
                                 if (ai.settings.value.let { it.configured && it.autoTransliterate }) {
-                                    transliterator.transliterate(bookId, terms)
+                                    transliterator.start(bookId, terms)
                                 }
                             }
                         }

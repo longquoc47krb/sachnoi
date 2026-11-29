@@ -1,11 +1,23 @@
 package app.sachnoi.feature.reader
 
+import app.sachnoi.core.common.ApplicationScope
+import app.sachnoi.core.data.ForeignTermStore
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.ai.AiActivity
 import app.sachnoi.core.data.ai.OpenRouterClient
 import app.sachnoi.core.model.ForeignTerm
 import app.sachnoi.text.normalizer.PronunciationDictionary
+import app.sachnoi.text.normalizer.VietnameseNormalizer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
@@ -15,6 +27,10 @@ import javax.inject.Singleton
  * Fills a book's dictionary with how its foreign words should be said, asked to an AI model
  * through OpenRouter: "Harry Potter" → "Ha ri Pót tơ", "NASA" → "na xa". Words the reader set
  * themselves are never touched; answers that are not plain Vietnamese syllables are dropped.
+ *
+ * Runs on the app's scope ([start]): leaving the dictionary to go on reading does not stop it, and
+ * each batch is saved as it comes. Words that already have a reading (this book's, the global
+ * dictionary, an abbreviation the app knows) and words already sent once are skipped.
  */
 @Singleton
 class BookTransliterator
@@ -23,7 +39,45 @@ class BookTransliterator
         private val ai: OpenRouterClient,
         private val pronunciations: PronunciationRepository,
         private val activity: AiActivity,
+        private val store: ForeignTermStore,
+        @param:ApplicationScope private val appScope: CoroutineScope,
     ) {
+        private val jobs = HashMap<String, Job>()
+        private val _results = MutableStateFlow<Map<String, String>>(emptyMap())
+
+        /** The outcome of the last run of each book ("Đã phiên âm 12 từ…"), for its dictionary screen. */
+        val results: StateFlow<Map<String, String>> = _results.asStateFlow()
+
+        fun isRunning(bookId: String): Boolean = synchronized(jobs) { jobs[bookId]?.isActive == true }
+
+        /** Starts transliterating [terms] in the background; false if a run for this book is going on. */
+        fun start(
+            bookId: String,
+            terms: List<ForeignTerm>,
+        ): Boolean =
+            synchronized(jobs) {
+                if (jobs[bookId]?.isActive == true) return false
+                _results.update { it - bookId }
+                jobs[bookId] =
+                    appScope.launch {
+                        val message =
+                            runCatching { transliterate(bookId, terms) }.fold(
+                                { n ->
+                                    if (n ==
+                                        0
+                                    ) {
+                                        "Mọi từ đã có cách đọc."
+                                    } else {
+                                        "Đã phiên âm $n từ; bấm vào từ để sửa nếu chưa đúng."
+                                    }
+                                },
+                                { e -> "Phiên âm lỗi: ${e.message}" },
+                            )
+                        _results.update { it + (bookId to message) }
+                    }
+                true
+            }
+
         /** Transliterates [terms] not yet in the book's dictionary; returns how many were saved. */
         suspend fun transliterate(
             bookId: String,
@@ -42,14 +96,19 @@ class BookTransliterator
             terms: List<ForeignTerm>,
             onProgress: (Float) -> Unit,
         ): Int {
+            // Already applied: the book's own readings, the global dictionary, abbreviations the app
+            // reads by their meaning, and words the model was already asked about.
             val defined =
-                pronunciations
-                    .bookEntries(
-                        bookId,
-                    ).first()
+                (pronunciations.bookEntries(bookId).first() + pronunciations.entries.first())
                     .map { PronunciationDictionary.key(it.term) }
                     .toSet()
-            val todo = terms.filter { PronunciationDictionary.key(it.term) !in defined }.take(MAX_TERMS)
+            val asked = withContext(Dispatchers.IO) { store.asked(bookId) }
+            val todo =
+                terms
+                    .filter { t ->
+                        val key = PronunciationDictionary.key(t.term)
+                        key !in defined && key !in asked && !VietnameseNormalizer.isKnownAbbreviation(t.term)
+                    }.take(MAX_TERMS)
             if (todo.isEmpty()) return 0
             var saved = 0
             val batches = todo.chunked(BATCH)
@@ -63,6 +122,7 @@ class BookTransliterator
                 val answer = ai.completeJson(PROMPT, request)
                 val items = answer.optJSONArray("items") ?: JSONArray()
                 val wanted = batch.associateBy { PronunciationDictionary.key(it.term) }
+                withContext(Dispatchers.IO) { store.markAsked(bookId, wanted.keys) }
                 for (i in 0 until items.length()) {
                     val o = items.optJSONObject(i) ?: continue
                     val term = wanted[PronunciationDictionary.key(o.optString("term"))]?.term ?: continue

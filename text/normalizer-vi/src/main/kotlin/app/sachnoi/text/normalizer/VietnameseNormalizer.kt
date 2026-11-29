@@ -64,6 +64,9 @@ object VietnameseNormalizer {
         Regex("""^(ngh|ng|nh|ch|gh|gi|kh|ph|th|tr|qu|[bcdđghklmnprstvx])?([aăâeêioôơuưy]{1,3})(ch|ng|nh|[cmnpt])?$""")
     private val TONE_MARKS = Regex("""[̣̀́̃̉]""")
 
+    /** True when [token] is an abbreviation the app already reads by its meaning ("HLV", "UBND"). */
+    fun isKnownAbbreviation(token: String): Boolean = token.trim() in Lexicon.ABBREVIATIONS
+
     fun normalize(input: String): String {
         var t = Normalizer.normalize(input, Normalizer.Form.NFC)
 

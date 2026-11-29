@@ -163,7 +163,7 @@ class BookDictionaryViewModel
         private val scanner: BookForeignScanner,
         private val ai: OpenRouterClient,
         private val transliterator: BookTransliterator,
-        aiActivity: AiActivity,
+        private val aiActivity: AiActivity,
         savedState: SavedStateHandle,
     ) : ViewModel() {
         val bookId: String = checkNotNull(savedState["bookId"])
@@ -178,9 +178,16 @@ class BookDictionaryViewModel
                 local,
                 pronunciations.bookEntries(bookId),
                 ai.settings,
-                ai.freeModels,
-            ) { s, entries, aiSettings, free ->
-                s.copy(entries = entries, ai = aiSettings, freeModels = free)
+                aiActivity.current,
+                transliterator.results,
+            ) { s, entries, aiSettings, task, results ->
+                s.copy(
+                    entries = entries,
+                    ai = aiSettings,
+                    // A run started here or on first opening, still going on in the background.
+                    transliterating = task != null && transliterator.isRunning(bookId),
+                    message = results[bookId] ?: s.message,
+                )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
 
         init {
@@ -214,33 +221,9 @@ class BookDictionaryViewModel
                 showAiForm(true)
                 return
             }
-            if (local.value.transliterating) return
-            viewModelScope.launch {
-                local.update { it.copy(transliterating = true, aiProgress = 0f, message = null) }
-                val result =
-                    runCatching {
-                        transliterator.transliterate(bookId, local.value.found.map { it.term }) { p ->
-                            local.update { it.copy(aiProgress = p) }
-                        }
-                    }
-                local.update {
-                    it.copy(
-                        transliterating = false,
-                        message =
-                            result.fold(
-                                { n ->
-                                    if (n ==
-                                        0
-                                    ) {
-                                        "Mọi từ đã có cách đọc."
-                                    } else {
-                                        "Đã phiên âm $n từ; bấm vào từ để sửa nếu chưa đúng."
-                                    }
-                                },
-                                { e -> "Phiên âm lỗi: ${e.message}" },
-                            ),
-                    )
-                }
+            // On the app's scope: it goes on while the reader returns to the book.
+            if (!transliterator.start(bookId, local.value.found.map { it.term })) {
+                local.update { it.copy(message = "AI đang phiên âm sách này, kết quả lưu dần.") }
             }
         }
 
