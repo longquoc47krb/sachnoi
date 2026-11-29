@@ -52,8 +52,8 @@ code(r"""
 VOICE_NAME = "giong-cua-toi"  #@param {type:"string"}
 #@markdown Thư mục làm việc trong Google Drive:
 DRIVE_DIR = "/content/drive/MyDrive/SachNoi-voice"  #@param {type:"string"}
-#@markdown Số epoch train (dưới 5 giờ audio: 1000–2000; Colab miễn phí có thể phải chạy nhiều phiên):
-MAX_EPOCHS = 1500  #@param {type:"integer"}
+#@markdown Số epoch tối đa. Train tiếp từ VAIS-1000 nên thường nghe được sau 200–500 epoch (nghe thử ở ô 7–8 rồi quyết định dừng):
+MAX_EPOCHS = 1000  #@param {type:"integer"}
 #@markdown Batch size: 16 cho T4 (16 GB); 32 nếu GPU từ 24 GB.
 BATCH_SIZE = 16  #@param {type:"integer"}
 #@markdown Model Whisper để chép lời tự động (large-v3 chính xác nhất cho tiếng Việt):
@@ -422,7 +422,10 @@ print("✓ Checkpoint:", BASE_CKPT, f"({os.path.getsize(BASE_CKPT) / 1e6:.0f} MB
 
 code(r"""
 #@title 6. Train (chạy lại ô này sau khi Colab ngắt: tự train tiếp) { display-mode: "form" }
-import glob, subprocess, sys
+#@markdown Mỗi epoch in một dòng: thời gian mỗi epoch và ước tính thời gian còn lại.
+#@markdown **Nghe thử giữa chừng:** từ khoảng epoch 200, bấm ■ (dừng) → chạy ô 7 và 8 → chạy lại ô này để train tiếp
+#@markdown (chỉ mất phần dở của epoch đang chạy). Giọng ổn thì dừng hẳn, không cần chờ hết MAX_EPOCHS.
+import glob, math, re, subprocess, sys, time
 lasts = sorted(glob.glob(f"{RUN_DIR}/lightning_logs/version_*/checkpoints/last.ckpt"), key=os.path.getmtime)
 cmd = [
     sys.executable, "-m", "piper.train", "fit",
@@ -445,14 +448,51 @@ else:
     # First session: start from VAIS-1000's weights (same phoneme set as the app), epochs from 0.
     cmd += ["--model.warmstart_ckpt", BASE_CKPT]
     print("Bắt đầu từ giọng VAIS-1000")
-print(" ".join(cmd))
-proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd="/content")
-for line in proc.stdout:
-    # Lightning's progress bars are noisy in Colab: print epoch summaries and errors.
-    if "Epoch" in line and "it/s" in line and not line.rstrip().endswith("]"):
-        continue
-    print(line, end="")
-print("Kết thúc với mã", proc.wait())
+utterances = sum(1 for line in open(CSV_PATH, encoding="utf-8") if line.strip())
+print(f"{utterances} câu, batch {BATCH_SIZE} → {math.ceil(utterances / BATCH_SIZE)} bước mỗi epoch, tối đa {MAX_EPOCHS} epoch")
+
+EPOCH = re.compile(r"Epoch (\d+):")
+proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd="/content", bufsize=0)
+buffer, current, epoch_started, durations = b"", None, time.time(), []
+try:
+    while True:
+        chunk = os.read(proc.stdout.fileno(), 65536)
+        if not chunk:
+            break
+        # Progress bars redraw with \r: split on both \r and \n and look at each redraw.
+        pieces = re.split(rb"[\r\n]", buffer + chunk)
+        buffer = pieces.pop()
+        for piece in pieces:
+            text = piece.decode("utf-8", "replace").strip()
+            if not text:
+                continue
+            m = EPOCH.search(text)
+            if m:
+                epoch = int(m.group(1))
+                if current is not None and epoch != current:
+                    durations.append(time.time() - epoch_started)
+                    recent = durations[-10:]
+                    per_epoch = sum(recent) / len(recent)
+                    left = (MAX_EPOCHS - epoch) * per_epoch / 3600
+                    print(f"Epoch {epoch}/{MAX_EPOCHS} · {per_epoch:.0f} s/epoch · còn khoảng {left:.1f} giờ", flush=True)
+                if epoch != current:
+                    current, epoch_started = epoch, time.time()
+                continue
+            if "it/s" in text or "s/it" in text:
+                continue
+            print(text[:400], flush=True)
+except KeyboardInterrupt:
+    # Stop the training process too, not only this cell.
+    proc.terminate()
+    try:
+        proc.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    print("■ Đã dừng. Checkpoint của epoch xong gần nhất (last.ckpt) đã lưu trên Drive:")
+    print("  chạy ô 7 và 8 để nghe thử; chạy lại ô 6 để train tiếp.")
+else:
+    code = proc.wait()
+    print("✓ Train xong" if code == 0 else f"✗ Train dừng với mã {code} (xem lỗi phía trên)")
 """, title="6")
 
 code(r"""

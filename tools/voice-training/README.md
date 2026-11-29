@@ -46,7 +46,9 @@ Giọng tách ra thường còn chút dư âm nhạc và hơi méo ở đoạn n
 
 **Colab ngắt giữa chừng** (bản miễn phí thường vài giờ): mở lại notebook, chạy ô 1, 2, 3 rồi ô 6. Checkpoint nằm trên Drive (`SachNoi-voice/training/`) nên train tự tiếp tục từ `last.ckpt`.
 
-**Khi nào dừng:** chạy ô 7 và 8 bất cứ lúc nào để nghe thử. Giọng ổn thì dừng, chưa ổn thì chạy tiếp ô 6 (tăng `MAX_EPOCHS` nếu đã chạy hết).
+**Train mất bao lâu:** mỗi epoch là một lượt qua toàn bộ dữ liệu; với ~1 giờ audio trên T4 khoảng 0,5–1 phút. Ô 6 in thời gian mỗi epoch và ước tính thời gian còn lại. Vì train tiếp từ VAIS-1000, giọng thường nghe được sau 200–500 epoch, không cần chạy hết `MAX_EPOCHS`.
+
+**Khi nào dừng:** từ khoảng epoch 200, bấm ■ ở ô 6 (tiến trình train dừng hẳn, checkpoint của epoch xong gần nhất đã lưu trên Drive), chạy ô 7 và 8 để nghe thử. Giọng ổn thì xong; chưa ổn thì chạy lại ô 6 để train tiếp (tăng `MAX_EPOCHS` nếu đã chạy hết).
 
 ## Vì sao làm như vậy
 
