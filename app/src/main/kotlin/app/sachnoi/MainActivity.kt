@@ -5,34 +5,91 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import app.sachnoi.core.data.UiSettings
 import app.sachnoi.core.designsystem.SachNoiTheme
+import app.sachnoi.core.designsystem.ThemeMode
+import app.sachnoi.feature.library.DiscoverScreen
+import app.sachnoi.feature.library.HomeScreen
+import app.sachnoi.feature.library.ImportScreen
 import app.sachnoi.feature.library.LibraryScreen
+import app.sachnoi.feature.library.Shelf
+import app.sachnoi.feature.reader.MiniPlayer
+import app.sachnoi.feature.reader.NowPlayingViewModel
+import app.sachnoi.feature.reader.PlayerScreen
 import app.sachnoi.feature.reader.ReaderScreen
+import app.sachnoi.feature.settings.HistoryScreen
+import app.sachnoi.feature.settings.ProfileScreen
 import app.sachnoi.feature.settings.SettingsScreen
+import app.sachnoi.feature.settings.StatsScreen
+import app.sachnoi.feature.settings.SubScreen
 import app.sachnoi.feature.voices.VoiceLabScreen
 import app.sachnoi.feature.voices.VoicesScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.serialization.Serializable
+import javax.inject.Inject
+import kotlin.reflect.KClass
+
+// Tabs.
+@Serializable
+object HomeRoute
+
+/** [shelf] and [format] pre-select the library filters (home shortcuts, Khám phá). */
+@Serializable
+data class LibraryRoute(
+    val shelf: String? = null,
+    val format: String? = null,
+)
 
 @Serializable
-object LibraryRoute
+object DiscoverRoute
+
+@Serializable
+object ProfileRoute
+
+// Full screens.
 
 /** `bookId` lands in the reader's SavedStateHandle under the same name. */
 @Serializable
 data class ReaderRoute(
     val bookId: String,
 )
+
+@Serializable
+object PlayerRoute
+
+@Serializable
+object ImportRoute
 
 @Serializable
 object VoicesRoute
@@ -43,58 +100,185 @@ object SettingsRoute
 @Serializable
 object VoiceLabRoute
 
+@Serializable
+object HistoryRoute
+
+@Serializable
+object StatsRoute
+
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var uiSettings: UiSettings
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            SachNoiTheme { SachNoiNavHost() }
+            val mode by uiSettings.themeMode.collectAsStateWithLifecycle()
+            SachNoiTheme(runCatching { ThemeMode.valueOf(mode) }.getOrDefault(ThemeMode.SYSTEM)) { SachNoiApp() }
         }
     }
 }
 
+private data class Tab(
+    val route: Any,
+    val routeClass: KClass<*>,
+    val label: String,
+    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+)
+
+private val TABS =
+    listOf(
+        Tab(HomeRoute, HomeRoute::class, "Trang chủ", Icons.Outlined.Home, Icons.Filled.Home),
+        Tab(
+            LibraryRoute(),
+            LibraryRoute::class,
+            "Thư viện",
+            Icons.AutoMirrored.Outlined.LibraryBooks,
+            Icons.AutoMirrored.Filled.LibraryBooks,
+        ),
+        Tab(DiscoverRoute, DiscoverRoute::class, "Khám phá", Icons.Outlined.Explore, Icons.Filled.Explore),
+        Tab(ProfileRoute, ProfileRoute::class, "Cá nhân", Icons.Outlined.Person, Icons.Filled.Person),
+    )
+
 @Composable
-private fun SachNoiNavHost() {
+private fun SachNoiApp() {
     val nav = rememberNavController()
-    NavHost(navController = nav, startDestination = LibraryRoute) {
-        composable<LibraryRoute> {
-            LibraryScreen(
-                onOpenBook = { nav.navigate(ReaderRoute(it)) },
-                onOpenVoices = { nav.navigate(VoicesRoute) },
-                onOpenSettings = { nav.navigate(SettingsRoute) },
-            )
-        }
-        composable<ReaderRoute> {
-            ReaderScreen(onBack = { nav.popBackStack() })
-        }
-        composable<VoicesRoute> {
-            SimpleScreen(title = "Giọng đọc", onBack = { nav.popBackStack() }) {
-                VoicesScreen(onOpenLab = { nav.navigate(VoiceLabRoute) }, modifier = it)
+    // One player view for the whole app: the mini player and the listening screen share it.
+    val nowPlaying: NowPlayingViewModel = hiltViewModel()
+    val entry by nav.currentBackStackEntryAsState()
+    val destination = entry?.destination
+    val onTab = TABS.any { tab -> destination?.hasRoute(tab.routeClass) == true }
+
+    val listen: (String) -> Unit = { bookId ->
+        nowPlaying.resume(bookId)
+        nav.navigate(PlayerRoute)
+    }
+    val openBook: (String) -> Unit = { nav.navigate(ReaderRoute(it)) }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            if (onTab) {
+                Column {
+                    MiniPlayer(nowPlaying, onOpen = { nav.navigate(PlayerRoute) })
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        TABS.forEach { tab ->
+                            val selected = destination?.hasRoute(tab.routeClass) == true
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { nav.openTab(tab.route) },
+                                icon = { Icon(if (selected) tab.selectedIcon else tab.icon, null) },
+                                label = { Text(tab.label) },
+                                colors =
+                                    NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    ),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Box(
+            Modifier.padding(
+                if (onTab) {
+                    padding
+                } else {
+                    androidx.compose.foundation.layout
+                        .PaddingValues()
+                },
+            ),
+        ) {
+            NavHost(navController = nav, startDestination = HomeRoute) {
+                composable<HomeRoute> {
+                    HomeScreen(
+                        onResume = listen,
+                        onOpenBook = openBook,
+                        onOpenShelf = { shelf ->
+                            nav.navigate(LibraryRoute(shelf = shelf.name)) { launchSingleTop = true }
+                        },
+                        onSearch = { nav.openTab(LibraryRoute()) },
+                        onDiscover = { nav.openTab(DiscoverRoute) },
+                        onProfile = { nav.openTab(ProfileRoute) },
+                        onImport = { nav.navigate(ImportRoute) },
+                    )
+                }
+                composable<LibraryRoute> {
+                    LibraryScreen(onOpenBook = openBook, onListen = listen, onImport = { nav.navigate(ImportRoute) })
+                }
+                composable<DiscoverRoute> {
+                    DiscoverScreen(
+                        onOpenBook = openBook,
+                        onOpenFormat = { format ->
+                            nav.navigate(LibraryRoute(format = format.name)) {
+                                launchSingleTop =
+                                    true
+                            }
+                        },
+                    )
+                }
+                composable<ProfileRoute> {
+                    ProfileScreen(
+                        onHistory = { nav.navigate(HistoryRoute) },
+                        onFavorites = {
+                            nav.navigate(
+                                LibraryRoute(shelf = Shelf.FAVORITE.name),
+                            ) { launchSingleTop = true }
+                        },
+                        onStats = { nav.navigate(StatsRoute) },
+                        onVoiceSettings = { nav.navigate(SettingsRoute) },
+                        onVoices = { nav.navigate(VoicesRoute) },
+                    )
+                }
+                composable<ReaderRoute> {
+                    ReaderScreen(onBack = { nav.popBackStack() })
+                }
+                composable<PlayerRoute> {
+                    PlayerScreen(
+                        nowPlaying,
+                        onClose = { nav.popBackStack() },
+                        onOpenText = { bookId ->
+                            nav.popBackStack()
+                            openBook(bookId)
+                        },
+                        onOpenVoiceSettings = { nav.navigate(SettingsRoute) },
+                    )
+                }
+                composable<ImportRoute> {
+                    ImportScreen(onBack = { nav.popBackStack() }, onOpenBook = openBook)
+                }
+                composable<HistoryRoute> {
+                    HistoryScreen(onBack = { nav.popBackStack() }, onOpenBook = openBook)
+                }
+                composable<StatsRoute> {
+                    StatsScreen(onBack = { nav.popBackStack() })
+                }
+                composable<VoicesRoute> {
+                    SubScreen("Quản lý giọng đọc", onBack = { nav.popBackStack() }) {
+                        VoicesScreen(onOpenLab = { nav.navigate(VoiceLabRoute) }, modifier = it)
+                    }
+                }
+                composable<VoiceLabRoute> {
+                    SubScreen("Đo hiệu năng giọng", onBack = { nav.popBackStack() }) { VoiceLabScreen(it) }
+                }
+                composable<SettingsRoute> {
+                    SubScreen("Cài đặt giọng đọc", onBack = { nav.popBackStack() }) { SettingsScreen(it) }
+                }
             }
         }
-        composable<VoiceLabRoute> {
-            SimpleScreen(title = "Đo hiệu năng giọng", onBack = { nav.popBackStack() }) { VoiceLabScreen(it) }
-        }
-        composable<SettingsRoute> {
-            SimpleScreen(title = "Cài đặt", onBack = { nav.popBackStack() }) { SettingsScreen(it) }
-        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SimpleScreen(
-    title: String,
-    onBack: () -> Unit,
-    content: @Composable (Modifier) -> Unit,
-) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = { TextButton(onClick = onBack) { Text("‹ Quay lại") } },
-            )
-        },
-    ) { padding -> Box(Modifier.padding(padding)) { content(Modifier) } }
+/** Switches tab keeping each tab's own state (scroll, filters), like the system's bottom bars. */
+private fun NavHostController.openTab(route: Any) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }

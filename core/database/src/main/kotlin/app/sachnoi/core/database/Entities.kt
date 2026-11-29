@@ -29,6 +29,7 @@ data class BookEntity(
     val lastOpenedAtMillis: Long?,
     /** A PDF made of page images (needs OCR); null until checked. */
     val scanned: Boolean? = null,
+    @androidx.room.ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
 )
 
 @Entity(
@@ -99,6 +100,12 @@ data class ReadingCheckpointEntity(
     /** [app.sachnoi.core.model.CheckpointReason] name. */
     val reason: String,
     val createdAtMillis: Long,
+)
+
+/** A history entry with the title of its book, for the history of every book. */
+data class CheckpointWithTitle(
+    @androidx.room.Embedded val checkpoint: ReadingCheckpointEntity,
+    val bookTitle: String,
 )
 
 /** A user pronunciation: [term] as written in books is read as [spoken]. */

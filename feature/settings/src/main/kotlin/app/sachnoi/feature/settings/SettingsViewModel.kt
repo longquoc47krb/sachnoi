@@ -119,6 +119,10 @@ class SettingsViewModel
             ms: Int,
         ) = viewModelScope.launch { settings.setPause(type, ms) }
 
+        fun setNormalizeText(enabled: Boolean) = viewModelScope.launch { settings.setNormalizeText(enabled) }
+
+        fun resetVoiceSettings() = viewModelScope.launch { settings.resetVoiceSettings() }
+
         fun setInnerPauses(enabled: Boolean) = viewModelScope.launch { settings.setInnerPauses(enabled) }
 
         fun resetPauses() = viewModelScope.launch { settings.resetPauses() }
@@ -185,6 +189,7 @@ class SettingsViewModel
                             vietnamizeEnglish = p.vietnamizeEnglish,
                             volume = p.volume,
                             pauses = p.pauses,
+                            normalize = p.normalizeText,
                         )
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.CancellationException) throw e

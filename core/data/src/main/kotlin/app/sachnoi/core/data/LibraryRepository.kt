@@ -18,6 +18,7 @@ import app.sachnoi.core.database.TocEntryEntity
 import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.Bookmark
 import app.sachnoi.core.model.CheckpointReason
+import app.sachnoi.core.model.HistoryEntry
 import app.sachnoi.core.model.LibraryBook
 import app.sachnoi.core.model.ReadingCheckpoint
 import app.sachnoi.core.model.ReadingPosition
@@ -497,6 +498,36 @@ class LibraryRepository
             }
         }
 
+        suspend fun setFavorite(
+            bookId: String,
+            favorite: Boolean,
+        ) = bookDao.setFavorite(bookId, favorite)
+
+        /** The newest history entries of all books, newest first. */
+        fun observeHistory(limit: Int = HISTORY_LIMIT): Flow<List<HistoryEntry>> =
+            readingDao.observeAllCheckpoints(limit).map { rows ->
+                rows.map { r ->
+                    val c = r.checkpoint
+                    HistoryEntry(
+                        bookId = c.bookId,
+                        bookTitle = r.bookTitle,
+                        checkpoint =
+                            ReadingCheckpoint(
+                                id = c.id,
+                                position = ReadingPosition(c.chapterIndex, c.sentenceIndex),
+                                excerpt = c.excerpt,
+                                reason =
+                                    runCatching {
+                                        CheckpointReason.valueOf(
+                                            c.reason,
+                                        )
+                                    }.getOrDefault(CheckpointReason.PAUSE),
+                                createdAtMillis = c.createdAtMillis,
+                            ),
+                    )
+                }
+            }
+
         fun observeCheckpoints(bookId: String): Flow<List<ReadingCheckpoint>> =
             readingDao.observeCheckpoints(bookId).map { rows ->
                 rows.map {
@@ -604,11 +635,13 @@ class LibraryRepository
                         p.progress ?: (p.chapterIndex.toFloat() / book.chapterCount.coerceAtLeast(1)).coerceIn(0f, 1f)
                     },
                 scanned = book.scanned == true,
+                favorite = book.favorite,
             )
 
         private companion object {
             const val MAX_EXCERPT = 200
             const val MAX_CHECKPOINTS = 60
+            const val HISTORY_LIMIT = 200
             const val MAX_OPEN_BOOKS = 2
             const val SCAN_SAMPLE_PAGES = 8
             const val MIN_LAYER_LETTERS = 20

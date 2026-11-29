@@ -48,6 +48,7 @@ class PlaybackSettingsRepository
                                 innerPauses = p[INNER_PAUSES] ?: false,
                             ),
                         skipRepeatedHeadings = p[SKIP_REPEATED_HEADINGS] ?: true,
+                        normalizeText = p[NORMALIZE_TEXT] ?: true,
                         bookSpeeds =
                             p
                                 .asMap()
@@ -91,6 +92,23 @@ class PlaybackSettingsRepository
 
         suspend fun resetPauses() {
             context.playbackStore.edit { p -> PauseType.entries.forEach { p.remove(pauseKey(it)) } }
+        }
+
+        suspend fun setNormalizeText(enabled: Boolean) {
+            context.playbackStore.edit { it[NORMALIZE_TEXT] = enabled }
+        }
+
+        /** Back to the default voice settings (the voice itself stays). */
+        suspend fun resetVoiceSettings() {
+            context.playbackStore.edit { p ->
+                p[SPEED] = 1f
+                p[PITCH] = 1f
+                p[VOLUME] = 1f
+                p[EXPRESSIVENESS] = PlaybackPrefs().expressiveness
+                p[NORMALIZE_TEXT] = true
+                p[INNER_PAUSES] = false
+                PauseType.entries.forEach { p.remove(pauseKey(it)) }
+            }
         }
 
         suspend fun setSkipRepeatedHeadings(enabled: Boolean) {
@@ -242,6 +260,7 @@ class PlaybackSettingsRepository
             private val VOLUME = floatPreferencesKey("volume")
             private val INNER_PAUSES = booleanPreferencesKey("inner_pauses")
             private val SKIP_REPEATED_HEADINGS = booleanPreferencesKey("skip_repeated_headings")
+            private val NORMALIZE_TEXT = booleanPreferencesKey("normalize_text")
             private val PROFILES = stringPreferencesKey("voice_profiles")
 
             private fun pauseKey(type: PauseType) = intPreferencesKey("pause_" + type.name.lowercase())

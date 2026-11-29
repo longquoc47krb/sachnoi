@@ -19,6 +19,7 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.LibraryRepository
+import app.sachnoi.core.data.ListeningStats
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.SentenceRepository
@@ -56,7 +57,19 @@ class TtsPlayer(
     private val settings: PlaybackSettingsRepository,
     private val pronunciations: PronunciationRepository,
     cache: AudioCache,
+    /** Listening time for Cá nhân › Thống kê. */
+    private val stats: ListeningStats? = null,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
+    /** When the time listened was last counted; null while not playing. */
+    private var listenMark: Long? = null
+
+    /** Adds the time played since the last mark; [playing] says whether to keep counting. */
+    private fun countListening(playing: Boolean) {
+        val now = System.currentTimeMillis()
+        listenMark?.let { stats?.add((now - it) / MS_PER_SECOND) }
+        listenMark = if (playing) now else null
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /** Piper's noise scales for the current expressiveness level; a change reloads the engine. */
@@ -70,7 +83,12 @@ class TtsPlayer(
             scope,
             engines,
             PipelineListener(),
-            plan = SpeechText.planner({ dictionary }, vietnamizeEnglish = { prefs.vietnamizeEnglish }),
+            plan =
+                SpeechText.planner(
+                    { dictionary },
+                    vietnamizeEnglish = { prefs.vietnamizeEnglish },
+                    normalize = { prefs.normalizeText },
+                ),
             cache = cache,
             innerPauses = {
                 prefs.pauses.takeIf { it.innerPauses }?.let { p -> { kind: PauseKind -> ReadingGaps.msFor(p, kind) } }
@@ -271,6 +289,7 @@ class TtsPlayer(
     }
 
     override fun handleRelease(): ListenableFuture<*> {
+        countListening(playing = false)
         lastSaved = null
         savePosition()
         checkpoint(CheckpointReason.STOP)
@@ -300,6 +319,7 @@ class TtsPlayer(
         }
         if (playbackState == Player.STATE_IDLE) playbackState = Player.STATE_READY
         if (pipeline.isRunning) pipeline.resume() else startPipeline()
+        countListening(playing = true)
         registerNoisy()
         wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
     }
@@ -309,6 +329,7 @@ class TtsPlayer(
         keepFocus: Boolean = false,
     ) {
         if (playWhenReady) checkpoint(CheckpointReason.PAUSE)
+        countListening(playing = false)
         playWhenReady = false
         playWhenReadyReason = reason
         pipeline.pause()
@@ -376,6 +397,7 @@ class TtsPlayer(
 
     private inner class PipelineListener : SpeechPipeline.Listener {
         override fun onSentenceStart(index: Int) {
+            if (playWhenReady) countListening(playing = true)
             this@TtsPlayer.index = index
             invalidateState()
             savePosition()
@@ -407,6 +429,7 @@ class TtsPlayer(
     }
 
     private fun finishPlayback() {
+        countListening(playing = false)
         playWhenReady = false
         playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
         playbackState = Player.STATE_ENDED
@@ -565,6 +588,7 @@ class TtsPlayer(
         const val TAG = "TtsPlayer"
         const val WAKE_LOCK_TIMEOUT_MS = 3 * 60 * 60 * 1000L
         const val MINUTE_MS = 60_000L
+        const val MS_PER_SECOND = 1_000L
         val COMMANDS: Player.Commands =
             Player.Commands
                 .Builder()

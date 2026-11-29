@@ -21,5 +21,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.kotlinx.coroutines.test)
+    // BackupManager flushes and closes the database before a backup or a restore.
+    implementation(libs.androidx.room.runtime)
     androidTestImplementation(libs.androidx.room.runtime)
 }

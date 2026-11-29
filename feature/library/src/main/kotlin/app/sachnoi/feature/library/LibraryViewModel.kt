@@ -6,8 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.sachnoi.core.data.ImportResult
 import app.sachnoi.core.data.LibraryRepository
+import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.LibraryBook
 import app.sachnoi.core.model.LibrarySort
+import app.sachnoi.core.model.ReadingStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,16 +22,49 @@ import java.text.Collator
 import java.util.Locale
 import javax.inject.Inject
 
+/** Which books the library shows (the "Tất cả ▾" menu and the home shortcuts). */
+enum class Shelf(
+    val label: String,
+) {
+    ALL("Tất cả"),
+    READING("Đang đọc"),
+    UNREAD("Chưa đọc"),
+    FINISHED("Hoàn thành"),
+    FAVORITE("Yêu thích"),
+    ;
+
+    fun contains(book: LibraryBook): Boolean =
+        when (this) {
+            ALL -> true
+            READING -> book.status == ReadingStatus.READING
+            UNREAD -> book.status == ReadingStatus.UNREAD
+            FINISHED -> book.status == ReadingStatus.FINISHED
+            FAVORITE -> book.favorite
+        }
+}
+
 data class LibraryUiState(
     val loading: Boolean = true,
     val books: List<LibraryBook> = emptyList(),
     val totalBooks: Int = 0,
     val query: String = "",
     val sort: LibrarySort = LibrarySort.RECENT,
+    val shelf: Shelf = Shelf.ALL,
+    /** Only books of this format, or all. */
+    val format: BookFormat? = null,
+    /** Formats present in the library (the filter only offers these). */
+    val formats: List<BookFormat> = emptyList(),
+    /** Book whose actions sheet is open (long press). */
+    val actionsFor: LibraryBook? = null,
     val grid: Boolean = true,
     val importing: Boolean = false,
     /** One-shot summary of the last import, shown in a snackbar. */
     val importMessage: String? = null,
+    /** Files of the import in progress: done and total. */
+    val importDone: Int = 0,
+    val importTotal: Int = 0,
+    /** Outcome of each file of the last import (the import screen lists them). */
+    val importResults: List<ImportResult> = emptyList(),
     val pendingDelete: LibraryBook? = null,
     /** Book id → fraction of text prepared, while a PDF is being extracted in the background. */
     val preparing: Map<String, Float> = emptyMap(),
@@ -48,6 +83,13 @@ class LibraryViewModel
                     query = savedState["query"] ?: "",
                     sort = savedState.get<String>("sort")?.let(LibrarySort::valueOf) ?: LibrarySort.RECENT,
                     grid = savedState["grid"] ?: true,
+                    shelf =
+                        savedState.get<String>("shelf")?.let { runCatching { Shelf.valueOf(it) }.getOrNull() }
+                            ?: Shelf.ALL,
+                    format =
+                        savedState.get<String>("format")?.let { f ->
+                            BookFormat.entries.firstOrNull { it.name == f }
+                        },
                 ),
             )
         private val collator = Collator.getInstance(Locale.forLanguageTag("vi")).apply { strength = Collator.PRIMARY }
@@ -57,11 +99,22 @@ class LibraryViewModel
                 val q = s.query.trim()
                 val filtered =
                     all.filter { b ->
-                        q.isEmpty() ||
-                            b.title.contains(q, ignoreCase = true) ||
-                            b.authors.any { it.contains(q, ignoreCase = true) }
+                        (
+                            q.isEmpty() ||
+                                b.title.contains(q, ignoreCase = true) ||
+                                b.authors.any { it.contains(q, ignoreCase = true) }
+                        ) &&
+                            s.shelf.contains(b) &&
+                            (s.format == null || b.format == s.format)
                     }
-                s.copy(loading = false, books = sort(filtered, s.sort), totalBooks = all.size, preparing = preparing)
+                s.copy(
+                    loading = false,
+                    books = sort(filtered, s.sort),
+                    totalBooks = all.size,
+                    preparing = preparing,
+                    formats = all.map { it.format }.distinct().sortedBy { it.ordinal },
+                    actionsFor = s.actionsFor?.let { open -> all.firstOrNull { it.id == open.id } },
+                )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ui.value)
 
         init {
@@ -84,6 +137,18 @@ class LibraryViewModel
             ui.update { it.copy(sort = sort) }
         }
 
+        fun setShelf(shelf: Shelf) {
+            savedState["shelf"] = shelf.name
+            ui.update { it.copy(shelf = shelf) }
+        }
+
+        fun setFormat(format: BookFormat?) = ui.update { it.copy(format = format) }
+
+        fun showActions(book: LibraryBook?) = ui.update { it.copy(actionsFor = book) }
+
+        fun toggleFavorite(book: LibraryBook) =
+            viewModelScope.launch { repository.setFavorite(book.id, !book.favorite) }
+
         fun toggleLayout() {
             ui.update { it.copy(grid = !it.grid) }
             savedState["grid"] = ui.value.grid
@@ -92,8 +157,20 @@ class LibraryViewModel
         fun import(uris: List<Uri>) {
             if (uris.isEmpty()) return
             viewModelScope.launch {
-                ui.update { it.copy(importing = true, importMessage = null) }
-                val results = repository.importBooks(uris)
+                ui.update {
+                    it.copy(
+                        importing = true,
+                        importMessage = null,
+                        importDone = 0,
+                        importTotal = uris.size,
+                        importResults = emptyList(),
+                    )
+                }
+                val results = mutableListOf<ImportResult>()
+                for (uri in uris) {
+                    results += repository.importBook(uri)
+                    ui.update { it.copy(importDone = results.size, importResults = results.toList()) }
+                }
                 ui.update { it.copy(importing = false, importMessage = summarize(results)) }
                 repository.detectScannedBooks()
             }
@@ -101,7 +178,7 @@ class LibraryViewModel
 
         fun importMessageShown() = ui.update { it.copy(importMessage = null) }
 
-        fun askDelete(book: LibraryBook) = ui.update { it.copy(pendingDelete = book) }
+        fun askDelete(book: LibraryBook) = ui.update { it.copy(pendingDelete = book, actionsFor = null) }
 
         fun cancelDelete() = ui.update { it.copy(pendingDelete = null) }
 

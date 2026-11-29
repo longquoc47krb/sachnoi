@@ -49,6 +49,7 @@ object VoicePreview {
         vietnamizeEnglish: Boolean = false,
         volume: Float = 1f,
         pauses: PauseSettings = PauseSettings(),
+        normalize: Boolean = true,
     ) {
         val engine = Engines.create(context, voiceId, Expressiveness.piperTuning(expressiveness))
         try {
@@ -73,7 +74,7 @@ object VoicePreview {
                 } else {
                     sentences.map { ProsodyStyle.NEUTRAL }
                 }
-            val speech = SpeechText.of { dictionary }
+            val speech = SpeechText.of({ dictionary }, normalize)
             var out: PcmStreamPlayer? = null
             try {
                 sentences.forEachIndexed { i, sentence ->

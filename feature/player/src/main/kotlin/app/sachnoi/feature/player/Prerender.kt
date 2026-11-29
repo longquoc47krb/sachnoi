@@ -156,7 +156,12 @@ class PrerenderWorker(
                 val audio =
                     SentenceAudio(
                         engines,
-                        plan = SpeechText.planner({ dictionary }, vietnamizeEnglish = { prefs.vietnamizeEnglish }),
+                        plan =
+                            SpeechText.planner(
+                                { dictionary },
+                                vietnamizeEnglish = { prefs.vietnamizeEnglish },
+                                normalize = { prefs.normalizeText },
+                            ),
                         cache = cache,
                         scope = this,
                         cacheTag = { tuning.cacheTag },

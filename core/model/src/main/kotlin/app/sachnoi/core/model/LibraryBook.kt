@@ -20,6 +20,36 @@ data class LibraryBook(
     val progress: Float? = null,
     /** A scanned PDF (page images; read through OCR). */
     val scanned: Boolean = false,
+    val favorite: Boolean = false,
+) {
+    /** Never opened, being read, or read to the end. */
+    val status: ReadingStatus
+        get() =
+            when {
+                progress == null -> ReadingStatus.UNREAD
+                progress >= FINISHED -> ReadingStatus.FINISHED
+                else -> ReadingStatus.READING
+            }
+
+    private companion object {
+        /** The last sentence or so: the book counts as read. */
+        const val FINISHED = 0.98f
+    }
+}
+
+enum class ReadingStatus(
+    val label: String,
+) {
+    UNREAD("Chưa đọc"),
+    READING("Đang đọc"),
+    FINISHED("Hoàn thành"),
+}
+
+/** A history entry of any book (Cá nhân › Lịch sử đọc và nghe). */
+data class HistoryEntry(
+    val bookId: String,
+    val bookTitle: String,
+    val checkpoint: ReadingCheckpoint,
 )
 
 data class Bookmark(
@@ -88,6 +118,8 @@ data class PlaybackPrefs(
     val skipRepeatedHeadings: Boolean = true,
     /** Speed of books that have their own ("Tốc độ riêng cho sách này"), by book id. */
     val bookSpeeds: Map<String, Float> = emptyMap(),
+    /** Read numbers, dates, units and abbreviations as words ("27/11" → "hai mươi bảy tháng mười một"). */
+    val normalizeText: Boolean = true,
     /** How bilingual books are read, by book id (absent: the user has not chosen, read everything). */
     val bilingual: Map<String, BilingualMode> = emptyMap(),
 ) {
@@ -229,4 +261,8 @@ data class ReaderPrefs(
     /** Line height as a multiple of the font size. */
     val lineSpacing: Float = 1.5f,
     val theme: ReaderTheme = ReaderTheme.SYSTEM,
+    /** Space after each paragraph, as a multiple of the font size. */
+    val paragraphSpacing: Float = 0.75f,
+    /** Justified text (both edges straight) or left-aligned (ragged right). */
+    val justify: Boolean = true,
 )

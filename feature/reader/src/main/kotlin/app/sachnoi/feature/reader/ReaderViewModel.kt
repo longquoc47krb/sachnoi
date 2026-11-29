@@ -78,6 +78,8 @@ data class ReaderUiState(
     val sentences: List<String> = emptyList(),
     /** First sentence index of each paragraph. */
     val paragraphStarts: List<Int> = emptyList(),
+    /** Paragraph at the top of the screen (for "12 / 86"). */
+    val viewedParagraph: Int = 0,
     /** Chapter heading to display, or null when the book gives none (never invented). */
     val heading: ChapterHeading? = null,
     val readerPrefs: ReaderPrefs = ReaderPrefs(),
@@ -433,6 +435,7 @@ class ReaderViewModel
         fun onViewedParagraph(paragraph: Int) {
             if (!restored || playingThisBook()) return
             viewedSentence = _state.value.paragraphStarts.getOrNull(paragraph)
+            if (_state.value.viewedParagraph != paragraph) _state.update { it.copy(viewedParagraph = paragraph) }
         }
 
         /** How far into the loaded chapter [sentence] is (counts the sentence as read). */
@@ -644,6 +647,17 @@ class ReaderViewModel
         fun toggleOwnSpeed() {
             val s = _state.value
             viewModelScope.launch { settings.setBookSpeed(bookId, if (s.ownSpeed) null else s.speed) }
+        }
+
+        /** The progress bar was dragged to [paragraph]: read from there if playing, else show it. */
+        fun seekParagraph(paragraph: Int) {
+            val start = _state.value.paragraphStarts.getOrNull(paragraph) ?: return
+            if (playingThisBook()) {
+                playFrom(start)
+            } else {
+                viewedSentence = start
+                _state.update { it.copy(currentSentence = start, viewedParagraph = paragraph) }
+            }
         }
 
         /** Jumps to the start of the next paragraph. */

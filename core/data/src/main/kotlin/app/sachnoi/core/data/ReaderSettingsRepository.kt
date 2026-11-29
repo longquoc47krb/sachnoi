@@ -37,6 +37,12 @@ class ReaderSettingsRepository
                         theme =
                             p[THEME]?.let { name -> ReaderTheme.entries.firstOrNull { it.name == name } }
                                 ?: defaults.theme,
+                        paragraphSpacing =
+                            (p[PARAGRAPH_SPACING] ?: defaults.paragraphSpacing).coerceIn(
+                                0f,
+                                MAX_PARAGRAPH,
+                            ),
+                        justify = p[JUSTIFY] ?: defaults.justify,
                     )
                 }.distinctUntilChanged()
 
@@ -50,12 +56,16 @@ class ReaderSettingsRepository
                         theme =
                             p[THEME]?.let { name -> ReaderTheme.entries.firstOrNull { it.name == name } }
                                 ?: ReaderPrefs().theme,
+                        paragraphSpacing = p[PARAGRAPH_SPACING] ?: ReaderPrefs().paragraphSpacing,
+                        justify = p[JUSTIFY] ?: ReaderPrefs().justify,
                     )
                 val next = transform(current)
                 p[FONT_SIZE] = next.fontSizeSp.coerceIn(MIN_FONT_SP, MAX_FONT_SP)
                 p[SERIF] = next.serif
                 p[LINE_SPACING] = next.lineSpacing.coerceIn(MIN_SPACING, MAX_SPACING)
                 p[THEME] = next.theme.name
+                p[PARAGRAPH_SPACING] = next.paragraphSpacing.coerceIn(0f, MAX_PARAGRAPH)
+                p[JUSTIFY] = next.justify
             }
         }
 
@@ -68,5 +78,8 @@ class ReaderSettingsRepository
             private val SERIF = booleanPreferencesKey("serif")
             private val LINE_SPACING = floatPreferencesKey("line_spacing")
             private val THEME = stringPreferencesKey("theme")
+            private val PARAGRAPH_SPACING = floatPreferencesKey("paragraph_spacing")
+            private val JUSTIFY = booleanPreferencesKey("justify")
+            const val MAX_PARAGRAPH = 2f
         }
     }

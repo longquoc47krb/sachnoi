@@ -1,6 +1,9 @@
 package app.sachnoi.feature.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,10 +13,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -32,11 +42,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.PlaybackSettingsRepository
+import app.sachnoi.core.designsystem.SoftCard
 import app.sachnoi.core.model.PauseType
 import app.sachnoi.core.model.PronunciationCategory
 import app.sachnoi.core.model.ReadingRhythm
@@ -53,62 +66,15 @@ fun SettingsScreen(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Giọng đọc", style = MaterialTheme.typography.titleMedium)
-        if (state.loadingVoices) LinearProgressIndicator(Modifier.fillMaxWidth())
-        val options =
-            listOf(SystemTtsEngine.DEFAULT_VOICE_ID to "Android TTS · tự chọn giọng") +
-                state.voices.map { it.id to it.displayName }
-        options.forEach { (id, label) ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = state.prefs.voiceId == id, onClick = { viewModel.selectVoice(id) }),
-            ) {
-                RadioButton(selected = state.prefs.voiceId == id, onClick = { viewModel.selectVoice(id) })
-                Text(label)
-            }
+        VoiceCard(state, viewModel)
+        ImproveCard(state, viewModel)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = viewModel::resetVoiceSettings, modifier = Modifier.weight(1f)) { Text("Đặt lại") }
         }
-        state.message?.let {
-            Text(
-                it,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        val current = state.voices.firstOrNull { it.id == state.prefs.voiceId }
         Text(
-            "Ngôn ngữ: " + (current?.language ?: "vi-VN") +
-                " · Giọng nhận tốc độ, cao độ; âm lượng và khoảng nghỉ do app điều chỉnh.",
+            "Thay đổi được lưu ngay; đổi giọng, tốc độ hay cao độ khi đang nghe sẽ đọc lại câu hiện tại với cài đặt mới.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        ValueSlider(
-            label = "Tốc độ",
-            value = state.prefs.speed,
-            range = PlaybackSettingsRepository.MIN_SPEED..PlaybackSettingsRepository.MAX_SPEED,
-            onCommit = viewModel::setSpeed,
-        )
-        ValueSlider(
-            label = "Cao độ",
-            value = state.prefs.pitch,
-            range = PlaybackSettingsRepository.MIN_PITCH..PlaybackSettingsRepository.MAX_PITCH,
-            onCommit = viewModel::setPitch,
-        )
-        ValueSlider(
-            label = "Âm lượng",
-            value = state.prefs.volume,
-            range = PlaybackSettingsRepository.MIN_VOLUME..PlaybackSettingsRepository.MAX_VOLUME,
-            onCommit = viewModel::setVolume,
-        )
-        Button(onClick = viewModel::previewVoice, enabled = !state.previewing) {
-            Text(if (state.previewing) "Đang đọc thử…" else "Nghe thử")
-        }
-        Text(
-            "Đổi giọng, tốc độ hay cao độ khi đang nghe sẽ đọc lại câu hiện tại với cài đặt mới.",
-            style = MaterialTheme.typography.bodySmall,
         )
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -131,6 +97,183 @@ fun SettingsScreen(
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         CacheSection(state, viewModel)
+    }
+}
+
+/** "Giọng đọc": engine, language, voice, preview, speed, pitch, loudness. */
+@Composable
+private fun VoiceCard(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    val piperVoices = state.voices.filter { it.id.startsWith(PIPER_PREFIX) }
+    val androidVoices = state.voices.filterNot { it.id.startsWith(PIPER_PREFIX) }
+    val usesPiper = state.prefs.voiceId.startsWith(PIPER_PREFIX)
+    val engineVoices =
+        if (usesPiper) {
+            piperVoices.map { it.id to it.displayName }
+        } else {
+            listOf(SystemTtsEngine.DEFAULT_VOICE_ID to "Tự chọn giọng tốt nhất") +
+                androidVoices.map { it.id to it.displayName }
+        }
+    val current = state.voices.firstOrNull { it.id == state.prefs.voiceId }
+    SoftCard(padding = 16.dp) {
+        Text("Giọng đọc", style = MaterialTheme.typography.titleMedium)
+        if (state.loadingVoices) LinearProgressIndicator(Modifier.fillMaxWidth())
+        DropdownRow(
+            "Engine TTS",
+            if (usesPiper) "Giọng AI (Piper)" else "Android TTS",
+            buildList {
+                if (piperVoices.isNotEmpty()) add("piper" to "Giọng AI (Piper) · offline, tự nhiên")
+                add("android" to "Android TTS · giọng của máy")
+            },
+        ) { engine ->
+            if (engine ==
+                "piper"
+            ) {
+                piperVoices.firstOrNull()?.let { viewModel.selectVoice(it.id) }
+            } else {
+                viewModel.selectVoice(SystemTtsEngine.DEFAULT_VOICE_ID)
+            }
+        }
+        DropdownRow<String>("Ngôn ngữ", languageName(current?.language), emptyList()) {}
+        DropdownRow(
+            "Giọng đọc",
+            engineVoices.firstOrNull { it.first == state.prefs.voiceId }?.second ?: "Tự chọn",
+            engineVoices,
+        ) { viewModel.selectVoice(it) }
+        state.message?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Button(
+            onClick = viewModel::previewVoice,
+            enabled = !state.previewing,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Icon(Icons.Filled.PlayArrow, null)
+            Text(if (state.previewing) "Đang đọc thử…" else "Nghe thử")
+        }
+        ValueSlider(
+            label = "Tốc độ đọc",
+            value = state.prefs.speed,
+            range = PlaybackSettingsRepository.MIN_SPEED..PlaybackSettingsRepository.MAX_SPEED,
+            onCommit = viewModel::setSpeed,
+        )
+        ValueSlider(
+            label = "Cao độ giọng",
+            value = state.prefs.pitch,
+            range = PlaybackSettingsRepository.MIN_PITCH..PlaybackSettingsRepository.MAX_PITCH,
+            onCommit = viewModel::setPitch,
+        )
+        ValueSlider(
+            label = "Âm lượng",
+            value = state.prefs.volume,
+            range = PlaybackSettingsRepository.MIN_VOLUME..PlaybackSettingsRepository.MAX_VOLUME,
+            onCommit = viewModel::setVolume,
+        )
+    }
+}
+
+private const val PIPER_PREFIX = "piper:"
+
+private fun languageName(tag: String?): String =
+    when {
+        tag == null || tag.startsWith("vi") -> "Tiếng Việt"
+        tag.startsWith("en") -> "Tiếng Anh"
+        else -> tag
+    }
+
+/** "Cải thiện nội dung đọc": what the app does to the text before the voice reads it. */
+@Composable
+private fun ImproveCard(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    SoftCard(padding = 16.dp) {
+        Text("Cải thiện nội dung đọc", style = MaterialTheme.typography.titleMedium)
+        SwitchRow(
+            "Chuẩn hoá số, ngày tháng, ký hiệu",
+            "“27/11/2026” → “ngày hai mươi bảy tháng mười một…”, “25 m2”, “TP.”, “GS.”…",
+            state.prefs.normalizeText,
+            viewModel::setNormalizeText,
+        )
+        SwitchRow(
+            "Xử lý dấu câu, khoảng nghỉ trong câu",
+            "Nghỉ ở dấu , ; : … đúng như mục Khoảng nghỉ (câu được đọc theo từng vế). Tắt: giọng tự ngắt, tự nhiên hơn với Piper.",
+            state.prefs.pauses.innerPauses,
+            viewModel::setInnerPauses,
+        )
+        SwitchRow(
+            "Không đọc lại tiêu đề lặp",
+            "Bỏ qua tiêu đề đã đọc trong chương (tiêu đề in lại ở mỗi trang, tên sách lặp lại).",
+            state.prefs.skipRepeatedHeadings,
+            viewModel::setSkipRepeatedHeadings,
+        )
+        Text(
+            "Luôn bật: chia câu và đoạn thông minh (không ngắt giữa câu, câu quá dài ngắt ở dấu câu), từ điển phát âm riêng (bên dưới).",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    title: String,
+    detail: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** A label with its value; tapping opens [options] (none: shown for information only). */
+@Composable
+private fun <T> DropdownRow(
+    label: String,
+    value: String,
+    options: List<Pair<T, String>>,
+    onSelect: (T) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .clickable(enabled = options.isNotEmpty()) { open = true }
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1.4f, fill = false),
+            )
+            if (options.isNotEmpty()) Icon(Icons.Filled.KeyboardArrowDown, null)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { (key, text) ->
+                DropdownMenuItem(text = { Text(text) }, onClick = {
+                    onSelect(key)
+                    open = false
+                })
+            }
+        }
     }
 }
 
@@ -158,16 +301,6 @@ private fun RhythmSection(
     if (ReadingRhythm.entries.none { it.matches(state.prefs) }) {
         Text("Đang dùng cài đặt tuỳ chỉnh.", style = MaterialTheme.typography.bodySmall)
     }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.weight(1f)) {
-            Text("Không đọc lại tiêu đề lặp", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "Bỏ qua tiêu đề đã đọc trong chương (tiêu đề in lại ở mỗi trang, tên sách lặp lại). Chữ vẫn hiện trên màn hình.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        Switch(checked = state.prefs.skipRepeatedHeadings, onCheckedChange = viewModel::setSkipRepeatedHeadings)
-    }
 }
 
 @Composable
@@ -183,17 +316,6 @@ private fun PauseSection(
             "(ở tốc độ 1x; đọc nhanh thì nghỉ ngắn lại). Mỗi mục có giới hạn để không nghỉ quá lâu.",
         style = MaterialTheme.typography.bodySmall,
     )
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.weight(1f)) {
-            Text("Nghỉ theo dấu câu trong câu", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "Bật: dấu , ; : … giữa câu nghỉ đúng như cài dưới đây (câu được đọc theo từng vế). " +
-                    "Tắt: giọng đọc tự ngắt giữa câu, tự nhiên hơn với giọng Piper.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        Switch(checked = pauses.innerPauses, onCheckedChange = viewModel::setInnerPauses)
-    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { open = !open }) { Text(if (open) "Ẩn chi tiết" else "Chỉnh từng loại") }
         OutlinedButton(onClick = viewModel::previewPauses, enabled = !state.previewing) { Text("Nghe thử") }

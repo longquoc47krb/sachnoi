@@ -424,10 +424,13 @@ class EngineHolder(
  * the Vietnamese normalizer. English voices get the text as written: they read numbers themselves.
  */
 object SpeechText {
-    fun of(dictionary: () -> PronunciationDictionary): (String, String) -> String =
+    fun of(
+        dictionary: () -> PronunciationDictionary,
+        normalize: Boolean = true,
+    ): (String, String) -> String =
         { text, voiceId ->
             val t = dictionary().apply(text)
-            if (SystemTtsEngine.isEnglish(voiceId)) t else VietnameseNormalizer.normalize(t)
+            if (SystemTtsEngine.isEnglish(voiceId) || !normalize) t else VietnameseNormalizer.normalize(t)
         }
 
     /**
@@ -440,27 +443,30 @@ object SpeechText {
         /** Piper keeps its own voice for English words, said the Vietnamese way (see [vietnamize]). */
         vietnamizeEnglish: () -> Boolean = { false },
         isSyllable: (String) -> Boolean = { VietnamesePhonemizer.instance.isFullyKnown(it) },
+        /** Numbers, dates, units and abbreviations to words (Cài đặt › Chuẩn hoá số, ngày tháng). */
+        normalize: () -> Boolean = { true },
     ): (String, String, String?) -> List<SpeechPart> =
         { text, voiceId, englishVoiceId ->
+            val norm: (String) -> String = { if (normalize()) VietnameseNormalizer.normalize(it) else it }
             val t = dictionary().apply(text)
             val piper = voiceId.startsWith(SherpaPiperEngine.VOICE_PREFIX)
             val mixed = englishVoiceId != null && piper && !SystemTtsEngine.isEnglish(voiceId)
             val segments = if (mixed) MixedLanguage.split(t, isSyllable) else emptyList()
             if (vietnamizeEnglish() && piper) {
                 // One voice, one synthesis: English words become Vietnamese syllables in place.
-                listOf(SpeechPart(VietnameseNormalizer.normalize(vietnamize(t, isSyllable)).ifBlank { text }, voiceId))
+                listOf(SpeechPart(norm(vietnamize(t, isSyllable)).ifBlank { text }, voiceId))
             } else if (segments.size > 1 && englishVoiceId != null) {
                 segments
                     .map { seg ->
                         if (seg.english) {
                             SpeechPart(seg.text.trim(), englishVoiceId)
                         } else {
-                            SpeechPart(VietnameseNormalizer.normalize(seg.text).ifBlank { seg.text }, voiceId)
+                            SpeechPart(norm(seg.text).ifBlank { seg.text }, voiceId)
                         }
                     }.filter { part -> part.spoken.any { it.isLetterOrDigit() } }
                     .ifEmpty { listOf(SpeechPart(t, voiceId)) }
             } else {
-                val spoken = if (SystemTtsEngine.isEnglish(voiceId)) t else VietnameseNormalizer.normalize(t)
+                val spoken = if (SystemTtsEngine.isEnglish(voiceId)) t else norm(t)
                 listOf(SpeechPart(spoken.ifBlank { text }, voiceId))
             }
         }

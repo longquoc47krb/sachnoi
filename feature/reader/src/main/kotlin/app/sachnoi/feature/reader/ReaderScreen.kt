@@ -4,6 +4,9 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -17,11 +20,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.BottomAppBar
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,6 +44,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -38,6 +54,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -45,6 +63,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +78,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -68,7 +92,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -88,6 +111,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.data.ocr.OcrStatus
+import app.sachnoi.core.designsystem.BeVietnamPro
+import app.sachnoi.core.designsystem.BookSerif
+import app.sachnoi.core.designsystem.SachNoiColors
 import app.sachnoi.core.model.BilingualMode
 import app.sachnoi.core.model.CheckpointReason
 import app.sachnoi.core.model.ReaderPrefs
@@ -98,6 +124,7 @@ import app.sachnoi.feature.player.PrerenderStatus
 import app.sachnoi.feature.player.SleepTimer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Colors of the reading area; independent of the app theme so Sepia works everywhere. */
 private data class ReaderColors(
@@ -110,9 +137,11 @@ private data class ReaderColors(
 private fun readerColors(theme: ReaderTheme): ReaderColors {
     val dark = theme == ReaderTheme.DARK || (theme == ReaderTheme.SYSTEM && isSystemInDarkTheme())
     return when {
-        theme == ReaderTheme.SEPIA -> ReaderColors(Color(0xFFF4ECD8), Color(0xFF4A3B2A), Color(0xFFE6CF9C))
-        dark -> ReaderColors(Color(0xFF121418), Color(0xFFDDE1E6), Color(0xFF2F4A6B))
-        else -> ReaderColors(Color(0xFFFFFFFF), Color(0xFF1B1C1F), Color(0xFFDCE6FA))
+        // "Giấy ngà": ivory paper, brown ink.
+        theme == ReaderTheme.SEPIA -> ReaderColors(Color(0xFFF3EAD7), Color(0xFF45372A), Color(0xFFE9D3AE))
+        dark -> ReaderColors(SachNoiColors.Night, Color(0xFFE4DED5), Color(0xFF4A2D18))
+        // "Sáng": the app's cream paper.
+        else -> ReaderColors(SachNoiColors.Paper, SachNoiColors.Ink, SachNoiColors.AccentSoft)
     }
 }
 
@@ -142,85 +171,139 @@ fun ReaderScreen(
     val colors = readerColors(state.readerPrefs.theme)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    // Bars hide while reading down the page and come back when scrolling up (or at a tap on a bar's spot).
+    var chrome by rememberSaveable { mutableStateOf(true) }
+    val hideOnScroll =
+        remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (available.y <
+                        -SCROLL_HIDE_PX
+                    ) {
+                        chrome = false
+                    } else if (available.y > SCROLL_HIDE_PX) {
+                        chrome = true
+                    }
+                    return Offset.Zero
+                }
+            }
+        }
 
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                title = { Text(state.bookTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { TextButton(onClick = onBack) { Text("‹") } },
-                actions = {
-                    TextButton(onClick = { sheet = Sheet.CHAPTERS }) { Text("Mục lục") }
-                    TextButton(
-                        onClick = {
-                            viewModel.addBookmark()
-                            scope.launch { snackbar.showSnackbar("Đã đánh dấu câu đang đọc") }
-                        },
-                        enabled = state.sentences.isNotEmpty(),
-                    ) { Text("Đánh dấu") }
-                    TextButton(onClick = { sheet = Sheet.DISPLAY }) { Text("Aa") }
-                    Box {
-                        var menu by remember { mutableStateOf(false) }
-                        TextButton(onClick = { menu = true }) { Text("⋮") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Tải trước audio") }, onClick = {
-                                menu = false
-                                sheet = Sheet.PRERENDER
-                            })
-                            if (state.isPdf) {
-                                DropdownMenuItem(text = { Text("Nhận dạng chữ (OCR)") }, onClick = {
-                                    menu = false
-                                    sheet = Sheet.OCR
-                                })
-                            }
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        if (state.ownSpeed) {
-                                            "Dùng tốc độ chung (đang riêng ${"%.1f".format(state.speed)}x)"
-                                        } else {
-                                            "Tốc độ riêng cho sách này"
-                                        },
-                                    )
-                                },
-                                onClick = {
-                                    menu = false
-                                    viewModel.toggleOwnSpeed()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Sách song ngữ…") },
-                                onClick = {
-                                    menu = false
-                                    sheet = Sheet.BILINGUAL
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Soát chính tả (Gemini)") },
-                                enabled = !state.loading && state.sentences.isNotEmpty(),
-                                onClick = {
-                                    menu = false
-                                    viewModel.openSpellCheck()
-                                    sheet = Sheet.SPELL
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Sửa chữ chương này") },
-                                enabled = !state.loading,
-                                onClick = {
-                                    menu = false
-                                    editing = true
-                                },
-                            )
+            AnimatedVisibility(chrome, enter = expandVertically(), exit = shrinkVertically()) {
+                TopAppBar(
+                    title = {},
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = colors.background,
+                            navigationIconContentColor = colors.text,
+                            actionIconContentColor = colors.text,
+                        ),
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onBack,
+                        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Quay lại") }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { sheet = Sheet.CHAPTERS },
+                        ) { Icon(Icons.AutoMirrored.Filled.List, "Mục lục") }
+                        IconButton(
+                            onClick = {
+                                viewModel.addBookmark()
+                                scope.launch { snackbar.showSnackbar("Đã đánh dấu câu đang đọc") }
+                            },
+                            enabled = state.sentences.isNotEmpty(),
+                        ) { Icon(Icons.Outlined.BookmarkBorder, "Đánh dấu") }
+                        TextButton(onClick = { sheet = Sheet.DISPLAY }) {
+                            Text("Aa", style = MaterialTheme.typography.titleMedium, color = colors.text)
                         }
-                    }
-                },
-            )
+                        Box {
+                            var menu by remember { mutableStateOf(false) }
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Thêm") }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text("Hẹn giờ ngủ") }, onClick = {
+                                    menu = false
+                                    sheet = Sheet.SLEEP
+                                })
+                                DropdownMenuItem(text = { Text("Tải trước audio") }, onClick = {
+                                    menu = false
+                                    sheet = Sheet.PRERENDER
+                                })
+                                if (state.isPdf) {
+                                    DropdownMenuItem(text = { Text("Nhận dạng chữ (OCR)") }, onClick = {
+                                        menu = false
+                                        sheet = Sheet.OCR
+                                    })
+                                }
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (state.ownSpeed) {
+                                                "Dùng tốc độ chung (đang riêng ${"%.1f".format(state.speed)}x)"
+                                            } else {
+                                                "Tốc độ riêng cho sách này"
+                                            },
+                                        )
+                                    },
+                                    onClick = {
+                                        menu = false
+                                        viewModel.toggleOwnSpeed()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Sách song ngữ…") },
+                                    onClick = {
+                                        menu = false
+                                        sheet = Sheet.BILINGUAL
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Soát chính tả (Gemini)") },
+                                    enabled = !state.loading && state.sentences.isNotEmpty(),
+                                    onClick = {
+                                        menu = false
+                                        viewModel.openSpellCheck()
+                                        sheet = Sheet.SPELL
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Sửa chữ chương này") },
+                                    enabled = !state.loading,
+                                    onClick = {
+                                        menu = false
+                                        editing = true
+                                    },
+                                )
+                            }
+                        }
+                    },
+                )
+            }
         },
-        bottomBar = { PlayerBar(state, viewModel, onSleep = { sheet = Sheet.SLEEP }) },
+        bottomBar = {
+            AnimatedVisibility(chrome, enter = expandVertically(), exit = shrinkVertically()) {
+                PlayerBar(state, viewModel, colors, onBookmark = {
+                    viewModel.addBookmark()
+                    scope.launch { snackbar.showSnackbar("Đã đánh dấu câu đang đọc") }
+                })
+            }
+        },
+        containerColor = colors.background,
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().background(colors.background)) {
+        Column(
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .background(colors.background)
+                .nestedScroll(hideOnScroll),
+        ) {
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             ChapterNav(state, viewModel, colors)
             OcrBanner(state, viewModel)
@@ -625,14 +708,14 @@ private fun ChapterText(
             }
         }
         val fontSize = prefs.fontSizeSp * layout.fontScale
-        val family = if (prefs.serif) FontFamily.Serif else FontFamily.SansSerif
+        val family = if (prefs.serif) BookSerif else BeVietnamPro
         val bodyStyle =
             TextStyle(
                 color = colors.text,
                 fontSize = fontSize.sp,
                 lineHeight = (fontSize * prefs.lineSpacing).sp,
                 fontFamily = family,
-                textAlign = TextAlign.Justify,
+                textAlign = if (prefs.justify) TextAlign.Justify else TextAlign.Start,
             )
         val headingStyle =
             TextStyle(
@@ -643,7 +726,7 @@ private fun ChapterText(
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
-        val paragraphGap = (fontSize * PARAGRAPH_GAP_EM).dp
+        val paragraphGap = (fontSize * prefs.paragraphSpacing).dp
         // At least one blank line between heading and text, more air above the heading.
         val headingTop = (fontSize * HEADING_TOP_EM).dp
         val headingBottom = (fontSize * prefs.lineSpacing * HEADING_BOTTOM_LINES).dp
@@ -661,11 +744,10 @@ private fun ChapterText(
         ) {
             if (heading != null && !heading.fromContent) {
                 item(key = "${state.chapterIndex}/toc-heading") {
-                    Text(
-                        heading.text,
-                        style = headingStyle,
-                        modifier = Modifier.fillMaxWidth().padding(top = headingTop, bottom = headingBottom),
-                    )
+                    Column(Modifier.fillMaxWidth().padding(top = headingTop, bottom = headingBottom)) {
+                        Text(heading.text, style = headingStyle, modifier = Modifier.fillMaxWidth())
+                        Ornament(colors.text)
+                    }
                 }
             }
             itemsIndexed(starts, key = { p, _ -> "${state.chapterIndex}/$p" }) { p, start ->
@@ -676,26 +758,45 @@ private fun ChapterText(
                         paragraphText(state.sentences, start, end, highlighted, colors, onTapSentence)
                     }
                 val isHeading = p == 0 && heading?.fromContent == true
-                Text(
-                    paragraph,
-                    onTextLayout = { layouts[p] = it },
-                    style = if (isHeading) headingStyle else bodyStyle,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            // The other language of a bilingual page: shown, not read.
-                            .alpha(if (p in state.skippedParagraphs) SKIPPED_ALPHA else 1f)
-                            .padding(
-                                top = if (isHeading) headingTop else 0.dp,
-                                bottom = if (isHeading) headingBottom else paragraphGap,
-                            ),
-                )
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        // The other language of a bilingual page: shown, not read.
+                        .alpha(if (p in state.skippedParagraphs) SKIPPED_ALPHA else 1f)
+                        .padding(
+                            top = if (isHeading) headingTop else 0.dp,
+                            bottom = if (isHeading) headingBottom else paragraphGap,
+                        ),
+                ) {
+                    Text(
+                        paragraph,
+                        onTextLayout = { layouts[p] = it },
+                        style = if (isHeading) headingStyle else bodyStyle,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (isHeading) Ornament(colors.text)
+                }
             }
         }
     }
 }
 
 private const val SKIPPED_ALPHA = 0.45f
+private const val SCROLL_HIDE_PX = 6f
+
+/** "──── ❦ ────" under a chapter title. */
+@Composable
+private fun Ornament(color: Color) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HorizontalDivider(Modifier.width(64.dp), color = color.copy(alpha = 0.45f))
+        Text("❦", color = color.copy(alpha = 0.7f), modifier = Modifier.padding(horizontal = 10.dp))
+        HorizontalDivider(Modifier.width(64.dp), color = color.copy(alpha = 0.45f))
+    }
+}
 
 /** Ways to read a bilingual book (one page or column per language). */
 @Composable
@@ -762,35 +863,91 @@ private fun paragraphText(
 private fun PlayerBar(
     state: ReaderUiState,
     viewModel: ReaderViewModel,
-    onSleep: () -> Unit,
+    colors: ReaderColors,
+    onBookmark: () -> Unit,
 ) {
-    BottomAppBar {
+    val count = state.paragraphStarts.size.coerceAtLeast(1)
+    val current =
+        if (state.currentSentence >= 0) {
+            state.paragraphStarts.indexOfLast { it <= state.currentSentence }.coerceAtLeast(0)
+        } else {
+            state.viewedParagraph
+        }
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(
+                colors.background,
+            ).navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Slider(
+                value = dragging ?: (current.toFloat() / (count - 1).coerceAtLeast(1)),
+                onValueChange = { dragging = it },
+                onValueChangeFinished = {
+                    dragging?.let { viewModel.seekParagraph((it * (count - 1)).roundToInt()) }
+                    dragging = null
+                },
+                colors =
+                    SliderDefaults.colors(
+                        thumbColor = SachNoiColors.Accent,
+                        activeTrackColor = SachNoiColors.Accent,
+                        inactiveTrackColor = colors.text.copy(alpha = 0.15f),
+                    ),
+                modifier = Modifier.weight(1f),
+            )
+            val shown = dragging?.let { (it * (count - 1)).roundToInt() } ?: current
+            Text(
+                "${shown + 1} / $count",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.text.copy(alpha = 0.7f),
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         ) {
-            TextButton(
-                onClick = { viewModel.previousParagraph() },
-                contentPadding = PaddingValues(horizontal = 4.dp),
-            ) { Text("«") }
-            OutlinedButton(onClick = { viewModel.previous() }) { Text("⏮") }
-            Button(onClick = viewModel::togglePlay, enabled = state.sentences.isNotEmpty()) {
-                Text(if (state.isPlaying) "Tạm dừng" else "Đọc")
+            IconButton(onClick = onBookmark, enabled = state.sentences.isNotEmpty()) {
+                Icon(Icons.Outlined.BookmarkBorder, "Đánh dấu", tint = colors.text)
             }
-            OutlinedButton(onClick = { viewModel.next() }) { Text("⏭") }
-            TextButton(
-                onClick = { viewModel.nextParagraph() },
-                contentPadding = PaddingValues(horizontal = 4.dp),
-            ) { Text("»") }
-            TextButton(onClick = viewModel::cycleSpeed) {
-                Text(
-                    "${"%.1f".format(state.speed)}x" + if (state.ownSpeed) "•" else "",
+            IconButton(
+                onClick = { viewModel.previous() },
+            ) { Icon(Icons.Filled.SkipPrevious, "Câu trước", tint = colors.text) }
+            Box(
+                Modifier
+                    .size(58.dp)
+                    .clip(CircleShape)
+                    .background(SachNoiColors.Accent)
+                    .clickable(enabled = state.sentences.isNotEmpty(), onClick = viewModel::togglePlay),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    if (state.isPlaying) "Tạm dừng" else "Đọc",
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp),
                 )
             }
-            TextButton(onClick = onSleep, modifier = Modifier.weight(1f)) {
-                Text(sleepLabel(state.sleep), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            IconButton(onClick = { viewModel.next() }) { Icon(Icons.Filled.SkipNext, "Câu sau", tint = colors.text) }
+            TextButton(onClick = viewModel::cycleSpeed) {
+                Text(
+                    "%.2gx".format(state.speed) + if (state.ownSpeed) "•" else "",
+                    color = colors.text,
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
+        }
+        if (state.sleep.active) {
+            Text(
+                "⏾ " + sleepLabel(state.sleep),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.text.copy(alpha = 0.7f),
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
     }
 }
@@ -1032,19 +1189,31 @@ private fun DisplaySettings(
         }
         ChipRow(
             "Font",
-            listOf(true to "Có chân", false to "Không chân"),
+            listOf(true to "Có chân (Noto Serif)", false to "Không chân (Be Vietnam Pro)"),
             prefs.serif,
         ) { v -> update { it.copy(serif = v) } }
         ChipRow("Giãn dòng", listOf(1.3f to "Hẹp", 1.5f to "Vừa", 1.8f to "Rộng"), prefs.lineSpacing) { v ->
             update { it.copy(lineSpacing = v) }
         }
         ChipRow(
-            "Nền",
+            "Khoảng cách đoạn",
+            listOf(0.4f to "Sát", 0.75f to "Vừa", 1.3f to "Thoáng"),
+            prefs.paragraphSpacing,
+        ) { v ->
+            update { it.copy(paragraphSpacing = v) }
+        }
+        ChipRow("Căn lề", listOf(true to "Đều hai bên", false to "Trái"), prefs.justify) { v ->
+            update {
+                it.copy(justify = v)
+            }
+        }
+        ChipRow(
+            "Màu nền",
             listOf(
                 ReaderTheme.SYSTEM to "Theo máy",
                 ReaderTheme.LIGHT to "Sáng",
+                ReaderTheme.SEPIA to "Giấy ngà",
                 ReaderTheme.DARK to "Tối",
-                ReaderTheme.SEPIA to "Sepia",
             ),
             prefs.theme,
         ) { v -> update { it.copy(theme = v) } }

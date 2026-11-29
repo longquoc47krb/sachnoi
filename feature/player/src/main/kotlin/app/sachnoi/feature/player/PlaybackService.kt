@@ -12,6 +12,7 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.LibraryRepository
+import app.sachnoi.core.data.ListeningStats
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.SentenceRepository
@@ -34,11 +35,13 @@ class PlaybackService : MediaSessionService() {
 
     @Inject lateinit var audioCache: AudioCache
 
+    @Inject lateinit var listeningStats: ListeningStats
+
     private var session: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
-        val player = TtsPlayer(this, library, sentences, settings, pronunciations, audioCache)
+        val player = TtsPlayer(this, library, sentences, settings, pronunciations, audioCache, listeningStats)
         val builder =
             MediaSession
                 .Builder(this, player)

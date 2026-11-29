@@ -60,6 +60,12 @@ interface BookDao {
         title: String,
     )
 
+    @Query("UPDATE books SET favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(
+        id: String,
+        favorite: Boolean,
+    )
+
     @Query("UPDATE books SET scanned = :scanned WHERE id = :id")
     suspend fun setScanned(
         id: String,
@@ -105,6 +111,13 @@ interface ReadingDao {
 
     @Insert
     suspend fun addCheckpoint(checkpoint: ReadingCheckpointEntity): Long
+
+    /** The newest history entries of every book. */
+    @Query(
+        "SELECT c.*, b.title AS bookTitle FROM reading_checkpoints c JOIN books b ON b.id = c.bookId " +
+            "ORDER BY c.createdAtMillis DESC LIMIT :limit",
+    )
+    fun observeAllCheckpoints(limit: Int): Flow<List<CheckpointWithTitle>>
 
     @Query("SELECT * FROM reading_checkpoints WHERE bookId = :bookId ORDER BY createdAtMillis DESC, id DESC LIMIT 1")
     suspend fun latestCheckpoint(bookId: String): ReadingCheckpointEntity?
