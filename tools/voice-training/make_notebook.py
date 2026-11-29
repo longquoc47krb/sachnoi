@@ -99,17 +99,28 @@ print("Thư mục làm việc:", DRIVE_DIR)
 code(r"""
 #@title 3. Cài Piper (train) và công cụ { display-mode: "form" }
 #@markdown Mất khoảng 5–10 phút mỗi phiên Colab.
+import glob, zipfile
+PIPER_VERSION = "1.8.0"
 %cd /content
 !apt-get -qq install -y build-essential cmake ninja-build espeak-ng > /dev/null
-![ -d piper1-gpl ] || git clone -q https://github.com/OHF-voice/piper1-gpl.git
+![ -d piper1-gpl ] || git clone -q --depth 1 --branch v{PIPER_VERSION} https://github.com/OHF-voice/piper1-gpl.git
 %cd /content/piper1-gpl
 !python3 -m pip install -q -e '.[train]'
 !bash ./build_monotonic_align.sh
-!python3 setup.py -q build_ext --inplace
+# espeakbridge (C, espeak-ng linked in) is not built by the editable install and its own build is
+# fragile on Colab: take the prebuilt one, and its espeak-ng-data, from the PyPI wheel of the same version.
+!python3 -m pip download -q --no-deps "piper-tts=={PIPER_VERSION}" -d /content/piper-wheel
+with zipfile.ZipFile(glob.glob("/content/piper-wheel/piper_tts-*.whl")[0]) as z:
+    for name in z.namelist():
+        if name == "piper/espeakbridge.so" or name.startswith("piper/espeak-ng-data/"):
+            z.extract(name, "/content/piper1-gpl/src")
 !python3 -m pip install -q soundfile librosa onnx sherpa-onnx transformers accelerate
 if TACH_NHAC_NEN:
     !python3 -m pip install -q demucs
 %cd /content
+# Fail here, loudly, rather than hours later in step 6.
+!python3 -c "from piper import espeakbridge; from piper.phonemize_espeak import EspeakPhonemizer; print('✓ espeak:', EspeakPhonemizer().phonemize('vi', 'Xin chào'))"
+!python3 -c "from piper.train.vits.monotonic_align import maximum_path; print('✓ monotonic_align')"
 !python3 -m piper.train fit --help > /dev/null && echo "✓ Piper train sẵn sàng"
 """, title="3")
 
