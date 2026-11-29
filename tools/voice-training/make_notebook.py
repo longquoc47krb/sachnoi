@@ -334,7 +334,6 @@ if not os.path.isfile(CSV_PATH):
         torch_dtype=torch.float16,
         device="cuda:0",
     )
-    ASR_BATCH = 4  # 30 s chunks transcribed together; halves itself when the GPU runs out of memory
     # Saved file by file: a disconnect only loses the file being transcribed.
     partial = CSV_PATH + ".partial"
     done_list = f"{DATASET_DIR}/.done-files.txt"
@@ -350,24 +349,25 @@ if not os.path.isfile(CSV_PATH):
         file_bar.set_postfix_str(base[:30])
         audio, _ = librosa.load(path, sr=SAMPLE_RATE, mono=True)
         audio16 = librosa.resample(audio, orig_sr=SAMPLE_RATE, target_sr=16000).astype(np.float32)
-        result, batch = None, ASR_BATCH
-        while result is None:
-            try:
-                result = asr(
-                    {"raw": audio16, "sampling_rate": 16000},
-                    chunk_length_s=30,
-                    batch_size=batch,
-                    return_timestamps=True,
-                    generate_kwargs={"language": "vi", "task": "transcribe"},
-                )
-            except torch.cuda.OutOfMemoryError:
-                # Fewer 30 s chunks at a time: slower, same result.
-                gc.collect()
-                torch.cuda.empty_cache()
-                if batch == 1:
-                    raise
-                batch = max(1, batch // 2)
-                tqdm.write(f"  hết bộ nhớ GPU, thử lại với batch {batch}")
+        # Whisper's own long-form transcription (sequential 30 s windows that follow its timestamps):
+        # more accurate words and cut points than the pipeline's parallel chunks, and lighter on the GPU.
+        try:
+            result = asr(
+                {"raw": audio16, "sampling_rate": 16000},
+                return_timestamps=True,
+                generate_kwargs={"language": "vi", "task": "transcribe"},
+            )
+        except torch.cuda.OutOfMemoryError:
+            gc.collect()
+            torch.cuda.empty_cache()
+            tqdm.write("  hết bộ nhớ GPU: chuyển sang cắt khúc 30 giây, từng khúc một")
+            result = asr(
+                {"raw": audio16, "sampling_rate": 16000},
+                chunk_length_s=30,
+                batch_size=1,
+                return_timestamps=True,
+                generate_kwargs={"language": "vi", "task": "transcribe"},
+            )
         rows = []
         for chunk in result["chunks"]:
             start, end = chunk["timestamp"]
