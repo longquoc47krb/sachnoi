@@ -62,6 +62,8 @@ data class SpellCheckState(
     val error: String? = null,
     val configured: Boolean = false,
     val model: String = GeminiSpellChecker.DEFAULT_MODEL,
+    /** E.g. a fallback model was used because the chosen one was busy. */
+    val note: String? = null,
     /** Number of fixes applied by the last "Áp dụng". */
     val applied: Int? = null,
 )
@@ -268,16 +270,31 @@ class ReaderViewModel
             spellJob?.cancel()
             spellJob =
                 viewModelScope.launch {
-                    _spell.update { it.copy(running = true, progress = 0f, fixes = null, error = null, applied = null) }
+                    _spell.update {
+                        it.copy(
+                            running = true,
+                            progress = 0f,
+                            fixes = null,
+                            error = null,
+                            note = null,
+                            applied = null,
+                        )
+                    }
                     try {
                         val paragraphs = repository.chapterText(bookId, _state.value.chapterIndex).lines()
-                        val fixes = spellChecker.check(paragraphs) { p -> _spell.update { it.copy(progress = p) } }
+                        val result = spellChecker.check(paragraphs) { p -> _spell.update { it.copy(progress = p) } }
+                        val partial =
+                            result.error?.let { e ->
+                                "$e Đã kiểm tra ${result.checkedParts}/${result.totalParts} phần; dưới đây là lỗi tìm được tới đó."
+                            }
                         _spell.update {
                             it.copy(
                                 running = false,
-                                fixes = fixes,
+                                fixes = result.fixes,
                                 paragraphs = paragraphs,
-                                selected = fixes.indices.toSet(),
+                                selected = result.fixes.indices.toSet(),
+                                error = partial,
+                                note = result.note,
                             )
                         }
                     } catch (e: kotlinx.coroutines.CancellationException) {

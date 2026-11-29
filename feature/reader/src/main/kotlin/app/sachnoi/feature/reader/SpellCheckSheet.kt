@@ -64,7 +64,10 @@ internal fun SpellCheckSheet(
                 }, onCancel = if (spell.configured) ({ editingKey = false }) else null)
             spell.running -> {
                 LinearProgressIndicator(progress = { spell.progress }, modifier = Modifier.fillMaxWidth())
-                Text("Đang kiểm tra… ${(spell.progress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Đang kiểm tra… ${(spell.progress * 100).toInt()}% (Gemini quá tải thì app tự chờ và thử lại)",
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 OutlinedButton(onClick = viewModel::cancelSpellCheck) { Text("Dừng") }
             }
             spell.fixes != null -> FixList(spell, viewModel)
@@ -91,6 +94,7 @@ internal fun SpellCheckSheet(
                 }
             }
         }
+        spell.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         spell.error?.let {
             Text(
                 it,

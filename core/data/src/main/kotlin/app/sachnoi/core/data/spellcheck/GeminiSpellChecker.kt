@@ -3,6 +3,7 @@ package app.sachnoi.core.data.spellcheck
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -32,6 +33,18 @@ data class SpellFix(
     val corrected: String,
     val kind: SpellFixKind,
     val reason: String,
+)
+
+/**
+ * What a check found. When Gemini failed part way, [fixes] holds what the parts before found and
+ * [error] says why it stopped; [note] tells when a fallback model was used.
+ */
+data class SpellCheckResult(
+    val fixes: List<SpellFix>,
+    val checkedParts: Int,
+    val totalParts: Int,
+    val error: String? = null,
+    val note: String? = null,
 )
 
 /** Applies accepted suggestions to a chapter; pure, so it can be tested without the network. */
@@ -139,6 +152,10 @@ class GeminiSpellChecker
     ) {
         class GeminiException(
             message: String,
+            /** Worth trying again: server busy or down (5xx), rate limit (429), timeout. */
+            val retryable: Boolean = false,
+            /** The model does not exist (404): try another one. */
+            val noModel: Boolean = false,
         ) : IOException(message)
 
         private val prefs = context.getSharedPreferences("gemini", Context.MODE_PRIVATE)
@@ -157,17 +174,60 @@ class GeminiSpellChecker
         suspend fun check(
             paragraphs: List<String>,
             onProgress: (Float) -> Unit = {},
-        ): List<SpellFix> {
+        ): SpellCheckResult {
             if (!isConfigured) throw GeminiException("Chưa nhập khoá API Gemini")
             val chunks = SpellFixes.chunks(paragraphs, MAX_CHARS_PER_REQUEST)
             val fixes = mutableListOf<SpellFix>()
+            var note: String? = null
             chunks.forEachIndexed { n, range ->
                 coroutineContext.ensureActive()
                 val body = request(range.associateWith { paragraphs[it] })
-                fixes += parse(withContext(Dispatchers.IO) { post(body) })
+                val response =
+                    try {
+                        send(body) { used -> note = "Model $model đang quá tải nên đã dùng $used." }
+                    } catch (e: GeminiException) {
+                        // Nothing found yet: plain error. Otherwise keep what the earlier parts found.
+                        if (n == 0) throw e
+                        return SpellCheckResult(SpellFixes.valid(paragraphs, fixes), n, chunks.size, e.message, note)
+                    }
+                fixes += parse(response)
                 onProgress((n + 1f) / chunks.size)
             }
-            return SpellFixes.valid(paragraphs, fixes)
+            return SpellCheckResult(SpellFixes.valid(paragraphs, fixes), chunks.size, chunks.size, note = note)
+        }
+
+        /**
+         * Sends [body] to the chosen model, retrying with growing waits while Gemini is busy (503, 500,
+         * 429, timeouts); if it stays busy, the same request goes to the [FALLBACK_MODELS] in turn.
+         */
+        private suspend fun send(
+            body: String,
+            onFallback: (String) -> Unit,
+        ): String {
+            val models = listOf(model) + FALLBACK_MODELS.filter { it != model }
+            var last: GeminiException? = null
+            for ((m, name) in models.withIndex()) {
+                for (attempt in 0..RETRY_WAITS_MS.size) {
+                    coroutineContext.ensureActive()
+                    try {
+                        val response = withContext(Dispatchers.IO) { post(body, name) }
+                        if (m > 0) onFallback(name)
+                        return response
+                    } catch (e: GeminiException) {
+                        last = e
+                        // A wrong key or a bad request will not get better by waiting.
+                        if (!e.retryable && !(e.noModel && m > 0)) {
+                            if (m == 0) throw e
+                            break
+                        }
+                        if (e.noModel) break
+                        RETRY_WAITS_MS.getOrNull(attempt)?.let { delay(it) } ?: break
+                    }
+                }
+            }
+            throw GeminiException(
+                (last?.message ?: "Gemini không trả lời") + ". Gemini đang quá tải, hãy thử lại sau ít phút.",
+            )
         }
 
         private fun request(numbered: Map<Int, String>): String {
@@ -207,7 +267,10 @@ class GeminiSpellChecker
                 ).toString()
         }
 
-        private fun post(body: String): String {
+        private fun post(
+            body: String,
+            model: String,
+        ): String {
             val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
             val conn = url.openConnection() as HttpURLConnection
             try {
@@ -221,12 +284,18 @@ class GeminiSpellChecker
                 val code = conn.responseCode
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                 val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                if (code !in 200..299) throw GeminiException(errorMessage(code, response))
+                if (code !in 200..299) {
+                    throw GeminiException(
+                        errorMessage(code, response, model),
+                        retryable = code == 429 || code >= 500,
+                        noModel = code == 404,
+                    )
+                }
                 return response
             } catch (e: java.net.UnknownHostException) {
                 throw GeminiException("Không có mạng: cần Internet để kiểm tra bằng Gemini")
             } catch (e: java.net.SocketTimeoutException) {
-                throw GeminiException("Gemini trả lời quá lâu, thử lại sau")
+                throw GeminiException("Gemini trả lời quá lâu", retryable = true)
             } finally {
                 conn.disconnect()
             }
@@ -235,6 +304,7 @@ class GeminiSpellChecker
         private fun errorMessage(
             code: Int,
             response: String,
+            model: String,
         ): String {
             val detail = runCatching { JSONObject(response).getJSONObject("error").getString("message") }.getOrNull()
             return when (code) {
@@ -247,7 +317,8 @@ class GeminiSpellChecker
                         "Gemini từ chối: ${detail ?: code}"
                     }
                 404 -> "Không có model \"$model\". Đổi tên model (vd: $DEFAULT_MODEL)"
-                429 -> "Đã hết hạn mức Gemini, thử lại sau"
+                429 -> "Gửi quá nhiều hoặc hết hạn mức Gemini (429)"
+                500, 502, 503, 504 -> "Máy chủ Gemini đang quá tải ($code)"
                 else -> "Lỗi Gemini ($code): ${detail ?: "không rõ"}"
             }
         }
@@ -279,6 +350,12 @@ class GeminiSpellChecker
             private const val MAX_CHARS_PER_REQUEST = 6_000
             private const val CONNECT_TIMEOUT_MS = 20_000
             private const val READ_TIMEOUT_MS = 120_000
+
+            /** Waits before each retry of a busy model. */
+            private val RETRY_WAITS_MS = listOf(2_000L, 5_000L, 12_000L)
+
+            /** Tried in turn when the chosen model stays busy (a missing one is skipped). */
+            private val FALLBACK_MODELS = listOf("gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash")
 
             private val PROMPT =
                 """
