@@ -6,9 +6,15 @@ Notebook [`SachNoi_voice_training.ipynb`](SachNoi_voice_training.ipynb) train ti
 
 ## Mở notebook
 
-1. Vào <https://colab.research.google.com> → **File → Upload notebook** → chọn `tools/voice-training/SachNoi_voice_training.ipynb`.
-   (Repo đang riêng tư nên link "Open in Colab" từ GitHub chỉ chạy khi bạn cho Colab quyền đọc repo riêng tư: tab *GitHub* → tích *Include private repos*.)
-2. **Runtime → Change runtime type → T4 GPU**.
+Mở thẳng từ GitHub để luôn chạy bản mới nhất (repo riêng tư, cần cho Colab quyền đọc một lần):
+
+**[Mở trong Colab](https://colab.research.google.com/github/longquoc47krb/sachnoi/blob/main/tools/voice-training/SachNoi_voice_training.ipynb)**
+
+Lần đầu: Colab → **File → Open notebook → tab GitHub** → tích **Include private repos** → cho phép Colab đọc repo → chọn `longquoc47krb/sachnoi` → `tools/voice-training/SachNoi_voice_training.ipynb`. Những lần sau chỉ cần bấm link trên.
+
+- **Runtime → Change runtime type → T4 GPU**.
+- Sửa giá trị ở ô 1 (tên giọng, `TACH_NHAC_NEN`…) **mỗi lần mở**: notebook mở từ GitHub không lưu thay đổi (trừ khi *File → Save a copy in Drive*, nhưng bản copy sẽ không tự cập nhật nữa). Dữ liệu, checkpoint, giọng đã tách đều nằm trên Drive nên không mất.
+- Khi notebook được sửa trên GitHub: đóng tab Colab và bấm lại link để lấy bản mới.
 
 ## Chuẩn bị audio
 
