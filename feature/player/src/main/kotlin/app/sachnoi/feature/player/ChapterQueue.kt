@@ -25,10 +25,12 @@ data class SentenceId(
 
 /**
  * Builds the playlist for one chapter: one [MediaItem] per sentence, text in the title. A sentence
- * that opens a paragraph is flagged in the extras, so the player pauses longer before it.
+ * that opens a paragraph, or belongs to a topic heading, is flagged in the extras, so the player
+ * pauses and voices it accordingly.
  */
 object ChapterQueue {
     private const val PARAGRAPH_START = "sachnoi.paragraph_start"
+    private const val TOPIC_HEADING = "sachnoi.topic_heading"
 
     fun items(
         bookId: String,
@@ -37,6 +39,8 @@ object ChapterQueue {
         bookTitle: String?,
         chapterTitle: String?,
         paragraphStarts: List<Int> = emptyList(),
+        /** Sentences of topic headings (see [app.sachnoi.text.normalizer.HeadingLayout]). */
+        headings: Set<Int> = emptySet(),
     ): List<MediaItem> {
         val starts = paragraphStarts.toHashSet()
         return sentences.mapIndexed { i, text ->
@@ -49,11 +53,21 @@ object ChapterQueue {
                         .setTitle(text)
                         .setArtist(bookTitle)
                         .setAlbumTitle(chapterTitle)
-                        .apply { if (i in starts) setExtras(Bundle().apply { putBoolean(PARAGRAPH_START, true) }) }
-                        .build(),
+                        .apply {
+                            if (i in starts || i in headings) {
+                                setExtras(
+                                    Bundle().apply {
+                                        if (i in starts) putBoolean(PARAGRAPH_START, true)
+                                        if (i in headings) putBoolean(TOPIC_HEADING, true)
+                                    },
+                                )
+                            }
+                        }.build(),
                 ).build()
         }
     }
 
     fun isParagraphStart(item: MediaItem): Boolean = item.mediaMetadata.extras?.getBoolean(PARAGRAPH_START) == true
+
+    fun isTopicHeading(item: MediaItem): Boolean = item.mediaMetadata.extras?.getBoolean(TOPIC_HEADING) == true
 }

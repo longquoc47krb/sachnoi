@@ -176,7 +176,12 @@ enum class PauseType(
     ELLIPSIS("Ba chấm …", 500, 1500),
     QUESTION("Dấu hỏi ?", 380, 1200),
     EXCLAMATION("Dấu than !", 380, 1200),
-    HEADING("Sau tiêu đề", 700, 2000),
+
+    /** After the chapter's title (its first line). */
+    HEADING("Sau tên chương", 1500, 4000),
+
+    /** After a topic heading inside a chapter ("LỜI KHUYÊN CỦA VAN BASTEN"). */
+    TOPIC("Sau tiêu đề chủ đề", 900, 2500),
     PARAGRAPH("Chuyển đoạn", 600, 2000),
     CHAPTER("Chuyển chương", 1500, 4000),
 }

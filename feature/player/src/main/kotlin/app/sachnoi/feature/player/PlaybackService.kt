@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.os.Bundle
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -16,6 +17,7 @@ import app.sachnoi.core.data.ListeningStats
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.SentenceRepository
+import app.sachnoi.feature.player.music.BackgroundMusic
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
@@ -37,11 +39,22 @@ class PlaybackService : MediaSessionService() {
 
     @Inject lateinit var listeningStats: ListeningStats
 
+    @Inject lateinit var music: BackgroundMusic
+
     private var session: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
         val player = TtsPlayer(this, library, sentences, settings, pronunciations, audioCache, listeningStats)
+        // Background music plays while reading does, and stops with it.
+        player.addListener(
+            object : Player.Listener {
+                override fun onEvents(
+                    player: Player,
+                    events: Player.Events,
+                ) = music.setReading(player.playWhenReady && player.playbackState == Player.STATE_READY)
+            },
+        )
         val builder =
             MediaSession
                 .Builder(this, player)
@@ -104,6 +117,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        music.release()
         session?.run {
             player.release()
             release()

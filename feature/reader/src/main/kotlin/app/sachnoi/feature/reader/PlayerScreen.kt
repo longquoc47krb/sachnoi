@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sachnoi.core.designsystem.BookCover
 import app.sachnoi.core.designsystem.NightTheme
@@ -74,6 +76,8 @@ fun PlayerScreen(
     onOpenVoiceSettings: () -> Unit,
 ) {
     val s by viewModel.state.collectAsStateWithLifecycle()
+    val musicViewModel: BackgroundMusicViewModel = hiltViewModel()
+    val music by musicViewModel.prefs.collectAsStateWithLifecycle()
     var sheet by rememberSaveable { mutableStateOf(PlayerSheet.NONE) }
     NightTheme {
         val colors = MaterialTheme.colorScheme
@@ -162,11 +166,17 @@ fun PlayerScreen(
                 SkipButton(Icons.Filled.Forward30, null, "Tới 30 giây") { viewModel.skipSeconds(SKIP_FORWARD_SECONDS) }
             }
             Spacer(Modifier.height(24.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ActionItem(Icons.Outlined.Speed, "Tốc độ", "%.2gx".format(s.speed)) { sheet = PlayerSheet.SPEED }
-                ActionItem(Icons.Outlined.Timer, "Hẹn giờ", sleepLabel(s.sleep)) { sheet = PlayerSheet.SLEEP }
-                ActionItem(Icons.AutoMirrored.Filled.MenuBook, "Đọc chữ", "theo dõi") { s.bookId?.let(onOpenText) }
-                ActionItem(Icons.Outlined.Tune, "Giọng đọc", "cài đặt", onOpenVoiceSettings)
+            Row(Modifier.fillMaxWidth()) {
+                val item = Modifier.weight(1f)
+                ActionItem(Icons.Outlined.Speed, "Tốc độ", "%.2gx".format(s.speed), item) { sheet = PlayerSheet.SPEED }
+                ActionItem(Icons.Outlined.Timer, "Hẹn giờ", sleepLabel(s.sleep), item) { sheet = PlayerSheet.SLEEP }
+                ActionItem(Icons.Outlined.MusicNote, "Nhạc nền", if (music.active) "bật" else "tắt", item) {
+                    sheet = PlayerSheet.MUSIC
+                }
+                ActionItem(Icons.AutoMirrored.Filled.MenuBook, "Đọc chữ", "theo dõi", item) {
+                    s.bookId?.let(onOpenText)
+                }
+                ActionItem(Icons.Outlined.Tune, "Giọng đọc", "cài đặt", item, onOpenVoiceSettings)
             }
             Spacer(Modifier.height(20.dp))
         }
@@ -202,12 +212,17 @@ fun PlayerScreen(
                         sheet = PlayerSheet.NONE
                     }
                 }
+            PlayerSheet.MUSIC ->
+                ModalBottomSheet(
+                    onDismissRequest = { sheet = PlayerSheet.NONE },
+                    containerColor = SachNoiColors.NightCard,
+                ) { BackgroundMusicSheet(musicViewModel) }
             PlayerSheet.NONE -> Unit
         }
     }
 }
 
-private enum class PlayerSheet { NONE, SPEED, SLEEP, CHAPTERS }
+private enum class PlayerSheet { NONE, SPEED, SLEEP, CHAPTERS, MUSIC }
 
 private const val COVER_WIDTH = 0.62f
 private const val SKIP_BACK_SECONDS = 15
@@ -287,11 +302,11 @@ private fun ActionItem(
     icon: ImageVector,
     label: String,
     value: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Column(
-        Modifier
-            .width(76.dp)
+        modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp),
@@ -299,7 +314,7 @@ private fun ActionItem(
     ) {
         Icon(icon, null, modifier = Modifier.size(26.dp))
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium)
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         Text(
             value,
             style = MaterialTheme.typography.labelSmall,

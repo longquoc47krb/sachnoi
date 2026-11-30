@@ -101,6 +101,8 @@ class SpeechPipeline(
          * paragraph next to its translation). Null: in order. Reading starts where [from] is in it.
          */
         order: List<Int>? = null,
+        /** Styles that win over the expressive ones: headings (see [ReadingGaps.headingStyles]). */
+        structure: Map<Int, ProsodyStyle> = emptyMap(),
     ) {
         stop()
         paused = false
@@ -111,7 +113,7 @@ class SpeechPipeline(
                 ProsodyAnalyzer.analyze(sentences).map { it.scaled(expressiveness) }
             } else {
                 List(sentences.size) { ProsodyStyle.NEUTRAL }
-            }
+            }.mapIndexed { i, style -> structure[i] ?: style }
         englishVoice = englishVoiceId
         job =
             scope.launch {

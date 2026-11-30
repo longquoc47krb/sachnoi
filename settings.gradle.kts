@@ -12,10 +12,14 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // Tesseract4Android (Apache-2.0) is only published on JitPack; nothing else comes from there.
+        // Only on JitPack: Tesseract4Android (Apache-2.0) and NewPipeExtractor (GPL-3.0, background
+        // music from YouTube). Nothing else comes from there.
         exclusiveContent {
             forRepository { maven("https://jitpack.io") }
-            filter { includeGroup("cz.adaptech.tesseract4android") }
+            filter {
+                includeGroup("cz.adaptech.tesseract4android")
+                includeGroupByRegex("(?i)com\\.github\\.teamnewpipe.*")
+            }
         }
     }
 }

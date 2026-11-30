@@ -28,7 +28,12 @@ import app.sachnoi.parser.api.PagedBook
 import app.sachnoi.parser.api.ParsedBook
 import app.sachnoi.parser.pdf.PdfTextCleaner
 import app.sachnoi.text.normalizer.CapsHeadings
+import app.sachnoi.text.normalizer.ChapterLayout
 import app.sachnoi.text.normalizer.ChapterTitles
+import app.sachnoi.text.normalizer.HeadingConfidence
+import app.sachnoi.text.normalizer.HeadingDecision
+import app.sachnoi.text.normalizer.HeadingLayout
+import app.sachnoi.text.normalizer.HeadingMatch
 import app.sachnoi.text.normalizer.UnicodeNormalizer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -142,16 +147,75 @@ class LibraryRepository
         suspend fun markOpened(bookId: String) = bookDao.markOpened(bookId, System.currentTimeMillis())
 
         /**
-         * Cleaned NFC text of one chapter, one paragraph per line. Served from the on-disk cache;
-         * extracted (and cached) on a miss.
+         * Cleaned NFC text of one chapter, one paragraph per line, topic headings on lines of their
+         * own. Served from the on-disk cache; extracted (and cached) on a miss.
          */
         suspend fun chapterText(
             bookId: String,
             chapter: Int,
-        ): String =
+        ): String = chapterLayout(bookId, chapter).text
+
+        /**
+         * [chapterText] and which of its lines are topic headings: capital headings found with high
+         * confidence, and the reader's own decisions (see [HeadingLayout]). Words are never changed.
+         */
+        suspend fun chapterLayout(
+            bookId: String,
+            chapter: Int,
+        ): ChapterLayout =
+            withContext(io) {
+                val base = baseText(bookId, chapter)
+                val decisions = overrides.headingDecisions(bookId)
+                // A hand-edited chapter is laid out as the reader wrote it: headings recognised, nothing split.
+                HeadingLayout.apply(base.text, autoSplit = !base.edited) { line -> decisions[chapter to line] }
+            }
+
+        /** Every line of [bookId] the reader may want to check: capital headings found, and their decisions. */
+        suspend fun headingReview(bookId: String): List<HeadingReviewItem> =
+            withContext(io) {
+                val count = bookDao.get(bookId)?.book?.chapterCount ?: return@withContext emptyList()
+                val decisions = overrides.headingDecisions(bookId)
+                buildList {
+                    for (chapter in 0 until count) {
+                        val base = baseText(bookId, chapter)
+                        for (line in base.text.split(LINE_BREAK)) {
+                            if (line.isBlank()) continue
+                            val decision = decisions[chapter to line]
+                            val match = CapsHeadings.analyze(line)
+                            // Sure headings on a line of their own need no check (they change no text).
+                            val sure = match != null && !match.glued && match.confidence == HeadingConfidence.HIGH
+                            if (decision != null || (match != null && !sure)) {
+                                add(HeadingReviewItem(chapter, line, match, decision, base.edited))
+                            }
+                        }
+                    }
+                }
+            }
+
+        /** Saves the reader's decision for [line] of [chapter] (null: back to automatic). */
+        suspend fun setHeadingDecision(
+            bookId: String,
+            chapter: Int,
+            line: String,
+            decision: HeadingDecision?,
+        ) = withContext(io) {
+            overrides.setHeadingDecision(bookId, chapter, line, decision)
+            _textChanged.tryEmit(bookId)
+        }
+
+        private class BaseText(
+            val text: String,
+            val edited: Boolean,
+        )
+
+        /** A chapter's text before its topic headings are laid out. */
+        private suspend fun baseText(
+            bookId: String,
+            chapter: Int,
+        ): BaseText =
             withContext(io) {
                 // A hand edit is the reader's own text: shown as written.
-                overrides.edit(bookId, chapter)?.let { return@withContext it }
+                overrides.edit(bookId, chapter)?.let { return@withContext BaseText(it, edited = true) }
                 val title = bookDao.chapters(bookId).getOrNull(chapter)?.title
                 val text =
                     textStore.read(bookId, chapter) ?: run {
@@ -178,8 +242,7 @@ class LibraryRepository
                         clean
                     }
                 // The title on a line of its own: shown as the heading, read with a pause after it.
-                // A capital topic heading glued to a paragraph also gets its own line.
-                CapsHeadings.splitGlued(ChapterTitles.separate(text, title))
+                BaseText(ChapterTitles.separate(text, title), edited = false)
             }
 
         /** Extracts every chapter in the background (slow formats such as PDF); progress in [preparation]. */
@@ -737,3 +800,20 @@ class LibraryRepository
             val LINE_BREAK: String = Char(10).toString()
         }
     }
+
+/** A line to check in "Kiểm tra tiêu đề": what was found in it and what the reader decided. */
+data class HeadingReviewItem(
+    val chapter: Int,
+    /** The line exactly as in the chapter's text (also the key of its decision). */
+    val line: String,
+    val match: HeadingMatch?,
+    val decision: HeadingDecision?,
+    /** The chapter was edited by hand: nothing is split automatically there. */
+    val edited: Boolean,
+) {
+    /** Whether the line is laid out with a heading now. */
+    val applied: Boolean
+        get() =
+            decision?.heading
+                ?: (match != null && match.confidence == HeadingConfidence.HIGH && (!match.glued || !edited))
+}

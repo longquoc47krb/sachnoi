@@ -82,6 +82,8 @@ data class ReaderUiState(
     val sentences: List<String> = emptyList(),
     /** First sentence index of each paragraph. */
     val paragraphStarts: List<Int> = emptyList(),
+    /** Sentences of topic headings (shown in bold, read with a heading's pause). */
+    val topicHeadings: Set<Int> = emptySet(),
     /** Paragraph at the top of the screen (for "12 / 86"). */
     val viewedParagraph: Int = 0,
     /** Chapter heading to display, or null when the book gives none (never invented). */
@@ -562,6 +564,7 @@ class ReaderViewModel
                                 chapterIndex = index,
                                 sentences = sentences,
                                 paragraphStarts = chapter?.paragraphStarts.orEmpty(),
+                                topicHeadings = chapter?.headings.orEmpty(),
                                 heading = chapter?.let { c -> headingOf(index, c.sentences, c.paragraphStarts) },
                                 currentSentence = current,
                                 loading = false,
@@ -616,11 +619,17 @@ class ReaderViewModel
                         s.bookTitle,
                         s.chapterTitles.getOrNull(s.chapterIndex),
                         s.paragraphStarts,
+                        s.topicHeadings,
                     )
                 c.setMediaItems(items, sentenceIndex, 0)
             }
             c.prepare()
             c.play()
+        }
+
+        /** Pauses the book (before a preview reads something else aloud). */
+        fun pausePlayback() {
+            controller?.pause()
         }
 
         fun togglePlay() {

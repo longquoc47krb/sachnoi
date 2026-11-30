@@ -381,14 +381,17 @@ class TtsPlayer(
         val first = SentenceId.parse(items.first().mediaId)
         dictionaryBook = first?.bookId
         val paragraphStarts = items.indices.filter { i -> i == 0 || ChapterQueue.isParagraphStart(items[i]) }
+        val topic = { i: Int -> items.getOrNull(i)?.let(ChapterQueue::isTopicHeading) == true }
+        val paragraphStart = { i: Int -> items.getOrNull(i)?.let(ChapterQueue::isParagraphStart) == true }
         val bilingual = BilingualPlan.of(texts, paragraphStarts, first?.bookId?.let { prefs.bilingual[it] })
         val gaps =
             ReadingGaps
                 .of(
                     texts,
-                    { i -> items.getOrNull(i)?.let(ChapterQueue::isParagraphStart) == true },
+                    paragraphStart,
                     prefs.pauses,
                     chapterEnd = bilingual.order == null,
+                    topicHeading = topic,
                 ).toMutableList()
         // Read in another order: the chapter pause goes after the sentence read last.
         bilingual.order?.lastOrNull()?.let { last ->
@@ -419,6 +422,7 @@ class TtsPlayer(
             skip = skip,
             volume = prefs.volume,
             order = bilingual.order,
+            structure = ReadingGaps.headingStyles(texts, paragraphStart, topic),
         )
     }
 
@@ -487,6 +491,7 @@ class TtsPlayer(
                                 book.title,
                                 titles.getOrNull(next),
                                 chapter.paragraphStarts,
+                                chapter.headings,
                             )
                         index = 0
                         if (autoPlay && playWhenReady) startPipeline() else pipeline.stop()

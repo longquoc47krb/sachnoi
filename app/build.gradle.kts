@@ -26,6 +26,9 @@ android {
         if (buildingBundle) ndk { abiFilters += phoneAbis }
     }
 
+    // NewPipeExtractor (background music) uses java.nio.file and newer java.time below API 33.
+    compileOptions { isCoreLibraryDesugaringEnabled = true }
+
     splits {
         abi {
             isEnable = !buildingBundle
@@ -64,6 +67,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
     implementation(project(":core:model"))
     implementation(project(":core:common"))
     implementation(project(":core:data"))

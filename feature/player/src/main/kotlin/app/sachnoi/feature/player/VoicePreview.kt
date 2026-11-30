@@ -3,6 +3,7 @@ package app.sachnoi.feature.player
 import android.content.Context
 import app.sachnoi.core.model.PauseSettings
 import app.sachnoi.text.normalizer.Clauses
+import app.sachnoi.text.normalizer.HeadingLayout
 import app.sachnoi.text.normalizer.PauseKind
 import app.sachnoi.text.normalizer.PronunciationDictionary
 import app.sachnoi.text.normalizer.ProsodyAnalyzer
@@ -50,6 +51,8 @@ object VoicePreview {
         volume: Float = 1f,
         pauses: PauseSettings = PauseSettings(),
         normalize: Boolean = true,
+        /** Lines of [text] that are topic headings; null: found as the reader would find them. */
+        headingLines: Set<Int>? = null,
     ) {
         val engine = Engines.create(context, voiceId, Expressiveness.piperTuning(expressiveness))
         try {
@@ -58,13 +61,15 @@ object VoicePreview {
             val split = SentenceSplitter().split(text)
             val sentences = split.map { it.text }.ifEmpty { listOf(text) }
             // A line break before a sentence starts a paragraph, as in a book.
-            val gaps =
-                ReadingGaps.of(
-                    sentences,
-                    { i -> i in 1..split.lastIndex && '\n' in text.substring(split[i - 1].end, split[i].start) },
-                    pauses,
-                    chapterEnd = false,
-                )
+            val paragraphStart = { i: Int ->
+                i in 1..split.lastIndex && '\n' in text.substring(split[i - 1].end, split[i].start)
+            }
+            val headings = headingLines ?: HeadingLayout.apply(text, autoSplit = false).headingLines
+            val topic = { i: Int ->
+                split.getOrNull(i)?.let { s -> text.substring(0, s.start).count { it == '\n' } in headings } == true
+            }
+            val gaps = ReadingGaps.of(sentences, paragraphStart, pauses, chapterEnd = false, topicHeading = topic)
+            val structure = ReadingGaps.headingStyles(sentences, paragraphStart, topic)
             val intensity = Expressiveness.intensity(expressiveness)
             val styles =
                 if (intensity >
@@ -73,7 +78,7 @@ object VoicePreview {
                     ProsodyAnalyzer.analyze(sentences).map { it.scaled(intensity) }
                 } else {
                     sentences.map { ProsodyStyle.NEUTRAL }
-                }
+                }.mapIndexed { i, style -> structure[i] ?: style }
             val speech = SpeechText.of({ dictionary }, normalize)
             var out: PcmStreamPlayer? = null
             try {

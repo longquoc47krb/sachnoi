@@ -7,6 +7,12 @@
 # its progress callback by name.
 -keep class com.googlecode.tesseract.android.** { *; }
 
+# NewPipeExtractor (background music): runs YouTube's player JavaScript with Rhino, which loads
+# classes by name. Rules from its README.
+-keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.classfile.ClassFileWriter
+-dontwarn org.mozilla.javascript.tools.**
+
 # No verbose/debug/info logging in release; warnings and errors stay for crash reports.
 -assumenosideeffects class android.util.Log {
     public static int v(...);

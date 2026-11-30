@@ -267,6 +267,7 @@ class NowPlayingViewModel
                     book.title,
                     library.chapterTitles(bookId).getOrNull(chapterIndex),
                     chapter.paragraphStarts,
+                    chapter.headings,
                 )
             c.setMediaItems(items, sentence.coerceIn(0, items.lastIndex), 0)
             c.prepare()

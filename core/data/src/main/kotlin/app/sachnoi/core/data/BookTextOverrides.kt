@@ -1,7 +1,10 @@
 package app.sachnoi.core.data
 
 import android.content.Context
+import app.sachnoi.text.normalizer.HeadingDecision
 import dagger.hilt.android.qualifiers.ApplicationContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -10,7 +13,8 @@ import javax.inject.Singleton
  * Text that replaces what the parser extracts, kept apart from [ChapterTextStore] so it survives
  * cache rebuilds:
  * - `ocr/<page>.txt`: OCR of a PDF page, in the page format the PDF cleaner reads;
- * - `edit/<chapter>.txt`: a chapter the user corrected by hand (final text, one paragraph per line).
+ * - `edit/<chapter>.txt`: a chapter the user corrected by hand (final text, one paragraph per line);
+ * - `headings.json`: the reader's decisions on topic headings, per chapter and exact line.
  */
 @Singleton
 class BookTextOverrides
@@ -63,6 +67,45 @@ class BookTextOverrides
             File(dir(bookId, EDIT), "$chapter.txt").delete()
         }
 
+        /** The reader's heading decisions for [bookId]: (chapter, line) → decision. */
+        @Synchronized
+        fun headingDecisions(bookId: String): Map<Pair<Int, String>, HeadingDecision> {
+            val file = File(context.filesDir, "overrides/$bookId/$HEADINGS")
+            if (!file.isFile) return emptyMap()
+            return runCatching {
+                val array = JSONArray(file.readText())
+                (0 until array.length()).associate { i ->
+                    val o = array.getJSONObject(i)
+                    (o.getInt("chapter") to o.getString("line")) to
+                        HeadingDecision(o.getInt("start"), o.getInt("end"), o.getBoolean("heading"))
+                }
+            }.getOrDefault(emptyMap())
+        }
+
+        /** Saves (or with null, forgets) the decision for [line] of [chapter]. */
+        @Synchronized
+        fun setHeadingDecision(
+            bookId: String,
+            chapter: Int,
+            line: String,
+            decision: HeadingDecision?,
+        ) {
+            val all = headingDecisions(bookId).toMutableMap()
+            if (decision == null) all.remove(chapter to line) else all[chapter to line] = decision
+            val array = JSONArray()
+            all.forEach { (key, d) ->
+                array.put(
+                    JSONObject()
+                        .put("chapter", key.first)
+                        .put("line", key.second)
+                        .put("start", d.start)
+                        .put("end", d.end)
+                        .put("heading", d.heading),
+                )
+            }
+            write(File(context.filesDir, "overrides/$bookId/$HEADINGS"), array.toString())
+        }
+
         fun delete(bookId: String) {
             File(context.filesDir, "overrides/$bookId").deleteRecursively()
         }
@@ -83,5 +126,6 @@ class BookTextOverrides
         private companion object {
             const val OCR = "ocr"
             const val EDIT = "edit"
+            const val HEADINGS = "headings.json"
         }
     }

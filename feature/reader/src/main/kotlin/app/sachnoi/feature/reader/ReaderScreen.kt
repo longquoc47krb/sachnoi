@@ -240,6 +240,14 @@ fun ReaderScreen(
                                     menu = false
                                     sheet = Sheet.SLEEP
                                 })
+                                DropdownMenuItem(text = { Text("Kiểm tra tiêu đề") }, onClick = {
+                                    menu = false
+                                    sheet = Sheet.HEADINGS
+                                })
+                                DropdownMenuItem(text = { Text("Nhạc nền") }, onClick = {
+                                    menu = false
+                                    sheet = Sheet.MUSIC
+                                })
                                 DropdownMenuItem(text = { Text("Tải trước audio") }, onClick = {
                                     menu = false
                                     sheet = Sheet.PRERENDER
@@ -396,6 +404,12 @@ fun ReaderScreen(
                     sheet = Sheet.NONE
                 }
             }
+        Sheet.HEADINGS ->
+            ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
+                HeadingReviewSheet(state.chapterTitles, onBeforePreview = viewModel::pausePlayback)
+            }
+        Sheet.MUSIC ->
+            ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) { BackgroundMusicSheet() }
         Sheet.NONE -> Unit
     }
     if (editing) EditChapterDialog(state, viewModel, onClose = { editing = false })
@@ -405,7 +419,7 @@ fun ReaderScreen(
 private const val FOLLOW_MARGIN_DP = 48
 private const val FOLLOW_BOTTOM_FRACTION = 0.75f
 
-private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER, OCR, SPELL, BILINGUAL }
+private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER, OCR, SPELL, BILINGUAL, MUSIC, HEADINGS }
 
 /** Scanned PDF: offer OCR, then show its progress until the pages are recognised. */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -771,20 +785,34 @@ private fun ChapterText(
                         paragraphText(state.sentences, start, end, highlighted, colors, onTapSentence)
                     }
                 val isHeading = p == 0 && heading?.fromContent == true
+                // A topic heading inside the chapter: bold, with a little air above it.
+                val isTopic = !isHeading && start in state.topicHeadings
                 Column(
                     Modifier
                         .fillMaxWidth()
                         // The other language of a bilingual page: shown, not read.
                         .alpha(if (p in state.skippedParagraphs) SKIPPED_ALPHA else 1f)
                         .padding(
-                            top = if (isHeading) headingTop else 0.dp,
+                            top =
+                                if (isHeading) {
+                                    headingTop
+                                } else if (isTopic && p > 0) {
+                                    paragraphGap
+                                } else {
+                                    0.dp
+                                },
                             bottom = if (isHeading) headingBottom else paragraphGap,
                         ),
                 ) {
                     Text(
                         paragraph,
                         onTextLayout = { layouts[p] = it },
-                        style = if (isHeading) headingStyle else bodyStyle,
+                        style =
+                            when {
+                                isHeading -> headingStyle
+                                isTopic -> bodyStyle.copy(fontWeight = FontWeight.Bold, textAlign = TextAlign.Start)
+                                else -> bodyStyle
+                            },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (isHeading) Ornament(colors.text)

@@ -2,6 +2,7 @@ package app.sachnoi.core.data
 
 import android.util.LruCache
 import app.sachnoi.core.common.ApplicationScope
+import app.sachnoi.text.normalizer.ChapterLayout
 import app.sachnoi.text.normalizer.SentenceSplitter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,8 @@ class ChapterSentences(
     val sentences: List<String>,
     /** Index of the first sentence of each paragraph, ascending; paragraph p is [starts[p], starts[p+1]). */
     val paragraphStarts: List<Int>,
+    /** Sentences of topic headings, read with a heading's voice and pause. */
+    val headings: Set<Int> = emptySet(),
 ) {
     val paragraphCount: Int get() = paragraphStarts.size
 
@@ -73,22 +76,24 @@ class SentenceRepository
         ): ChapterSentences {
             val key = "$bookId/$chapter"
             cache.get(key)?.let { return it }
-            val text = library.chapterText(bookId, chapter)
-            val result = withContext(Dispatchers.Default) { split(text) }
+            val layout = library.chapterLayout(bookId, chapter)
+            val result = withContext(Dispatchers.Default) { split(layout) }
             cache.put(key, result)
             return result
         }
 
-        private fun split(text: String): ChapterSentences {
+        private fun split(layout: ChapterLayout): ChapterSentences {
             val sentences = mutableListOf<String>()
             val starts = mutableListOf<Int>()
-            for (line in text.lineSequence()) {
+            val headings = mutableSetOf<Int>()
+            for ((index, line) in layout.text.lineSequence().withIndex()) {
                 val parts = splitter.split(line).map { it.text }
                 if (parts.isEmpty()) continue
+                if (index in layout.headingLines) headings += sentences.size until sentences.size + parts.size
                 starts += sentences.size
                 sentences += parts
             }
-            return ChapterSentences(sentences, starts)
+            return ChapterSentences(sentences, starts, headings)
         }
 
         private companion object {
