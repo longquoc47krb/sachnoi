@@ -114,4 +114,56 @@ class PdfLayoutTest {
         assertTrue(p[1].endsWith("thìu thịu."))
         assertFalse(t.contains("*"))
     }
+    /** A justified body line: 100 glyphs, so it reaches the right margin (x 50–550). */
+    private fun full(
+        start: String,
+        y: Float,
+    ) = line(start.padEnd(100, 'a').replace("aa", "a "), 50f, y)
+
+    @Test
+    fun `empty lines, short lines, caps headings and dialogue break paragraphs`() {
+        val t =
+            PdfLayout.text(
+                page(
+                    full("Mở đầu đoạn một", 100f),
+                    line("hết đoạn một.", 50f, 112f),
+                    line(" ", 50f, 124f),
+                    full("Đoạn hai nối liền", 136f),
+                    line("kết thúc không dấu", 50f, 148f),
+                    line("TIÊU ĐỀ IN HOA", 50f, 160f),
+                    full("Thân bài sau tiêu đề", 172f),
+                    line("Hắn hỏi:", 50f, 184f),
+                    line("- Cậu chơi được chứ?", 50f, 196f),
+                    line("- Đương nhiên", 50f, 208f),
+                    line("- Vậy à", 50f, 220f, endsParagraph = true),
+                ),
+            )
+        val ps = paragraphs(t)
+        assertEquals(ps.joinToString(" | "), 7, ps.size)
+        assertTrue(ps[0].endsWith("hết đoạn một."))
+        assertTrue(ps[1].startsWith("Đoạn hai") && ps[1].endsWith("kết thúc không dấu"))
+        assertEquals("TIÊU ĐỀ IN HOA", ps[2])
+        assertTrue(ps[3].startsWith("Thân bài") && ps[3].endsWith("Hắn hỏi:"))
+        assertEquals(listOf("- Cậu chơi được chứ?", "- Đương nhiên", "- Vậy à"), ps.takeLast(3))
+    }
+
+    @Test
+    fun `a wrapped line inside a justified paragraph does not break it`() {
+        val t =
+            PdfLayout.text(
+                page(
+                    full("Câu dài chạy hết dòng.", 100f),
+                    full("Tiếp tục đoạn", 112f),
+                    line("cuối đoạn.", 50f, 124f, endsParagraph = true),
+                ),
+            )
+        assertEquals(1, paragraphs(t).size)
+    }
+
+    @Test
+    fun `web address lines are not read`() {
+        val t = PdfLayout.text(page(line("https://thuviensach.vn", 400f, 790f), full("Nội dung.", 100f)))
+        assertEquals(1, paragraphs(t).size)
+        assertFalse("thuviensach" in paragraphs(t).single())
+    }
 }

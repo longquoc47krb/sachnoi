@@ -2,6 +2,7 @@ package app.sachnoi.parser.pdf
 
 import app.sachnoi.parser.pdf.PdfTextCleaner.PARAGRAPH_END
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class PdfTextCleanerTest {
@@ -66,5 +67,28 @@ class PdfTextCleanerTest {
         listOf("12", "- 12 -", "Trang 12", "Page 3 of 10", "12/141", "xiv", "[ 7 ]").forEach { n ->
             assertEquals(n, "Nội dung.", PdfTextCleaner.clean(listOf("Nội dung.$p\n$n")))
         }
+    }
+
+    @Test
+    fun `a quoted caps heading is not split at its opening quote`() {
+        assertEquals("RA MẮT TAY TỔ \"SĂN ĐẦU NGƯỜI\"", PdfTextCleaner.clean(listOf("RA MẮT TAY TỔ \"SĂN ĐẦU NGƯỜI\"$p")))
+        assertEquals("\"MÀY CHẾT ĐI THẰNG KHỐN!\"", PdfTextCleaner.clean(listOf("\"MÀY CHẾT ĐI THẰNG KHỐN!\"$p")))
+    }
+
+    @Test
+    fun `a site trailer at the end of a chapter is dropped`() {
+        val trailer = "www.dtv-ebook.com\nĐào Tiểu Vũ eBook\nKhông có tiêu đề$p"
+        val chapter = listOf("Thân bài.$p", "Kết thúc chương.$p\n$trailer", "Tác giả: Ibrahimovic$p")
+        assertEquals("Thân bài.\nKết thúc chương.", PdfTextCleaner.clean(chapter))
+        // Without the web address: dropped only when it also shows at another chapter's end.
+        val noUrl = listOf("Thân bài.$p", "Kết thúc chương.$p\nTự truyện Ibrahimovic$p")
+        assertEquals("Thân bài.\nKết thúc chương.", PdfTextCleaner.clean(noUrl, listOf("Hết.$p\nTự truyện Ibrahimovic$p")))
+        assertEquals("Thân bài.\nKết thúc chương.\nTự truyện Ibrahimovic", PdfTextCleaner.clean(noUrl))
+    }
+
+    @Test
+    fun `an e-book stamp repeated between chapters is dropped`() {
+        val pages = (1..3).map { "Nội dung trang $it.$p\nĐào Tiểu Vũ eBook$p\nTiếp theo trang $it.$p" }
+        assertFalse("Đào Tiểu Vũ" in PdfTextCleaner.clean(pages))
     }
 }

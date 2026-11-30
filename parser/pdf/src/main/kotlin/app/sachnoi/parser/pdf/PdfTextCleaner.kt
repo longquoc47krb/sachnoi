@@ -25,6 +25,12 @@ object PdfTextCleaner {
     private const val MIN_REPEAT = 3
     private const val MIN_REPEAT_RATIO = 0.3
     private const val MAX_HEADER_CHARS = 100
+    private const val MIN_TRAILER_REPEAT = 2
+
+    /** A line that is only a web address (an e-book site's watermark): never read aloud. */
+    internal val URL_ONLY = Regex("""^(?:https?://|www\.)\S+$""", RegexOption.IGNORE_CASE)
+    private const val MIN_STAMP_CHARS = 12
+    private const val MAX_STAMP_CHARS = 60
 
     private val PAGE_NUMBER =
         Regex(
@@ -55,17 +61,57 @@ object PdfTextCleaner {
         contextPages: List<String> = emptyList(),
     ): String {
         val parsed = pages.map(::lines)
-        val boilerplate = boilerplateKeys(parsed + contextPages.map(::lines))
+        val all = parsed + contextPages.map(::lines)
+        val boilerplate = boilerplateKeys(all)
+        val stamps = stampKeys(all, MIN_REPEAT)
         val kept =
-            parsed.map { page ->
+            dropTrailer(parsed, stampKeys(all, MIN_TRAILER_REPEAT)).map { page ->
                 page.filterIndexed { i, line ->
                     val atEdge = i < EDGE_LINES || i >= page.size - EDGE_LINES
                     val isBoilerplate = key(line.text) in boilerplate
-                    !((atEdge && (isBoilerplate || PAGE_NUMBER.matches(line.text))) || (line.glued && isBoilerplate))
+                    !(
+                        (atEdge && (isBoilerplate || PAGE_NUMBER.matches(line.text))) ||
+                            (line.glued && isBoilerplate) ||
+                            key(line.text) in stamps ||
+                            URL_ONLY.matches(line.text)
+                    )
                 }
             }
         // OCR'd pages and scanned PDFs' own text layers misread digits ("1ooo"): put them right.
         return DigitConfusions.fix(joinParagraphs(kept).joinToString("\n"))
+    }
+
+    /**
+     * The block an e-book site prints after every chapter ("Đào Tiểu Vũ eBook", "Không có tiêu
+     * đề", "Tác giả: …"): the chapter's last lines, going back while each is a short non-sentence
+     * line that also appears on another page around it (trailers repeat once per chapter, so in
+     * short chapters they are seen only twice; that is enough at the very end of a chapter).
+     * When the run of short lines at the end starts at the site's web address, all of it goes,
+     * repeated or not.
+     */
+    private fun dropTrailer(
+        pages: List<List<Line>>,
+        repeated: Set<String>,
+    ): List<List<Line>> {
+        val out = pages.map { it.toMutableList() }
+        val tail = ArrayList<Pair<Int, Int>>() // (page, line) from the end backwards
+        loop@ for (p in out.indices.reversed()) {
+            for (i in out[p].indices.reversed()) {
+                val t = out[p][i].text
+                if (!URL_ONLY.matches(t) && !(t.length <= MAX_STAMP_CHARS && isHeaderLike(t))) break@loop
+                tail += p to i
+            }
+        }
+        val anchored = tail.indexOfLast { (p, i) -> URL_ONLY.matches(out[p][i].text) }
+        val drop =
+            if (anchored >= 0) {
+                tail.take(anchored + 1)
+            } else {
+                tail.takeWhile { (p, i) -> key(out[p][i].text) in repeated }
+            }
+        // Indexes run backwards, so removing in this order keeps the rest valid.
+        for ((p, i) in drop) out[p].removeAt(i)
+        return out
     }
 
     private fun lines(page: String): List<Line> {
@@ -87,7 +133,12 @@ object PdfTextCleaner {
         text: String,
         endsParagraph: Boolean,
     ): List<Line> {
-        val matches = GLUED_CAPS.findAll(text).toList()
+        // Only glued to text: a caps run after nothing but an opening quote is a quoted heading.
+        val matches =
+            GLUED_CAPS
+                .findAll(text)
+                .filter { m -> !opensQuote(text, m.range.first) }
+                .toList()
         if (matches.isEmpty()) return listOf(Line(text, endsParagraph))
         val pieces = mutableListOf<Line>()
         var start = 0
@@ -109,6 +160,16 @@ object PdfTextCleaner {
         return pieces
     }
 
+    /** The caps run starts right after an opening quote (at the line start or after a space). */
+    private fun opensQuote(
+        text: String,
+        start: Int,
+    ): Boolean {
+        val before = text.substring(0, start)
+        if (before.none { it.isLetterOrDigit() }) return true
+        return before.last() in "\"“«" && before.dropLast(1).lastOrNull()?.isWhitespace() == true
+    }
+
     private fun key(text: String) = text.lowercase().replace(DIGITS, "#").replace(SPACES, " ")
 
     private fun boilerplateKeys(pages: List<List<Line>>): Set<String> {
@@ -124,6 +185,27 @@ object PdfTextCleaner {
         }
         val threshold = maxOf(MIN_REPEAT, (pages.size * MIN_REPEAT_RATIO).toInt())
         return pagesWithKey.filterValues { it >= threshold }.keys
+    }
+
+    /**
+     * Source stamps an e-book site prints between chapters ("Đào Tiểu Vũ eBook", "Tác giả: …"):
+     * a short line that is not a sentence and recurs verbatim on ≥ [MIN_REPEAT] pages, wherever
+     * on the page. Real headings and dialogue do not repeat like that; lines shorter than
+     * [MIN_STAMP_CHARS] (speaker names in a play) are left alone.
+     */
+    private fun stampKeys(
+        pages: List<List<Line>>,
+        minPages: Int,
+    ): Set<String> {
+        val pagesWithKey = HashMap<String, Int>()
+        for (page in pages) {
+            page
+                .filter { it.text.length in MIN_STAMP_CHARS..MAX_STAMP_CHARS && isHeaderLike(it.text) }
+                .map { key(it.text) }
+                .toSet()
+                .forEach { pagesWithKey[it] = (pagesWithKey[it] ?: 0) + 1 }
+        }
+        return pagesWithKey.filterValues { it >= minPages }.keys
     }
 
     /** Running headers/footers are short and rarely end like a sentence; body lines usually do. */

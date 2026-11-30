@@ -74,6 +74,10 @@ object PdfLayout {
     private val SENTENCE_END = Regex("""[.!?…:;"”»)\]]$""")
     private val NL = Char(10).toString()
 
+    /** A line that is only a web address (an e-book site's watermark): not body text. */
+    private val URL_ONLY = PdfTextCleaner.URL_ONLY
+    private val DASH_START = Regex("""^[-–—]\s""")
+
     /**
      * @param bodySize size of the document's body text; measure it over several pages
      *   ([bodySize]): a page holding a big table would otherwise take the table's type for body.
@@ -127,6 +131,8 @@ object PdfLayout {
             }
         }
 
+        markParagraphs(ordered.filterIndexed { k, _ -> keep[k] && !URL_ONLY.matches(ordered[k].text.trim()) }, body)
+        // Web-address lines stay in the output: PdfTextCleaner uses them to spot a site's trailer.
         val kept = ordered.filterIndexed { k, _ -> keep[k] }.filter { it.text.isNotBlank() }
         // A paragraph cut by a removed footnote or a column change continues when the text runs on.
         for ((a, b) in kept.zipWithNext()) {
@@ -146,6 +152,68 @@ object PdfLayout {
                 if (l.endsParagraph) append(PdfTextCleaner.PARAGRAPH_END).append(NL)
             }
         }
+    }
+
+    /**
+     * Paragraph ends PDFBox misses (it only looks at vertical gaps, and many converted e-books
+     * separate paragraphs with an empty text line instead):
+     * - an empty line between text lines ends the paragraph before it, unless empty lines are
+     *   so common they are just double spacing;
+     * - a line stopping well short of the right margin ends one when it has sentence
+     *   punctuation or the next line starts in upper case (the last line of a justified
+     *   paragraph, a dialogue line, a byline);
+     * - a short ALL-CAPS line is a heading: a paragraph of its own;
+     * - a line starting with a dash after a short line opens a new paragraph (dialogue).
+     */
+    private fun markParagraphs(
+        lines: List<LayoutLine>,
+        body: Float,
+    ) {
+        val text = lines.filter { it.text.isNotBlank() }
+        if (text.isEmpty()) return
+        val blanks = lines.size - text.size
+        if (blanks in 1..text.size / 2 + 1) {
+            var prev: LayoutLine? = null
+            var gap = false
+            for (l in lines) {
+                if (l.text.isBlank()) {
+                    gap = true
+                } else {
+                    if (gap) prev?.endsParagraph = true
+                    gap = false
+                    prev = l
+                }
+            }
+        }
+        val normal = text.filter { abs(it.size - body) <= body * (1 - SMALL) }.ifEmpty { text }
+        val left = normal.minOf { it.x0 }
+        val right = normal.maxOf { it.x1 }
+        val minFull = right - (right - left) * SHORT_LINE
+
+        fun short(l: LayoutLine) = l.x1 < minFull
+
+        for ((k, l) in text.withIndex()) {
+            val t = l.text.trim()
+            val prev = text.getOrNull(k - 1)
+            val nextStartsUpper =
+                text
+                    .getOrNull(k + 1)
+                    ?.text
+                    ?.trim()
+                    ?.firstOrNull()
+                    ?.isUpperCase() == true
+            if (short(l) && (SENTENCE_END.containsMatchIn(t) || nextStartsUpper)) l.endsParagraph = true
+            if (short(l) && t.length <= MAX_HEADING_CHARS && isAllCaps(t)) {
+                l.endsParagraph = true
+                prev?.endsParagraph = true
+            }
+            if (prev != null && short(prev) && DASH_START.containsMatchIn(t)) prev.endsParagraph = true
+        }
+    }
+
+    private fun isAllCaps(t: String): Boolean {
+        val letters = t.filter { it.isLetter() }
+        return letters.length >= 2 && letters.all { it.isUpperCase() }
     }
 
     /** Size of most of the text on the page (character-weighted mode, half-point buckets). */
@@ -275,4 +343,8 @@ object PdfLayout {
     private const val NARROW = 0.55f
     private const val MIN_COLUMN_LINES = 8
     private const val GUTTER_BUCKETS = 60
+
+    /** A line ending more than this share of the text width before the right margin is short. */
+    private const val SHORT_LINE = 0.2f
+    private const val MAX_HEADING_CHARS = 80
 }
