@@ -22,8 +22,6 @@ import kotlin.coroutines.coroutineContext
 data class AiSettings(
     val apiKey: String = "",
     val model: String = OpenRouterClient.DEFAULT_MODEL,
-    /** Transliterate a book's foreign words as soon as it is first scanned. */
-    val autoTransliterate: Boolean = true,
 ) {
     val configured: Boolean get() = apiKey.isNotBlank()
 }
@@ -99,7 +97,6 @@ class OpenRouterClient
             AiSettings(
                 apiKey = prefs.getString(KEY, "").orEmpty(),
                 model = prefs.getString(MODEL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL,
-                autoTransliterate = prefs.getBoolean(AUTO, true),
             )
 
         /** Saves the key and model; only a free model (":free") is accepted. False if [model] is not free. */
@@ -119,11 +116,6 @@ class OpenRouterClient
 
         fun clearKey() {
             prefs.edit().remove(KEY).apply()
-            _settings.value = read()
-        }
-
-        fun setAutoTransliterate(enabled: Boolean) {
-            prefs.edit().putBoolean(AUTO, enabled).apply()
             _settings.value = read()
         }
 
@@ -268,7 +260,6 @@ class OpenRouterClient
             private const val ENDPOINT = "https://openrouter.ai/api/v1/chat/completions"
             private const val KEY = "api_key"
             private const val MODEL = "model"
-            private const val AUTO = "auto_transliterate"
             private const val CONNECT_TIMEOUT_MS = 20_000
             private const val READ_TIMEOUT_MS = 180_000
             private val RETRY_WAITS_MS = listOf(3_000L, 8_000L, 15_000L)

@@ -27,6 +27,7 @@ import app.sachnoi.core.model.TocEntry
 import app.sachnoi.parser.api.PagedBook
 import app.sachnoi.parser.api.ParsedBook
 import app.sachnoi.parser.pdf.PdfTextCleaner
+import app.sachnoi.text.normalizer.CapsHeadings
 import app.sachnoi.text.normalizer.ChapterTitles
 import app.sachnoi.text.normalizer.UnicodeNormalizer
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -177,7 +178,8 @@ class LibraryRepository
                         clean
                     }
                 // The title on a line of its own: shown as the heading, read with a pause after it.
-                ChapterTitles.separate(text, title)
+                // A capital topic heading glued to a paragraph also gets its own line.
+                CapsHeadings.splitGlued(ChapterTitles.separate(text, title))
             }
 
         /** Extracts every chapter in the background (slow formats such as PDF); progress in [preparation]. */

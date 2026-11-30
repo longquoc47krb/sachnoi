@@ -16,7 +16,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -76,8 +74,6 @@ class AiSettingsViewModel
             local.update { it.copy(message = if (ok) "Đã lưu." else "Chỉ dùng được model miễn phí (đuôi “:free”).") }
         }
 
-        fun setAuto(enabled: Boolean) = ai.setAutoTransliterate(enabled)
-
         fun clearKey() {
             ai.clearKey()
             local.update { it.copy(message = "Đã xoá khoá API.") }
@@ -114,7 +110,7 @@ class AiSettingsViewModel
         }
     }
 
-/** Trợ lý AI (OpenRouter): key, free model, automatic transliteration. Used by the spelling check and book dictionaries. */
+/** Trợ lý AI (OpenRouter): key and free model. Used by the spelling check and book dictionaries. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AiSettingsScreen(
@@ -208,19 +204,6 @@ fun AiSettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-        }
-        SoftCard(padding = 16.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Tự phiên âm sách mới", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Lần đầu mở một cuốn sách, từ nước ngoài và chữ viết tắt được AI phiên âm vào từ điển của sách.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = s.settings.autoTransliterate, onCheckedChange = viewModel::setAuto)
-            }
         }
     }
 }

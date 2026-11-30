@@ -2,6 +2,7 @@ package app.sachnoi.feature.player
 
 import app.sachnoi.core.model.PauseSettings
 import app.sachnoi.core.model.PauseType
+import app.sachnoi.text.normalizer.CapsHeadings
 import app.sachnoi.text.normalizer.PauseKind
 import app.sachnoi.text.normalizer.PauseRules
 
@@ -29,8 +30,10 @@ object ReadingGaps {
             // The chapter title (a short first paragraph of one sentence): a heading's pause after it,
             // whatever punctuation it ends with ("Chương 1.", "CHƯƠNG II: BÓNG ĐÁ").
             val isTitle = i == 0 && sentences.size > 1 && paragraphStart(1) && sentences[0].length <= MAX_TITLE_CHARS
+            // A heading in capitals ("C. RONALDO ÁM ẢNH VỀ SỰ HOÀN HẢO"): the same pause as a chapter title.
+            val isCapsHeading = i < sentences.lastIndex && CapsHeadings.isCapsHeading(sentences[i])
             when {
-                isTitle -> maxOf(own, pauses[PauseType.HEADING], pauses[PauseType.PARAGRAPH])
+                isTitle || isCapsHeading -> maxOf(own, pauses[PauseType.HEADING], pauses[PauseType.PARAGRAPH])
                 i == sentences.lastIndex && chapterEnd -> maxOf(own, pauses[PauseType.CHAPTER])
                 i < sentences.lastIndex && paragraphStart(i + 1) -> maxOf(own, pauses[PauseType.PARAGRAPH])
                 else -> own

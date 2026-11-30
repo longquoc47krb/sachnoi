@@ -31,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -232,8 +231,6 @@ class BookDictionaryViewModel
             if (show) viewModelScope.launch { ai.refreshFreeModels() }
         }
 
-        fun setAutoTransliterate(enabled: Boolean) = ai.setAutoTransliterate(enabled)
-
         fun save(
             term: String,
             spoken: String,
@@ -366,21 +363,15 @@ fun BookDictionaryScreen(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Tự phiên âm sách mới bằng AI", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                if (s.ai.configured) {
-                                    "Lần đầu mở sách, từ nước ngoài được gửi tới ${s.ai.model} để phiên âm. Bấm ✦ để phiên âm ngay."
-                                } else {
-                                    "Cần khoá API OpenRouter: Cá nhân › Trợ lý AI."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(checked = s.ai.autoTransliterate, onCheckedChange = viewModel::setAutoTransliterate)
-                    }
+                    Text(
+                        if (s.ai.configured) {
+                            "Bấm ✦ để AI (${s.ai.model}) phiên âm các từ chưa có cách đọc. Chưa bấm thì app đọc theo cách mặc định."
+                        } else {
+                            "Phiên âm bằng AI cần khoá OpenRouter (Cá nhân › Trợ lý AI). Không có thì app đọc theo cách mặc định."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 item { Section("Cách đọc riêng của sách (${s.entries.size})") }
                 if (entries.isEmpty()) {

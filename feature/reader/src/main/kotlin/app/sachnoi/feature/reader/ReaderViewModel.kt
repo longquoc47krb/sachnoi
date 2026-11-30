@@ -142,7 +142,6 @@ class ReaderViewModel
         private val audioCache: AudioCache,
         private val spellChecker: SpellChecker,
         private val ai: OpenRouterClient,
-        private val transliterator: BookTransliterator,
         aiActivity: AiActivity,
         private val foreignScanner: BookForeignScanner,
         savedState: SavedStateHandle,
@@ -168,17 +167,10 @@ class ReaderViewModel
                 try {
                     val meta = checkNotNull(repository.book(bookId)) { "Sách không còn trong thư viện" }
                     repository.markOpened(bookId)
-                    // First opening: find the book's foreign words in the background for its dictionary.
+                    // First opening: list the book's foreign words for its dictionary (no AI: the reader
+                    // starts the transliteration with ✦; until then the default readings are used).
                     if (!foreignScanner.hasScan(bookId)) {
-                        viewModelScope.launch {
-                            runCatching {
-                                val terms = foreignScanner.scan(bookId)
-                                // With an OpenRouter key: the book's dictionary fills itself.
-                                if (ai.settings.value.let { it.configured && it.autoTransliterate }) {
-                                    transliterator.start(bookId, terms)
-                                }
-                            }
-                        }
+                        viewModelScope.launch { runCatching { foreignScanner.scan(bookId) } }
                     }
                     chapterCount = meta.chapterCount
                     _state.update {
