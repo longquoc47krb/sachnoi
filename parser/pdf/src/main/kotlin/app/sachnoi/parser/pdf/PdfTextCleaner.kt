@@ -7,8 +7,8 @@ package app.sachnoi.parser.pdf
  * usually on a line of its own right after the paragraph's last line.
  *
  * - Repeated running headers/footers are dropped: a short line among the first/last
- *   [EDGE_LINES] of a page whose shape (digits → `#`) repeats on ≥ [MIN_REPEAT] pages
- *   (and ≥ 30% of the pages looked at).
+ *   [EDGE_LINES] of a page whose shape repeats on ≥ [MIN_REPEAT] pages (and ≥ 30% of the pages
+ *   looked at). Shapes are compared loosely ([HeaderKey]) so OCR'd headers count too.
  * - Some generators draw the header last, so PdfBox glues it to body text
  *   ("…trâu lên.TẮT ĐÈN", "câyTẮT ĐÈN gậy"). An ALL-CAPS run glued to lower-case text or
  *   punctuation is split into its own line; if it is a known header it is dropped wherever
@@ -68,7 +68,7 @@ object PdfTextCleaner {
             dropTrailer(parsed, stampKeys(all, MIN_TRAILER_REPEAT)).map { page ->
                 page.filterIndexed { i, line ->
                     val atEdge = i < EDGE_LINES || i >= page.size - EDGE_LINES
-                    val isBoilerplate = key(line.text) in boilerplate
+                    val isBoilerplate = (atEdge || line.glued) && boilerplate.matches(line.text)
                     !(
                         (atEdge && (isBoilerplate || PAGE_NUMBER.matches(line.text))) ||
                             (line.glued && isBoilerplate) ||
@@ -172,19 +172,45 @@ object PdfTextCleaner {
 
     private fun key(text: String) = text.lowercase().replace(DIGITS, "#").replace(SPACES, " ")
 
-    private fun boilerplateKeys(pages: List<List<Line>>): Set<String> {
-        if (pages.size < MIN_REPEAT) return emptySet()
-        val pagesWithKey = HashMap<String, Int>()
-        for (page in pages) {
-            val candidates =
-                (page.take(EDGE_LINES) + page.takeLast(EDGE_LINES) + page.filter { it.glued })
-                    .filter { isHeaderLike(it.text) }
-                    .map { key(it.text) }
-                    .toSet()
-            for (k in candidates) pagesWithKey[k] = (pagesWithKey[k] ?: 0) + 1
+    /** Running headers/footers found on enough pages; matches a line however OCR misread it. */
+    private class Boilerplate(
+        private val keys: Set<String>,
+    ) {
+        fun matches(text: String): Boolean {
+            if (keys.isEmpty()) return false
+            val k = HeaderKey.of(text)
+            return k in keys || keys.any { HeaderKey.similar(it, k) }
+        }
+    }
+
+    /**
+     * A header/footer is a short edge line that repeats on ≥ [MIN_REPEAT] pages (and ≥ 30% of
+     * them). Lines are compared by [HeaderKey]: without diacritics, digits as `#`, and allowing a
+     * few wrong letters, because OCR reads the same running head a little differently on each
+     * page ("TẮT ĐÈN 23", "TAT ĐÉN 25", "TẮT ĐẺN 27").
+     */
+    private fun boilerplateKeys(pages: List<List<Line>>): Boilerplate {
+        if (pages.size < MIN_REPEAT) return Boilerplate(emptySet())
+        val pagesOfKey = HashMap<String, MutableSet<Int>>()
+        for ((p, page) in pages.withIndex()) {
+            (page.take(EDGE_LINES) + page.takeLast(EDGE_LINES) + page.filter { it.glued })
+                .filter { isHeaderLike(it.text) }
+                .map { HeaderKey.of(it.text) }
+                .filter { it.isNotEmpty() }
+                .forEach { pagesOfKey.getOrPut(it) { HashSet() } += p }
         }
         val threshold = maxOf(MIN_REPEAT, (pages.size * MIN_REPEAT_RATIO).toInt())
-        return pagesWithKey.filterValues { it >= threshold }.keys
+        val keys = pagesOfKey.keys.toList()
+        val accepted =
+            keys.filterTo(HashSet()) { k ->
+                val seen = HashSet(pagesOfKey.getValue(k))
+                for (other in keys) {
+                    if (seen.size >= threshold) break
+                    if (other != k && HeaderKey.similar(k, other)) seen += pagesOfKey.getValue(other)
+                }
+                seen.size >= threshold
+            }
+        return Boilerplate(accepted)
     }
 
     /**

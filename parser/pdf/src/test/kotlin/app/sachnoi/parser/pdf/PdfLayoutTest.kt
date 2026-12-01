@@ -114,6 +114,7 @@ class PdfLayoutTest {
         assertTrue(p[1].endsWith("thìu thịu."))
         assertFalse(t.contains("*"))
     }
+
     /** A justified body line: 100 glyphs, so it reaches the right margin (x 50–550). */
     private fun full(
         start: String,

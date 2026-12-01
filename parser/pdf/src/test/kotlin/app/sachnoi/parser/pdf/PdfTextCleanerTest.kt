@@ -71,7 +71,10 @@ class PdfTextCleanerTest {
 
     @Test
     fun `a quoted caps heading is not split at its opening quote`() {
-        assertEquals("RA MẮT TAY TỔ \"SĂN ĐẦU NGƯỜI\"", PdfTextCleaner.clean(listOf("RA MẮT TAY TỔ \"SĂN ĐẦU NGƯỜI\"$p")))
+        assertEquals(
+            "RA MẮT TAY TỔ \"SĂN ĐẦU NGƯỜI\"",
+            PdfTextCleaner.clean(listOf("RA MẮT TAY TỔ \"SĂN ĐẦU NGƯỜI\"$p")),
+        )
         assertEquals("\"MÀY CHẾT ĐI THẰNG KHỐN!\"", PdfTextCleaner.clean(listOf("\"MÀY CHẾT ĐI THẰNG KHỐN!\"$p")))
     }
 
@@ -82,7 +85,10 @@ class PdfTextCleanerTest {
         assertEquals("Thân bài.\nKết thúc chương.", PdfTextCleaner.clean(chapter))
         // Without the web address: dropped only when it also shows at another chapter's end.
         val noUrl = listOf("Thân bài.$p", "Kết thúc chương.$p\nTự truyện Ibrahimovic$p")
-        assertEquals("Thân bài.\nKết thúc chương.", PdfTextCleaner.clean(noUrl, listOf("Hết.$p\nTự truyện Ibrahimovic$p")))
+        assertEquals(
+            "Thân bài.\nKết thúc chương.",
+            PdfTextCleaner.clean(noUrl, listOf("Hết.$p\nTự truyện Ibrahimovic$p")),
+        )
         assertEquals("Thân bài.\nKết thúc chương.\nTự truyện Ibrahimovic", PdfTextCleaner.clean(noUrl))
     }
 
@@ -90,5 +96,26 @@ class PdfTextCleanerTest {
     fun `an e-book stamp repeated between chapters is dropped`() {
         val pages = (1..3).map { "Nội dung trang $it.$p\nĐào Tiểu Vũ eBook$p\nTiếp theo trang $it.$p" }
         assertFalse("Đào Tiểu Vũ" in PdfTextCleaner.clean(pages))
+    }
+
+    @Test
+    fun `OCR'd running headers are dropped although each page reads them differently`() {
+        val heads = listOf("TẮT ĐÈN 23", "TAT ĐÉN 25", "TẮT ĐẺN 27", "TẤT ĐÈN 29")
+        val feet = listOf("Ngô Tất Tố", "Ngo Tât Tố", "Ngô Tất Tô", "Ngô Tắt Tố")
+        val pages =
+            heads.indices.map { n ->
+                "${heads[n]}$p\nCâu thân bài số $n của trang.$p\n${feet[n]}$p"
+            }
+        assertEquals(
+            (0..3).joinToString("\n") { "Câu thân bài số $it của trang." },
+            PdfTextCleaner.clean(pages),
+        )
+    }
+
+    @Test
+    fun `different first lines of pages are kept`() {
+        val firsts = listOf("Chương 1", "Chương 12", "Mùa thu năm ấy", "Lời bạt")
+        val pages = firsts.map { "$it$p\nNội dung.$p" }
+        assertEquals(firsts.joinToString("\n") { "$it\nNội dung." }, PdfTextCleaner.clean(pages))
     }
 }
