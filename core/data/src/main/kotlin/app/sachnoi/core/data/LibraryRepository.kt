@@ -24,6 +24,7 @@ import app.sachnoi.core.model.LibraryBook
 import app.sachnoi.core.model.ReadingCheckpoint
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.core.model.TocEntry
+import app.sachnoi.ocr.OcrRunningHeads
 import app.sachnoi.parser.api.PagedBook
 import app.sachnoi.parser.api.ParsedBook
 import app.sachnoi.parser.pdf.PdfTextCleaner
@@ -225,7 +226,9 @@ class LibraryRepository
                                 if (book is PagedBook && overrides.ocrPageCount(bookId) > 0) {
                                     // OCR replaces the pages it covers; the rest keep their text layer.
                                     book.chapterText(chapter) { page ->
-                                        overrides.ocrPage(bookId, page) ?: book.pageText(page)
+                                        // Pages recognised before running heads were dropped still hold them.
+                                        overrides.ocrPage(bookId, page)?.let(OcrRunningHeads::strip)
+                                            ?: book.pageText(page)
                                     }
                                 } else {
                                     book.chapterText(chapter)

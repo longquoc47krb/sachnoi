@@ -241,7 +241,8 @@ class TesseractOcr(
                 }
             }
             api.clear()
-            OcrPostCorrect.correct(paragraphs.joinToString(NL + NL))
+            // The page number and title line at the top or bottom is not part of the text.
+            OcrRunningHeads.strip(OcrPostCorrect.correct(paragraphs.joinToString(NL + NL)))
         }
 
     private fun letterRatio(line: String): Float {
