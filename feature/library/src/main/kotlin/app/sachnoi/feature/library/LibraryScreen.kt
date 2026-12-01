@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
@@ -34,6 +35,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,15 +50,22 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,105 +77,165 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.sachnoi.core.data.FolderNames
 import app.sachnoi.core.designsystem.BookCover
 import app.sachnoi.core.designsystem.ProgressLine
+import app.sachnoi.core.model.BookFolder
+import app.sachnoi.core.model.FolderSort
 import app.sachnoi.core.model.LibraryBook
 import app.sachnoi.core.model.LibrarySort
 
-/** Thư viện sách: search, shelf and format filters, grid or list, reading status of every book. */
+/**
+ * Thư viện sách: search, shelf and format filters, grid or list, reading status of every book;
+ * and the reader's folders (Thư mục), which only group books and never delete them.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     onOpenBook: (bookId: String) -> Unit,
     onListen: (bookId: String) -> Unit,
     onImport: () -> Unit,
+    onOpenFolder: (folderId: Long) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Scaffold(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text("Thư viện sách") },
-                actions = { SortMenu(state.sort, viewModel::setSort) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onImport,
-                icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text("Thêm sách") },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            )
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            SearchField(state.query, viewModel::setQuery, Modifier.padding(horizontal = 16.dp))
-            Filters(state, viewModel)
-            when {
-                state.loading -> Unit
-                state.totalBooks == 0 -> EmptyLibrary(onImport)
-                state.books.isEmpty() -> CenteredText("Không có sách nào khớp bộ lọc.")
-                state.grid -> BookGrid(state, onOpenBook, viewModel::showActions)
-                else -> BookList(state, onOpenBook, viewModel::showActions)
-            }
+    val folders = state.tab == LibraryTab.FOLDERS
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(state.folderMessage) {
+        state.folderMessage?.let {
+            snackbar.showSnackbar(it)
+            viewModel.folderMessageShown()
         }
     }
-
-    state.actionsFor?.let { book ->
-        ModalBottomSheet(onDismissRequest = { viewModel.showActions(null) }) {
-            BookActions(
-                book,
-                onRead = {
-                    viewModel.showActions(null)
-                    onOpenBook(book.id)
-                },
-                onListen = {
-                    viewModel.showActions(null)
-                    onListen(book.id)
-                },
-                onFavorite = { viewModel.toggleFavorite(book) },
-                onEdit = { viewModel.edit(book) },
-                onDelete = { viewModel.askDelete(book) },
-            )
-        }
-    }
-
-    state.editing?.let { book ->
-        ModalBottomSheet(onDismissRequest = { viewModel.edit(null) }) {
-            EditBookSheet(
-                book,
-                onSave = { title, authors -> viewModel.saveInfo(book, title, authors) },
-                onCover = { viewModel.setCover(book, it) },
-                onPickCover = { viewModel.pickCover(book, it) },
-                onClose = { viewModel.edit(null) },
-            )
-            state.editMessage?.let {
-                Text(
-                    it,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(16.dp),
-                )
-            }
-        }
-    }
-
-    state.pendingDelete?.let { book ->
-        AlertDialog(
-            onDismissRequest = viewModel::cancelDelete,
-            title = { Text("Xoá “${book.title}”?") },
-            text = {
-                Text(
-                    "Sách, vị trí đang nghe và bookmark của cuốn này sẽ bị xoá khỏi máy. File gốc của bạn không bị ảnh hưởng.",
+    // A Box so the folder name panel (drawn in this window, see FolderNameDialog) can cover the screen.
+    Box(modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                TopAppBar(
+                    title = { Text("Thư viện sách") },
+                    actions = {
+                        if (folders) {
+                            FolderSortMenu(
+                                state.folderSort,
+                                viewModel::setFolderSort,
+                            )
+                        } else {
+                            SortMenu(state.sort, viewModel::setSort)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 )
             },
-            confirmButton = { TextButton(onClick = viewModel::confirmDelete) { Text("Xoá") } },
-            dismissButton = { TextButton(onClick = viewModel::cancelDelete) { Text("Huỷ") } },
-        )
+            floatingActionButton = {
+                ExtendedFloatingActionButton(
+                    onClick = { if (folders) viewModel.showCreateFolder(true) else onImport() },
+                    icon = { Icon(if (folders) Icons.Filled.CreateNewFolder else Icons.Filled.Add, null) },
+                    text = { Text(if (folders) "Tạo thư mục" else "Thêm sách") },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                )
+            },
+        ) { padding ->
+            Column(Modifier.padding(padding).fillMaxSize()) {
+                SecondaryTabRow(
+                    selectedTabIndex = state.tab.ordinal,
+                    containerColor = MaterialTheme.colorScheme.background,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                ) {
+                    LibraryTab.entries.forEach { tab ->
+                        Tab(
+                            selected = state.tab == tab,
+                            onClick = { viewModel.setTab(tab) },
+                            text = {
+                                Text(
+                                    if (tab ==
+                                        LibraryTab.FOLDERS
+                                    ) {
+                                        "${tab.label} (${state.folders.size})"
+                                    } else {
+                                        tab.label
+                                    },
+                                )
+                            },
+                        )
+                    }
+                }
+                if (folders) {
+                    FolderGrid(state, onOpenFolder, viewModel::showFolderActions)
+                } else {
+                    SearchField(state.query, viewModel::setQuery, Modifier.padding(horizontal = 16.dp))
+                    Filters(state, viewModel)
+                    when {
+                        state.loading -> Unit
+                        state.totalBooks == 0 -> EmptyLibrary(onImport)
+                        state.books.isEmpty() -> CenteredText("Không có sách nào khớp bộ lọc.")
+                        state.grid -> BookGrid(state, onOpenBook, viewModel::showActions)
+                        else -> BookList(state, onOpenBook, viewModel::showActions)
+                    }
+                }
+            }
+        }
+
+        FolderDialogs(state, viewModel, onOpenFolder)
+
+        state.actionsFor?.let { book ->
+            ModalBottomSheet(onDismissRequest = { viewModel.showActions(null) }) {
+                BookActions(
+                    book,
+                    onRead = {
+                        viewModel.showActions(null)
+                        onOpenBook(book.id)
+                    },
+                    onListen = {
+                        viewModel.showActions(null)
+                        onListen(book.id)
+                    },
+                    onFavorite = { viewModel.toggleFavorite(book) },
+                    folderCount = state.folders.count { book.id in it.bookIds },
+                    onFolders = { viewModel.showFoldersOf(book) },
+                    onEdit = { viewModel.edit(book) },
+                    onDelete = { viewModel.askDelete(book) },
+                )
+            }
+        }
+
+        state.editing?.let { book ->
+            ModalBottomSheet(onDismissRequest = { viewModel.edit(null) }) {
+                EditBookSheet(
+                    book,
+                    onSave = { title, authors -> viewModel.saveInfo(book, title, authors) },
+                    onCover = { viewModel.setCover(book, it) },
+                    onPickCover = { viewModel.pickCover(book, it) },
+                    onClose = { viewModel.edit(null) },
+                )
+                state.editMessage?.let {
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+        }
+
+        state.pendingDelete?.let { book ->
+            AlertDialog(
+                onDismissRequest = viewModel::cancelDelete,
+                title = { Text("Xoá “${book.title}”?") },
+                text = {
+                    Text(
+                        "Sách, vị trí đang nghe và bookmark của cuốn này sẽ bị xoá khỏi máy. File gốc của bạn không bị ảnh hưởng.",
+                    )
+                },
+                confirmButton = { TextButton(onClick = viewModel::confirmDelete) { Text("Xoá") } },
+                dismissButton = { TextButton(onClick = viewModel::cancelDelete) { Text("Huỷ") } },
+            )
+        }
+        FolderNamePanels(state, viewModel)
     }
 }
 
@@ -269,6 +339,138 @@ private fun SortMenu(
     }
 }
 
+@Composable
+private fun FolderSortMenu(
+    sort: FolderSort,
+    onSort: (FolderSort) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sắp xếp thư mục") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            FolderSort.entries.forEach { s ->
+                DropdownMenuItem(
+                    text = { Text(s.label, fontWeight = if (s == sort) FontWeight.SemiBold else null) },
+                    onClick = {
+                        onSort(s)
+                        open = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** The Thư mục tab: folders as collages, or how to make the first one. */
+@Composable
+private fun FolderGrid(
+    state: LibraryUiState,
+    onOpen: (Long) -> Unit,
+    onLongPress: (BookFolder) -> Unit,
+) {
+    if (state.folders.isEmpty()) {
+        CenteredText(
+            "Chưa có thư mục nào.\nBấm “Tạo thư mục” để sắp xếp sách theo ý bạn, như thư mục trên máy tính. " +
+                "Một cuốn sách có thể nằm trong nhiều thư mục.",
+        )
+        return
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 100.dp),
+        contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        items(state.folders, key = { it.id }) { folder ->
+            FolderTile(folder, state.byId, onClick = { onOpen(folder.id) }, onLongClick = { onLongPress(folder) })
+        }
+    }
+}
+
+/** Creating, renaming, deleting folders, a folder's actions, and a book's folder check list. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FolderDialogs(
+    state: LibraryUiState,
+    viewModel: LibraryViewModel,
+    onOpenFolder: (Long) -> Unit,
+) {
+    // Hidden while a new folder is being named (the name panel is in the screen's window, below sheets).
+    state.foldersFor?.takeIf { !state.creatingFolder }?.let { book ->
+        // Fully open: the action button at the bottom must not start off screen.
+        ModalBottomSheet(sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = {
+            viewModel.showFoldersOf(null)
+        }) {
+            FolderChecklist(
+                book,
+                FolderNames.sorted(state.folders, FolderSort.NAME),
+                state.pendingFolders,
+                onSave = { viewModel.saveFoldersOf(book, it) },
+                onNewFolder = { ticks -> viewModel.showCreateFolder(true, keep = ticks) },
+            )
+        }
+    }
+    state.folderActionsFor?.let { folder ->
+        ModalBottomSheet(onDismissRequest = { viewModel.showFolderActions(null) }) {
+            val itemColors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            Column(Modifier.padding(bottom = 24.dp)) {
+                Text(
+                    folder.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+                ListItem(
+                    headlineContent = { Text("Mở thư mục") },
+                    leadingContent = { Icon(Icons.Outlined.FolderOpen, null) },
+                    colors = itemColors,
+                    modifier =
+                        Modifier.clickable {
+                            viewModel.showFolderActions(null)
+                            onOpenFolder(folder.id)
+                        },
+                )
+                ListItem(
+                    headlineContent = { Text("Đổi tên") },
+                    leadingContent = { Icon(Icons.Outlined.Edit, null) },
+                    colors = itemColors,
+                    modifier = Modifier.clickable { viewModel.askRenameFolder(folder) },
+                )
+                ListItem(
+                    headlineContent = { Text("Xoá thư mục") },
+                    supportingContent = { Text("Sách trong thư mục vẫn còn trong thư viện") },
+                    leadingContent = { Icon(Icons.Outlined.Delete, null) },
+                    colors = itemColors,
+                    modifier = Modifier.clickable { viewModel.askDeleteFolder(folder) },
+                )
+            }
+        }
+    }
+    state.deletingFolder?.let { folder ->
+        DeleteFolderDialog(folder, onConfirm = viewModel::deleteFolder) { viewModel.askDeleteFolder(null) }
+    }
+}
+
+/** The folder name panels (create, rename); drawn last in the screen's Box. */
+@Composable
+private fun FolderNamePanels(
+    state: LibraryUiState,
+    viewModel: LibraryViewModel,
+) {
+    if (state.creatingFolder) {
+        FolderNameDialog("Thư mục mới", "", "Tạo", state.nameError, viewModel::createFolder) {
+            viewModel.showCreateFolder(false)
+        }
+    }
+    state.renamingFolder?.let { folder ->
+        FolderNameDialog("Đổi tên thư mục", folder.name, "Lưu", state.nameError, viewModel::renameFolder) {
+            viewModel.askRenameFolder(null)
+        }
+    }
+}
+
 private fun sortLabel(sort: LibrarySort) =
     when (sort) {
         LibrarySort.RECENT -> "Đọc gần nhất"
@@ -362,6 +564,8 @@ private fun BookActions(
     onRead: () -> Unit,
     onListen: () -> Unit,
     onFavorite: () -> Unit,
+    folderCount: Int,
+    onFolders: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -397,6 +601,13 @@ private fun BookActions(
             },
             colors = itemColors,
             modifier = Modifier.clickable(onClick = onFavorite),
+        )
+        ListItem(
+            headlineContent = { Text("Thêm vào thư mục…") },
+            supportingContent = if (folderCount > 0) ({ Text("Đang ở $folderCount thư mục") }) else null,
+            leadingContent = { Icon(Icons.Outlined.Folder, null) },
+            colors = itemColors,
+            modifier = Modifier.clickable(onClick = onFolders),
         )
         ListItem(
             headlineContent = { Text("Sửa tên, tác giả, ảnh bìa") },

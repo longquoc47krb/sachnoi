@@ -143,3 +143,30 @@ data class PronunciationEntity(
     /** [app.sachnoi.core.model.PronunciationCategory] name. */
     @androidx.room.ColumnInfo(defaultValue = "OTHER") val category: String = "OTHER",
 )
+
+/** A folder the reader made to organise the library (Thư mục sách). */
+@Entity(tableName = "folders")
+data class FolderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdAtMillis: Long,
+)
+
+/**
+ * A book in a folder. A book may be in several folders; removing the link (or the folder) never
+ * deletes the book, and deleting the book removes its links.
+ */
+@Entity(
+    tableName = "folder_books",
+    primaryKeys = ["folderId", "bookId"],
+    foreignKeys = [
+        ForeignKey(FolderEntity::class, ["id"], ["folderId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(BookEntity::class, ["id"], ["bookId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("bookId")],
+)
+data class FolderBookEntity(
+    val folderId: Long,
+    val bookId: String,
+    val addedAtMillis: Long,
+)

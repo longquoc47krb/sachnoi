@@ -41,6 +41,7 @@ import app.sachnoi.core.designsystem.SachNoiTheme
 import app.sachnoi.core.designsystem.ThemeMode
 import app.sachnoi.feature.library.BookInsightsScreen
 import app.sachnoi.feature.library.DiscoverScreen
+import app.sachnoi.feature.library.FolderScreen
 import app.sachnoi.feature.library.HomeScreen
 import app.sachnoi.feature.library.ImportScreen
 import app.sachnoi.feature.library.LibraryScreen
@@ -95,6 +96,12 @@ object PlayerRoute
 @Serializable
 data class BookDictionaryRoute(
     val bookId: String,
+)
+
+/** `folderId` lands in the folder screen's SavedStateHandle. */
+@Serializable
+data class FolderRoute(
+    val folderId: Long,
 )
 
 /** `bookId` lands in the analysis screen's SavedStateHandle. */
@@ -227,7 +234,15 @@ private fun SachNoiApp() {
                     )
                 }
                 composable<LibraryRoute> {
-                    LibraryScreen(onOpenBook = openBook, onListen = listen, onImport = { nav.navigate(ImportRoute) })
+                    LibraryScreen(
+                        onOpenBook = openBook,
+                        onListen = listen,
+                        onImport = { nav.navigate(ImportRoute) },
+                        onOpenFolder = { nav.navigate(FolderRoute(it)) },
+                    )
+                }
+                composable<FolderRoute> {
+                    FolderScreen(onBack = { nav.popBackStack() }, onOpenBook = openBook, onListen = listen)
                 }
                 composable<DiscoverRoute> {
                     DiscoverScreen(

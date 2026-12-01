@@ -4,10 +4,14 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.sachnoi.core.data.FolderNames
+import app.sachnoi.core.data.FolderRepository
 import app.sachnoi.core.data.ImportResult
 import app.sachnoi.core.data.LibraryRepository
+import app.sachnoi.core.model.BookFolder
 import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.CoverChoice
+import app.sachnoi.core.model.FolderSort
 import app.sachnoi.core.model.LibraryBook
 import app.sachnoi.core.model.LibrarySort
 import app.sachnoi.core.model.ReadingStatus
@@ -44,6 +48,14 @@ enum class Shelf(
         }
 }
 
+/** The two views of Thư viện: every book, or the reader's folders. */
+enum class LibraryTab(
+    val label: String,
+) {
+    BOOKS("Sách"),
+    FOLDERS("Thư mục"),
+}
+
 data class LibraryUiState(
     val loading: Boolean = true,
     val books: List<LibraryBook> = emptyList(),
@@ -72,6 +84,24 @@ data class LibraryUiState(
     val pendingDelete: LibraryBook? = null,
     /** Book id → fraction of text prepared, while a PDF is being extracted in the background. */
     val preparing: Map<String, Float> = emptyMap(),
+    val tab: LibraryTab = LibraryTab.BOOKS,
+    /** Folders in [folderSort] order. */
+    val folders: List<BookFolder> = emptyList(),
+    val folderSort: FolderSort = FolderSort.NAME,
+    /** Every book by id (folder covers). */
+    val byId: Map<String, LibraryBook> = emptyMap(),
+    /** Naming a new folder. */
+    val creatingFolder: Boolean = false,
+    val renamingFolder: BookFolder? = null,
+    val deletingFolder: BookFolder? = null,
+    /** Folder whose actions sheet is open (long press). */
+    val folderActionsFor: BookFolder? = null,
+    /** Book whose folders are being ticked ("Thêm vào thư mục…"). */
+    val foldersFor: LibraryBook? = null,
+    /** Its ticks while a new folder is being named from the check list (the new one is added ticked). */
+    val pendingFolders: Set<Long>? = null,
+    val nameError: String? = null,
+    val folderMessage: String? = null,
 )
 
 @HiltViewModel
@@ -79,6 +109,7 @@ class LibraryViewModel
     @Inject
     constructor(
         private val repository: LibraryRepository,
+        private val folderRepository: FolderRepository,
         private val savedState: SavedStateHandle,
     ) : ViewModel() {
         private val ui =
@@ -94,12 +125,25 @@ class LibraryViewModel
                         savedState.get<String>("format")?.let { f ->
                             BookFormat.entries.firstOrNull { it.name == f }
                         },
+                    tab =
+                        savedState.get<String>("tab")?.let { t -> LibraryTab.entries.firstOrNull { it.name == t } }
+                            ?: LibraryTab.BOOKS,
+                    folderSort =
+                        savedState.get<String>("folderSort")?.let { f ->
+                            FolderSort.entries.firstOrNull { it.name == f }
+                        }
+                            ?: FolderSort.NAME,
                 ),
             )
         private val collator = Collator.getInstance(Locale.forLanguageTag("vi")).apply { strength = Collator.PRIMARY }
 
         val state: StateFlow<LibraryUiState> =
-            combine(ui, repository.observeBooks(), repository.preparation) { s, all, preparing ->
+            combine(
+                ui,
+                repository.observeBooks(),
+                repository.preparation,
+                folderRepository.observeFolders(),
+            ) { s, all, preparing, folders ->
                 val q = s.query.trim()
                 val filtered =
                     all.filter { b ->
@@ -119,6 +163,9 @@ class LibraryViewModel
                     formats = all.map { it.format }.distinct().sortedBy { it.ordinal },
                     actionsFor = s.actionsFor?.let { open -> all.firstOrNull { it.id == open.id } },
                     editing = s.editing?.let { open -> all.firstOrNull { it.id == open.id } },
+                    folders = FolderNames.sorted(folders, s.folderSort),
+                    byId = all.associateBy { it.id },
+                    folderActionsFor = s.folderActionsFor?.let { open -> folders.firstOrNull { it.id == open.id } },
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ui.value)
 
@@ -215,6 +262,103 @@ class LibraryViewModel
             ui.update { it.copy(pendingDelete = null) }
             viewModelScope.launch { repository.deleteBook(book.id) }
         }
+
+        // ------------------------------------------------------------------ folders
+
+        fun setTab(tab: LibraryTab) {
+            savedState["tab"] = tab.name
+            ui.update { it.copy(tab = tab) }
+        }
+
+        fun setFolderSort(sort: FolderSort) {
+            savedState["folderSort"] = sort.name
+            ui.update { it.copy(folderSort = sort) }
+        }
+
+        /** [keep]: the check list's ticks, when the new folder is asked for from there. */
+        fun showCreateFolder(
+            show: Boolean,
+            keep: Set<Long>? = null,
+        ) = ui.update { it.copy(creatingFolder = show, nameError = null, pendingFolders = keep ?: it.pendingFolders) }
+
+        /** Creates a folder (from the Thư mục tab, or from a book's folder list, where it starts ticked). */
+        fun createFolder(name: String) {
+            viewModelScope.launch {
+                folderRepository
+                    .create(name)
+                    .onSuccess { id ->
+                        ui.update {
+                            it.copy(
+                                creatingFolder = false,
+                                nameError = null,
+                                // Back in a book's check list: the new folder comes ticked.
+                                pendingFolders = if (it.foldersFor != null) it.pendingFolders.orEmpty() + id else null,
+                            )
+                        }
+                    }.onFailure { e -> ui.update { it.copy(nameError = e.message) } }
+            }
+        }
+
+        fun showFolderActions(folder: BookFolder?) = ui.update { it.copy(folderActionsFor = folder) }
+
+        fun askRenameFolder(folder: BookFolder?) =
+            ui.update {
+                it.copy(renamingFolder = folder, folderActionsFor = null, nameError = null)
+            }
+
+        fun renameFolder(name: String) {
+            val folder = ui.value.renamingFolder ?: return
+            viewModelScope.launch {
+                val problem = folderRepository.rename(folder.id, name)
+                ui.update {
+                    if (problem ==
+                        null
+                    ) {
+                        it.copy(renamingFolder = null, nameError = null)
+                    } else {
+                        it.copy(nameError = problem)
+                    }
+                }
+            }
+        }
+
+        fun askDeleteFolder(folder: BookFolder?) =
+            ui.update { it.copy(deletingFolder = folder, folderActionsFor = null) }
+
+        fun deleteFolder() {
+            val folder = ui.value.deletingFolder ?: return
+            ui.update { it.copy(deletingFolder = null) }
+            viewModelScope.launch {
+                folderRepository.delete(folder.id)
+                ui.update { it.copy(folderMessage = "Đã xoá thư mục “${folder.name}”; sách vẫn còn trong thư viện") }
+            }
+        }
+
+        /** Opens the folder check list of [book] ("Thêm vào thư mục…"). */
+        fun showFoldersOf(book: LibraryBook?) =
+            ui.update { it.copy(foldersFor = book, actionsFor = null, pendingFolders = null) }
+
+        fun saveFoldersOf(
+            book: LibraryBook,
+            folderIds: Set<Long>,
+        ) {
+            ui.update { it.copy(foldersFor = null, pendingFolders = null) }
+            viewModelScope.launch {
+                folderRepository.setFoldersOf(book.id, folderIds)
+                ui.update {
+                    it.copy(
+                        folderMessage =
+                            if (folderIds.isEmpty()) {
+                                "“${book.title}” không còn trong thư mục nào"
+                            } else {
+                                "Đã lưu thư mục của “${book.title}”"
+                            },
+                    )
+                }
+            }
+        }
+
+        fun folderMessageShown() = ui.update { it.copy(folderMessage = null) }
 
         private fun sort(
             books: List<LibraryBook>,

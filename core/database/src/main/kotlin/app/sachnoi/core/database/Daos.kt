@@ -180,3 +180,71 @@ interface PronunciationDao {
         termKey: String,
     )
 }
+
+@Dao
+interface FolderDao {
+    @Query("SELECT * FROM folders")
+    fun observeFolders(): Flow<List<FolderEntity>>
+
+    /** Every book–folder link, newest first (a folder's cover shows its latest books). */
+    @Query("SELECT * FROM folder_books ORDER BY addedAtMillis DESC")
+    fun observeLinks(): Flow<List<FolderBookEntity>>
+
+    @Query("SELECT * FROM folders")
+    suspend fun folders(): List<FolderEntity>
+
+    @Insert
+    suspend fun insert(folder: FolderEntity): Long
+
+    @Query("UPDATE folders SET name = :name WHERE id = :id")
+    suspend fun rename(
+        id: Long,
+        name: String,
+    )
+
+    /** Deletes the folder and its links; the books stay in the library. */
+    @Query("DELETE FROM folders WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    /** Adds links; a book already in the folder keeps its place. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addLinks(links: List<FolderBookEntity>)
+
+    @Query("DELETE FROM folder_books WHERE folderId = :folderId AND bookId IN (:bookIds)")
+    suspend fun removeLinks(
+        folderId: Long,
+        bookIds: List<String>,
+    )
+
+    @Query("SELECT folderId FROM folder_books WHERE bookId = :bookId")
+    suspend fun foldersOf(bookId: String): List<Long>
+
+    @Query("DELETE FROM folder_books WHERE bookId = :bookId AND folderId IN (:folderIds)")
+    suspend fun removeBookFrom(
+        bookId: String,
+        folderIds: List<Long>,
+    )
+
+    @Transaction
+    suspend fun move(
+        from: Long,
+        to: Long,
+        bookIds: List<String>,
+        at: Long,
+    ) {
+        addLinks(bookIds.map { FolderBookEntity(to, it, at) })
+        removeLinks(from, bookIds)
+    }
+
+    /** Puts [bookId] in exactly [folderIds] (the "Thêm vào thư mục…" check list). */
+    @Transaction
+    suspend fun setFoldersOf(
+        bookId: String,
+        folderIds: Set<Long>,
+        at: Long,
+    ) {
+        val current = foldersOf(bookId).toSet()
+        (current - folderIds).takeIf { it.isNotEmpty() }?.let { removeBookFrom(bookId, it.toList()) }
+        addLinks((folderIds - current).map { FolderBookEntity(it, bookId, at) })
+    }
+}

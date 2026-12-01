@@ -299,3 +299,22 @@ data class ReaderPrefs(
     /** Justified text (both edges straight) or left-aligned (ragged right). */
     val justify: Boolean = true,
 )
+
+/** A folder of the reader's library; [bookIds] newest-added first. */
+data class BookFolder(
+    val id: Long,
+    val name: String,
+    val createdAtMillis: Long,
+    val bookIds: List<String>,
+) {
+    val size: Int get() = bookIds.size
+}
+
+/** How the folder list is ordered. */
+enum class FolderSort(
+    val label: String,
+) {
+    NAME("Tên A–Z"),
+    CREATED("Ngày tạo"),
+    COUNT("Số sách"),
+}
