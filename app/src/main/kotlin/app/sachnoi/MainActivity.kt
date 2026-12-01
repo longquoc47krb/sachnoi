@@ -39,6 +39,7 @@ import androidx.navigation.compose.rememberNavController
 import app.sachnoi.core.data.UiSettings
 import app.sachnoi.core.designsystem.SachNoiTheme
 import app.sachnoi.core.designsystem.ThemeMode
+import app.sachnoi.feature.library.BookInsightsScreen
 import app.sachnoi.feature.library.DiscoverScreen
 import app.sachnoi.feature.library.HomeScreen
 import app.sachnoi.feature.library.ImportScreen
@@ -93,6 +94,12 @@ object PlayerRoute
 /** `bookId` lands in the dictionary's SavedStateHandle. */
 @Serializable
 data class BookDictionaryRoute(
+    val bookId: String,
+)
+
+/** `bookId` lands in the analysis screen's SavedStateHandle. */
+@Serializable
+data class BookInsightsRoute(
     val bookId: String,
 )
 
@@ -231,7 +238,17 @@ private fun SachNoiApp() {
                                     true
                             }
                         },
+                        onOpenInsights = { nav.navigate(BookInsightsRoute(it)) },
                     )
+                }
+                composable<BookInsightsRoute> {
+                    SubScreen("Phân tích sách bằng AI", onBack = { nav.popBackStack() }) {
+                        BookInsightsScreen(
+                            onOpenAiSettings = { nav.navigate(AiSettingsRoute) },
+                            onRead = openBook,
+                            modifier = it,
+                        )
+                    }
                 }
                 composable<ProfileRoute> {
                     ProfileScreen(

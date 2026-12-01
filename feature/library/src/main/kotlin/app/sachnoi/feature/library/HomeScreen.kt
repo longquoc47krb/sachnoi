@@ -329,6 +329,7 @@ private fun Welcome(onImport: () -> Unit) {
 fun DiscoverScreen(
     onOpenBook: (bookId: String) -> Unit,
     onOpenFormat: (BookFormat) -> Unit,
+    onOpenInsights: (bookId: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -350,6 +351,26 @@ fun DiscoverScreen(
         }
         if (!s.loading && s.all.isEmpty()) {
             item { Text("Thêm sách vào thư viện để có gợi ý.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (s.all.isNotEmpty()) {
+            item(key = "insights") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionHeader("Phân tích sách bằng AI")
+                    Text(
+                        "Chọn một cuốn để AI tóm tắt, phân tích và nêu cảm nghĩ theo từng chương.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    // Books being read first, then the newest.
+                    val books =
+                        s.all.sortedWith(
+                            compareByDescending<LibraryBook> {
+                                it.lastOpenedAtMillis ?: 0
+                            }.thenByDescending { it.addedAtMillis },
+                        )
+                    BookRow(books, onOpenInsights)
+                }
+            }
         }
         shelf("Đang đọc dở", s.reading, onOpenBook)
         shelf("Mới thêm", s.recent.take(RECENT), onOpenBook)
