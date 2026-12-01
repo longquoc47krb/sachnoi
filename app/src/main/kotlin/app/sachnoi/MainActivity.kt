@@ -218,7 +218,7 @@ private fun SachNoiApp() {
                         onResume = listen,
                         onOpenBook = openBook,
                         onOpenShelf = { shelf ->
-                            nav.navigate(LibraryRoute(shelf = shelf.name)) { launchSingleTop = true }
+                            nav.openLibrary(LibraryRoute(shelf = shelf.name))
                         },
                         onSearch = { nav.openTab(LibraryRoute()) },
                         onDiscover = { nav.openTab(DiscoverRoute) },
@@ -233,10 +233,7 @@ private fun SachNoiApp() {
                     DiscoverScreen(
                         onOpenBook = openBook,
                         onOpenFormat = { format ->
-                            nav.navigate(LibraryRoute(format = format.name)) {
-                                launchSingleTop =
-                                    true
-                            }
+                            nav.openLibrary(LibraryRoute(format = format.name))
                         },
                         onOpenInsights = { nav.navigate(BookInsightsRoute(it)) },
                     )
@@ -254,9 +251,7 @@ private fun SachNoiApp() {
                     ProfileScreen(
                         onHistory = { nav.navigate(HistoryRoute) },
                         onFavorites = {
-                            nav.navigate(
-                                LibraryRoute(shelf = Shelf.FAVORITE.name),
-                            ) { launchSingleTop = true }
+                            nav.openLibrary(LibraryRoute(shelf = Shelf.FAVORITE.name))
                         },
                         onStats = { nav.navigate(StatsRoute) },
                         onVoiceSettings = { nav.navigate(SettingsRoute) },
@@ -317,6 +312,18 @@ private fun SachNoiApp() {
                 }
             }
         }
+    }
+}
+
+/**
+ * Opens the Thư viện tab with a filter (a shelf or format shortcut on another tab). It switches tab
+ * like [openTab] but does not restore the tab's last screen, so the filter given applies; pushing
+ * the library onto the other tab's stack instead would bring it back whenever that tab is tapped.
+ */
+private fun NavHostController.openLibrary(route: LibraryRoute) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
     }
 }
 
