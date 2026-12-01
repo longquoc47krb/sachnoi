@@ -110,7 +110,7 @@ class HomeViewModel
                     current =
                         books
                             .filter { it.lastOpenedAtMillis != null && it.status != ReadingStatus.FINISHED }
-                            .maxByOrNull { it.lastOpenedAtMillis ?: 0 },
+                            .maxByOrNull { it.lastOpenedAtMillis ?: 0L },
                     all = books,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
@@ -365,7 +365,7 @@ fun DiscoverScreen(
                     val books =
                         s.all.sortedWith(
                             compareByDescending<LibraryBook> {
-                                it.lastOpenedAtMillis ?: 0
+                                it.lastOpenedAtMillis ?: 0L
                             }.thenByDescending { it.addedAtMillis },
                         )
                     BookRow(books, onOpenInsights)
