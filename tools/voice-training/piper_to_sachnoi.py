@@ -71,9 +71,15 @@ def main() -> None:
             id_map = config["phoneme_id_map"]
             speakers = speaker_names(config, args.speakers)
             # Unix line ends only: sherpa-onnx reads "0\r" as a broken id and exits (Windows text mode writes \r\n).
+            # One character per symbol: sherpa-onnx refuses "aɪ", "oʊ"… (English diphthongs that newer
+            # Piper configs list) and the app would exit on them; its phonemizer never writes them.
+            dropped = [symbol for symbol in id_map if len(symbol) != 1]
             with open(out_tokens, "w", encoding="utf-8", newline="\n") as f:
                 for symbol, ids in id_map.items():
-                    f.write(f"{symbol} {ids[0]}\n")
+                    if len(symbol) == 1:
+                        f.write(f"{symbol} {ids[0]}\n")
+            if dropped:
+                print("- bỏ ký hiệu nhiều ký tự (sherpa-onnx không đọc được): " + " ".join(dropped))
             if not has_meta:
                 meta = {
                     "model_type": "vits",
@@ -90,7 +96,11 @@ def main() -> None:
                 onnx.save(model, str(out_model))
                 print("+ metadata sherpa-onnx")
         elif tokens_path.is_file() and has_meta:
-            shutil.copy(tokens_path, out_tokens)
+            # Same clean-up for a tokens.txt that came with the model ("<symbol> <id>"; " <id>" is the space).
+            lines = [l for l in tokens_path.read_text(encoding="utf-8").replace("\r", "").split("\n") if l]
+            kept = [l for l in lines if l.startswith(" ") or len(l.rsplit(" ", 1)[0]) == 1]
+            with open(out_tokens, "w", encoding="utf-8", newline="\n") as f:
+                f.write("".join(l + "\n" for l in kept))
         else:
             sys.exit(f"Không thấy {config_path.name} (hoặc tokens.txt kèm model đã chuyển cho sherpa-onnx).")
 

@@ -122,6 +122,10 @@ class VoiceImporter(
     /**
      * Rewrites tokens.txt with Unix line ends (files made on Windows carry "\r", which sherpa-onnx
      * reads into the id) and checks every line is "<symbol> <id>" with distinct ids.
+     *
+     * Symbols of more than one character ("aɪ", "oʊ": English diphthongs that newer Piper configs
+     * list) are dropped: sherpa-onnx accepts one character per symbol and exits the whole app on
+     * any other. Our phonemizer never writes them, so the voice reads the same without them.
      */
     private fun normalizeTokens(tokens: File) {
         val lines =
@@ -131,6 +135,7 @@ class VoiceImporter(
                 .split('\n')
                 .filter { it.isNotEmpty() }
         val ids = HashSet<Int>()
+        val kept = ArrayList<String>(lines.size)
         for (line in lines) {
             val cut = line.lastIndexOf(' ')
             val id = if (cut > 0 || line.startsWith(" ")) line.substring(cut + 1).toIntOrNull() else null
@@ -140,9 +145,12 @@ class VoiceImporter(
             ) {
                 throw ImportException("tokens.txt không đúng định dạng (dòng \"$line\")")
             }
+            // The space symbol is the line " <id>".
+            val symbol = if (cut == 0) " " else line.substring(0, cut)
+            if (symbol.codePointCount(0, symbol.length) == 1) kept += line
         }
-        if (lines.isEmpty()) throw ImportException("tokens.txt trống")
-        tokens.writeText(lines.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
+        if (kept.isEmpty()) throw ImportException("tokens.txt trống")
+        tokens.writeText(kept.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
     }
 
     /** The metadata keys sherpa-onnx needs are stored as plain strings in the ONNX file. */

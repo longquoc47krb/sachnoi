@@ -93,11 +93,12 @@ class VoiceLabels
                 }.toMap()
 
         companion object {
-            private val TAGS = Regex("""\((nam|nữ)\s+(bắc|trung|nam)\)""", RegexOption.IGNORE_CASE)
+            private val TAGS = Regex("""\((nam|nữ)(?:\s+(bắc|trung|nam))?\)""", RegexOption.IGNORE_CASE)
 
             /**
              * Gender and region read from a name such as "Ngọc Lan (nữ Bắc)" or "Quang Huy (nam Bắc)",
-             * and known voices (VAIS-1000: female, northern).
+             * gender alone from "Gia Hiếu (nam)" (the first word is always the gender), and known
+             * voices (VAIS-1000: female, northern).
              */
             fun guess(
                 voiceId: String,
@@ -114,7 +115,8 @@ class VoiceLabels
                     when (m.groupValues[2].lowercase()) {
                         "bắc" -> VoiceRegion.NORTH
                         "trung" -> VoiceRegion.CENTRAL
-                        else -> VoiceRegion.SOUTH
+                        "nam" -> VoiceRegion.SOUTH
+                        else -> null
                     }
                 return VoiceLabel(gender = gender, region = region)
             }

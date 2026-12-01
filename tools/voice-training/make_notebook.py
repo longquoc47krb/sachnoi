@@ -676,9 +676,12 @@ def export_onnx():
 
 def write_tokens():
     # tokens.txt exactly like sherpa-onnx's piper script: "<symbol> <id>" per line, Unix line ends.
+    # One character per symbol: sherpa-onnx refuses "aɪ", "oʊ"… (English diphthongs newer Piper configs
+    # list) and the app would exit on them; its phonemizer never writes them.
     with open(f"{out_dir}/tokens.txt", "w", encoding="utf-8", newline="\n") as f:
         for symbol, ids in id_map.items():
-            f.write(f"{symbol} {ids[0]}\n")
+            if len(symbol) == 1:
+                f.write(f"{symbol} {ids[0]}\n")
 
 def add_metadata():
     # Metadata sherpa-onnx reads from Piper models.
