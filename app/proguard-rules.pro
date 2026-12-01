@@ -12,6 +12,11 @@
 -keep class org.mozilla.javascript.** { *; }
 -keep class org.mozilla.classfile.ClassFileWriter
 -dontwarn org.mozilla.javascript.tools.**
+# Rhino's desktop-only parts (JSR-223 script engine, JavaBeans JSON, invokedynamic linker) refer to
+# classes Android does not have; NewPipe never uses them.
+-dontwarn java.beans.**
+-dontwarn javax.script.**
+-dontwarn jdk.dynalink.**
 
 # No verbose/debug/info logging in release; warnings and errors stay for crash reports.
 -assumenosideeffects class android.util.Log {
