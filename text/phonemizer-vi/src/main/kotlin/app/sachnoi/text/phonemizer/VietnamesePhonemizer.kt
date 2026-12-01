@@ -18,9 +18,29 @@ import java.text.Normalizer
 class VietnamesePhonemizer private constructor(
     private val table: Map<String, String>,
 ) {
-    /** Phonemes for [text]; empty when nothing is pronounceable. */
+    /**
+     * Phonemes for [text]; empty when nothing is pronounceable. Spans written `⟦…⟧` are phonemes
+     * already (English words said with English sounds, see EnglishIpa): copied as they are.
+     */
     fun phonemize(text: String): String {
         val out = mutableListOf<String>()
+        var from = 0
+        for (m in RAW.findAll(text)) {
+            phonemizeInto(text.substring(from, m.range.first), out)
+            m.groupValues[1]
+                .split(' ')
+                .filter { it.isNotBlank() }
+                .forEach { out += it }
+            from = m.range.last + 1
+        }
+        phonemizeInto(text.substring(from), out)
+        return Normalizer.normalize(out.joinToString(" "), Normalizer.Form.NFD)
+    }
+
+    private fun phonemizeInto(
+        text: String,
+        out: MutableList<String>,
+    ) {
         for (part in CLAUSE.split(Normalizer.normalize(text, Normalizer.Form.NFC))) {
             if (part.length == 1 && part[0] in PUNCTUATION) {
                 if (out.isNotEmpty()) out[out.lastIndex] = out.last() + part
@@ -41,7 +61,6 @@ class VietnamesePhonemizer private constructor(
                     .joinToString(" ")
             if (phonemes.isNotEmpty()) out += phonemes
         }
-        return Normalizer.normalize(out.joinToString(" "), Normalizer.Form.NFD)
     }
 
     /** Unicode code points of [phonemize], as sherpa-onnx `GenerationConfig.phonemeCodepoints` wants. */
@@ -63,6 +82,12 @@ class VietnamesePhonemizer private constructor(
     private fun lookup(word: String): String? = table[word] ?: table[toOtherToneStyle(word)]
 
     companion object {
+        /** Phonemes given as they are: `⟦məʃˈiːn⟧`. */
+        val RAW = Regex("""⟦([^⟧]*)⟧""")
+
+        /** Wraps already-made phonemes so [phonemize] copies them. */
+        fun raw(phonemes: String): String = "⟦$phonemes⟧"
+
         private val CLAUSE = Regex("""(?<=[,.!?:;])|(?=[,.!?:;])""")
         private const val PUNCTUATION = ",.!?:;"
         private val WORD = Regex("""\p{L}+""")

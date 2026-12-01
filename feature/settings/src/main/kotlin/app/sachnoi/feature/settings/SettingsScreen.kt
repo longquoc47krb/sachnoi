@@ -491,27 +491,36 @@ private fun EnglishSection(
     val piper = state.prefs.voiceId.startsWith("piper:")
     if (piper) {
         Text("Với giọng Piper, từ và đoạn tiếng Anh:", style = MaterialTheme.typography.bodyMedium)
+        val current = state.prefs.vietnamizeEnglish to (state.prefs.vietnamizeEnglish && state.prefs.englishPhonemes)
         listOf(
-            true to "Giữ giọng Piper, đọc kiểu Việt hoá (“mơ sin lơ ninh”)",
-            false to "Đổi sang giọng tiếng Anh của Android",
+            (true to true) to "Giữ giọng Piper, đọc âm tiếng Anh (“məˈʃiːn ˈlɜːnɪŋ”)",
+            (true to false) to "Giữ giọng Piper, đọc kiểu Việt hoá (“mơ sin lơ ninh”)",
+            (false to false) to "Đổi sang giọng tiếng Anh của Android",
         ).forEach { (value, label) ->
+            val (vietnamize, phonemes) = value
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .selectable(
-                            selected = state.prefs.vietnamizeEnglish == value,
-                            onClick = { viewModel.setVietnamizeEnglish(value) },
+                            selected = current == value,
+                            onClick = { viewModel.setEnglishReading(vietnamize, phonemes) },
                         ),
             ) {
                 RadioButton(
-                    selected = state.prefs.vietnamizeEnglish == value,
-                    onClick = { viewModel.setVietnamizeEnglish(value) },
+                    selected = current == value,
+                    onClick = { viewModel.setEnglishReading(vietnamize, phonemes) },
                 )
                 Text(label)
             }
         }
+        Text(
+            "Đọc âm tiếng Anh: giọng Việt nói từ tiếng Anh bằng âm tiếng Anh (theo từ điển CMUdict). Nghe tự nhiên " +
+                "hay không tuỳ giọng: giọng train từ giọng tiếng Anh nói tốt hơn.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         OutlinedButton(
             onClick = viewModel::previewMixed,
             enabled = !state.previewing,

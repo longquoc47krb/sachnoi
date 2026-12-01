@@ -160,6 +160,7 @@ class PrerenderWorker(
                             SpeechText.planner(
                                 { dictionary },
                                 vietnamizeEnglish = { prefs.vietnamizeEnglish },
+                                englishPhonemes = { prefs.englishPhonemes },
                                 normalize = { prefs.normalizeText },
                             ),
                         cache = cache,

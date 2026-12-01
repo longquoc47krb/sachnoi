@@ -81,10 +81,30 @@ class SherpaPiperEngine(
                     )
                 tts = OfflineTts(assetManager = null, config = config)
                 loadedDir = dir
+                symbols = readSymbols(File(dir, "tokens.txt"))
             }
         }
 
     val sampleRate: Int get() = tts?.sampleRate() ?: 0
+
+    /** Single-character symbols of the loaded voice's tokens.txt. */
+    @Volatile private var symbols: Set<Int> = emptySet()
+
+    /**
+     * Keeps only phonemes the voice knows: English sounds a voice may lack ("ɹ", "ɚ") become the
+     * nearest one it has, anything else is dropped (an unknown symbol must never reach the model).
+     */
+    private fun usable(codepoints: IntArray): IntArray {
+        val known = symbols
+        if (known.isEmpty()) return codepoints
+        return codepoints.asList()
+            .mapNotNull { cp ->
+                when {
+                    cp in known -> cp
+                    else -> NEAREST[cp]?.firstOrNull { it in known }
+                }
+            }.toIntArray()
+    }
 
     /**
      * [text] must already be normalized (numbers → words). Cancelling the coroutine stops
@@ -98,7 +118,7 @@ class SherpaPiperEngine(
         withContext(Dispatchers.Default) {
             mutex.withLock {
                 val engine = checkNotNull(tts) { "init() not called" }
-                val codepoints = phonemizer.codepoints(text)
+                val codepoints = usable(phonemizer.codepoints(text))
                 if (codepoints.isEmpty()) return@withLock PcmAudio(FloatArray(0), engine.sampleRate())
                 val context = currentCoroutineContext()
                 // Must be a real class, not a lambda: the JNI side looks up the exact method
@@ -173,6 +193,34 @@ class SherpaPiperEngine(
 
         /** Speakers of a multi-speaker model, from `speakers.txt` ("<sid><TAB><name>" per line). */
         const val SPEAKERS_FILE = "speakers.txt"
+
+        /** Close replacements for English sounds a voice may not have. */
+        private val NEAREST: Map<Int, List<Int>> =
+            mapOf(
+                'ɹ'.code to listOf('r'.code, 'ɾ'.code),
+                'ɡ'.code to listOf('g'.code, 'ɣ'.code),
+                'ɚ'.code to listOf('ə'.code),
+                'ɜ'.code to listOf('ə'.code),
+                'ʌ'.code to listOf('ə'.code, 'a'.code),
+                'æ'.code to listOf('ɛ'.code, 'a'.code),
+                'ɑ'.code to listOf('a'.code),
+                'ɒ'.code to listOf('ɔ'.code),
+                'θ'.code to listOf('t'.code),
+                'ð'.code to listOf('d'.code),
+                'ʒ'.code to listOf('ʃ'.code, 'z'.code),
+                'ʃ'.code to listOf('s'.code),
+                'z'.code to listOf('s'.code),
+            )
+
+        private fun readSymbols(tokens: File): Set<Int> =
+            runCatching {
+                tokens
+                    .readLines()
+                    .mapNotNull { line ->
+                        line.substringBeforeLast(' ').takeIf { it.codePointCount(0, it.length) == 1 }
+                    }.map { it.codePointAt(0) }
+                    .toSet() + ' '.code // the word separator ("  3" in the file) is always there
+            }.getOrDefault(emptySet())
 
         fun dirOf(voiceId: String): String = voiceId.removePrefix(VOICE_PREFIX).substringBefore(SPEAKER_SEPARATOR)
 

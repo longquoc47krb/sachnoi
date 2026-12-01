@@ -9,6 +9,7 @@ import app.sachnoi.text.normalizer.PronunciationDictionary
 import app.sachnoi.text.normalizer.ProsodyAnalyzer
 import app.sachnoi.text.normalizer.ProsodyStyle
 import app.sachnoi.text.normalizer.SentenceSplitter
+import app.sachnoi.text.normalizer.VietnameseNormalizer
 import app.sachnoi.tts.api.Voice
 import app.sachnoi.tts.onnx.SherpaPiperEngine
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,8 @@ object VoicePreview {
         dictionary: PronunciationDictionary = PronunciationDictionary.EMPTY,
         expressiveness: Int = 0,
         vietnamizeEnglish: Boolean = false,
+        /** With [vietnamizeEnglish]: English words with English sounds (see [englishSounds]). */
+        englishPhonemes: Boolean = false,
         volume: Float = 1f,
         pauses: PauseSettings = PauseSettings(),
         normalize: Boolean = true,
@@ -79,17 +82,25 @@ object VoicePreview {
                 } else {
                     sentences.map { ProsodyStyle.NEUTRAL }
                 }.mapIndexed { i, style -> structure[i] ?: style }
-            val speech = SpeechText.of({ dictionary }, normalize)
+            val piperEnglish = vietnamizeEnglish && voiceId.startsWith(SherpaPiperEngine.VOICE_PREFIX)
+            val sounds = piperEnglish && englishPhonemes
+            val norm: (String) -> String = { if (normalize) VietnameseNormalizer.normalize(it) else it }
+            // English sounds: the text is made ready here (dictionary, then English IPA and normalized
+            // Vietnamese), so it is given to the engine as it is.
+            val speech: (String, String) -> String =
+                if (sounds) {
+                    { t, _ -> t }
+                } else {
+                    SpeechText.of({ dictionary }, normalize)
+                }
             var out: PcmStreamPlayer? = null
             try {
                 sentences.forEachIndexed { i, sentence ->
                     val said =
-                        if (vietnamizeEnglish &&
-                            voiceId.startsWith(SherpaPiperEngine.VOICE_PREFIX)
-                        ) {
-                            vietnamize(sentence)
-                        } else {
-                            sentence
+                        when {
+                            sounds -> englishSounds(dictionary.apply(sentence), norm = norm)
+                            piperEnglish -> vietnamize(sentence)
+                            else -> sentence
                         }
                     val clauses = if (pauses.innerPauses) Clauses.split(said) else emptyList()
                     val raw =

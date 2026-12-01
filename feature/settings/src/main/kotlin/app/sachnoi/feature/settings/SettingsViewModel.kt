@@ -155,6 +155,13 @@ class SettingsViewModel
 
         fun selectEnglishVoice(id: String) = viewModelScope.launch { settings.setEnglishVoice(id) }
 
+        /** Piper voice and English: Việt hoá, English sounds, or Android's English voice. */
+
+        fun setEnglishReading(
+            vietnamize: Boolean,
+            phonemes: Boolean,
+        ) = viewModelScope.launch { settings.setEnglishReading(vietnamize, phonemes) }
+
         fun setVietnamizeEnglish(enabled: Boolean) = viewModelScope.launch { settings.setVietnamizeEnglish(enabled) }
 
         /** A Vietnamese sentence with English terms, read the way the book would be. */
@@ -187,6 +194,7 @@ class SettingsViewModel
                             pronunciations.dictionary.first(),
                             expressiveness = p.expressiveness,
                             vietnamizeEnglish = p.vietnamizeEnglish,
+                            englishPhonemes = p.englishPhonemes,
                             volume = p.volume,
                             pauses = p.pauses,
                             normalize = p.normalizeText,

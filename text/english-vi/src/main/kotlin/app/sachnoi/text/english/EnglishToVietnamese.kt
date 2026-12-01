@@ -344,7 +344,11 @@ class Pronunciations private constructor(
             list.toIntArray()
         }
 
-    fun lookup(word: String): List<String>? {
+    /** Phones without stress ("M AH SH IY N"): what the Vietnamese respelling uses. */
+    fun lookup(word: String): List<String>? = lookupStressed(word)?.map { it.trimEnd('0', '1', '2') }
+
+    /** Phones with CMUdict stress digits ("M AH0 SH IY1 N"). */
+    fun lookupStressed(word: String): List<String>? {
         var lo = 0
         var hi = starts.size - 1
         while (lo <= hi) {

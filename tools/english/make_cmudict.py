@@ -4,8 +4,8 @@
     python tools/english/make_cmudict.py path/to/cmudict.dict
 
 Source: https://github.com/cmusphinx/cmudict (BSD-2-Clause, notice kept in CMUDICT_LICENSE).
-Keeps the first pronunciation of each plain word (letters and apostrophes), drops stress digits,
-sorts by word, and writes "word<TAB>PHONES" lines, gzip-compressed.
+Keeps the first pronunciation of each plain word (letters and apostrophes) with its stress digits
+(0 none, 1 primary, 2 secondary: used to read English with English phonemes), sorts by word, and writes "word<TAB>PHONES" lines, gzip-compressed.
 """
 import gzip
 import re
@@ -23,7 +23,7 @@ for line in open(sys.argv[1], encoding="utf-8"):
     word, *phones = line.split()
     if "(" in word or not WORD.match(word) or word in entries:
         continue
-    entries[word] = " ".join(re.sub(r"\d", "", p) for p in phones)
+    entries[word] = " ".join(phones)
 
 body = "".join(f"{w}\t{entries[w]}\n" for w in sorted(entries))
 OUT.write_bytes(gzip.compress(body.encode("utf-8"), compresslevel=9))

@@ -40,6 +40,7 @@ class PlaybackSettingsRepository
                         autoLanguage = p[AUTO_LANGUAGE] ?: PlaybackPrefs().autoLanguage,
                         englishVoiceId = p[ENGLISH_VOICE] ?: PlaybackPrefs().englishVoiceId,
                         vietnamizeEnglish = p[VIETNAMIZE_ENGLISH] ?: PlaybackPrefs().vietnamizeEnglish,
+                        englishPhonemes = p[ENGLISH_PHONEMES] ?: false,
                         expressiveness = (p[EXPRESSIVENESS] ?: PlaybackPrefs().expressiveness).coerceIn(0, 3),
                         volume = (p[VOLUME] ?: 1f).coerceIn(MIN_VOLUME, MAX_VOLUME),
                         pauses =
@@ -188,6 +189,7 @@ class PlaybackSettingsRepository
                     autoLanguage = prefs.autoLanguage,
                     englishVoiceId = prefs.englishVoiceId,
                     vietnamizeEnglish = prefs.vietnamizeEnglish,
+                    englishPhonemes = prefs.englishPhonemes,
                     pauses = prefs.pauses,
                 )
             context.playbackStore.edit { p ->
@@ -213,6 +215,7 @@ class PlaybackSettingsRepository
                 p[AUTO_LANGUAGE] = profile.autoLanguage
                 p[ENGLISH_VOICE] = profile.englishVoiceId
                 p[VIETNAMIZE_ENGLISH] = profile.vietnamizeEnglish
+                p[ENGLISH_PHONEMES] = profile.englishPhonemes
                 p[INNER_PAUSES] = profile.pauses.innerPauses
                 PauseType.entries.forEach { t -> p[pauseKey(t)] = profile.pauses[t] }
             }
@@ -228,6 +231,25 @@ class PlaybackSettingsRepository
 
         suspend fun setAutoLanguage(enabled: Boolean) {
             context.playbackStore.edit { it[AUTO_LANGUAGE] = enabled }
+        }
+
+        /**
+
+         * How a Piper voice reads English: respelled as Vietnamese ([vietnamize], not [phonemes]), with
+
+         * English sounds ([vietnamize] and [phonemes]), or by Android's English voice (not [vietnamize]).
+
+         */
+
+        suspend fun setEnglishReading(
+            vietnamize: Boolean,
+            phonemes: Boolean,
+        ) {
+            context.playbackStore.edit {
+                it[VIETNAMIZE_ENGLISH] = vietnamize
+
+                it[ENGLISH_PHONEMES] = phonemes
+            }
         }
 
         suspend fun setVietnamizeEnglish(enabled: Boolean) {
@@ -272,5 +294,6 @@ class PlaybackSettingsRepository
             private val ENGLISH_VOICE = stringPreferencesKey("english_voice")
             private val EXPRESSIVENESS = intPreferencesKey("expressiveness")
             private val VIETNAMIZE_ENGLISH = booleanPreferencesKey("vietnamize_english")
+            private val ENGLISH_PHONEMES = booleanPreferencesKey("english_phonemes")
         }
     }

@@ -258,6 +258,7 @@ class BookDictionaryViewModel
                             text,
                             pronunciations.dictionaryFor(bookId).first(),
                             vietnamizeEnglish = p.vietnamizeEnglish,
+                            englishPhonemes = p.englishPhonemes,
                             volume = p.volume,
                             normalize = p.normalizeText,
                         )

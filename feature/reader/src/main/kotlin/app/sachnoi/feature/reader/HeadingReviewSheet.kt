@@ -135,6 +135,7 @@ class HeadingReviewViewModel
                             pronunciations.dictionary.first(),
                             expressiveness = p.expressiveness,
                             vietnamizeEnglish = p.vietnamizeEnglish,
+                            englishPhonemes = p.englishPhonemes,
                             volume = p.volume,
                             pauses = p.pauses,
                             normalize = p.normalizeText,

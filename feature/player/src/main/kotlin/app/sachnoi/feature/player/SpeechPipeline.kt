@@ -2,6 +2,7 @@ package app.sachnoi.feature.player
 
 import android.util.Log
 import app.sachnoi.audio.cache.AudioCache
+import app.sachnoi.text.english.EnglishIpa
 import app.sachnoi.text.english.EnglishToVietnamese
 import app.sachnoi.text.normalizer.Clauses
 import app.sachnoi.text.normalizer.LanguageGuesser
@@ -447,6 +448,8 @@ object SpeechText {
         isSyllable: (String) -> Boolean = { VietnamesePhonemizer.instance.isFullyKnown(it) },
         /** Numbers, dates, units and abbreviations to words (Cài đặt › Chuẩn hoá số, ngày tháng). */
         normalize: () -> Boolean = { true },
+        /** With [vietnamizeEnglish]: English words said with English sounds by the Piper voice, not respelled. */
+        englishPhonemes: () -> Boolean = { false },
     ): (String, String, String?) -> List<SpeechPart> =
         { text, voiceId, englishVoiceId ->
             val norm: (String) -> String = { if (normalize()) VietnameseNormalizer.normalize(it) else it }
@@ -454,7 +457,10 @@ object SpeechText {
             val piper = voiceId.startsWith(SherpaPiperEngine.VOICE_PREFIX)
             val mixed = englishVoiceId != null && piper && !SystemTtsEngine.isEnglish(voiceId)
             val segments = if (mixed) MixedLanguage.split(t, isSyllable) else emptyList()
-            if (vietnamizeEnglish() && piper) {
+            if (vietnamizeEnglish() && piper && englishPhonemes()) {
+                // One voice, English sounds: English words become IPA the voice is given as is.
+                listOf(SpeechPart(englishSounds(t, isSyllable, norm).ifBlank { text }, voiceId))
+            } else if (vietnamizeEnglish() && piper) {
                 // One voice, one synthesis: English words become Vietnamese syllables in place.
                 listOf(SpeechPart(norm(vietnamize(t, isSyllable)).ifBlank { text }, voiceId))
             } else if (segments.size > 1 && englishVoiceId != null) {
@@ -473,6 +479,31 @@ object SpeechText {
             }
         }
 }
+
+/**
+ * [text] for a Vietnamese Piper voice saying English words with English sounds: Vietnamese parts
+ * normalized ([norm]) as usual, English runs as IPA in `⟦…⟧` that the phonemizer copies as it is
+ * ("Tôi học ⟦məʃˈiːn lˈɜːnɪŋ⟧ ở Hà Nội."). Punctuation after an English run is kept for the pauses.
+ */
+fun englishSounds(
+    text: String,
+    isSyllable: (String) -> Boolean = { VietnamesePhonemizer.instance.isFullyKnown(it) },
+    norm: (String) -> String = { VietnameseNormalizer.normalize(it) },
+): String {
+    val segments = MixedLanguage.split(text, isSyllable)
+    if (segments.none { it.english }) return norm(text)
+    return segments.joinToString("") { seg ->
+        if (!seg.english) {
+            norm(seg.text)
+        } else {
+            val ipa = EnglishIpa.instance.text(seg.text)
+            val trailing = seg.text.trimEnd().takeLastWhile { it in TRAILING_PUNCTUATION }
+            if (ipa.isEmpty()) seg.text else " " + VietnamesePhonemizer.raw(ipa) + trailing + " "
+        }
+    }
+}
+
+private const val TRAILING_PUNCTUATION = ",.!?:;"
 
 /** English words of [text] (see [MixedLanguage]) rewritten as Vietnamese syllables: "machine" → "mơ sin". */
 fun vietnamize(

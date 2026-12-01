@@ -25,6 +25,7 @@ internal object VoiceProfiles {
                     autoLanguage = o.optBoolean("autoLanguage", true),
                     englishVoiceId = o.optString("englishVoice", "en:default"),
                     vietnamizeEnglish = o.optBoolean("vietnamizeEnglish", true),
+                    englishPhonemes = o.optBoolean("englishPhonemes", false),
                     pauses =
                         PauseSettings(
                             ms =
@@ -51,6 +52,7 @@ internal object VoiceProfiles {
                     .put("autoLanguage", p.autoLanguage)
                     .put("englishVoice", p.englishVoiceId)
                     .put("vietnamizeEnglish", p.vietnamizeEnglish)
+                    .put("englishPhonemes", p.englishPhonemes)
                     .put("innerPauses", p.pauses.innerPauses)
                     .put("pauses", JSONObject(PauseType.entries.associate { it.name to p.pauses[it] }))
             },
