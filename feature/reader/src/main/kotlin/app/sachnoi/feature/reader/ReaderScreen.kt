@@ -122,6 +122,7 @@ import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.core.model.TocEntry
 import app.sachnoi.feature.player.PrerenderStatus
 import app.sachnoi.feature.player.SleepTimer
+import app.sachnoi.feature.reader.export.BookExportSheet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -290,6 +291,13 @@ fun ReaderScreen(
                                     },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text("Xuất sách (EPUB, Word)") },
+                                    onClick = {
+                                        menu = false
+                                        sheet = Sheet.EXPORT
+                                    },
+                                )
+                                DropdownMenuItem(
                                     text = { Text("Sửa chữ chương này") },
                                     enabled = !state.loading,
                                     onClick = {
@@ -410,6 +418,8 @@ fun ReaderScreen(
             }
         Sheet.MUSIC ->
             ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) { BackgroundMusicSheet() }
+        Sheet.EXPORT ->
+            ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) { BookExportSheet() }
         Sheet.NONE -> Unit
     }
     if (editing) EditChapterDialog(state, viewModel, onClose = { editing = false })
@@ -419,7 +429,7 @@ fun ReaderScreen(
 private const val FOLLOW_MARGIN_DP = 48
 private const val FOLLOW_BOTTOM_FRACTION = 0.75f
 
-private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER, OCR, SPELL, BILINGUAL, MUSIC, HEADINGS }
+private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER, OCR, SPELL, BILINGUAL, MUSIC, HEADINGS, EXPORT }
 
 /** Scanned PDF: offer OCR, then show its progress until the pages are recognised. */
 @androidx.annotation.OptIn(UnstableApi::class)

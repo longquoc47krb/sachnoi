@@ -14,7 +14,8 @@ import javax.inject.Singleton
  * cache rebuilds:
  * - `ocr/<page>.txt`: OCR of a PDF page, in the page format the PDF cleaner reads;
  * - `edit/<chapter>.txt`: a chapter the user corrected by hand (final text, one paragraph per line);
- * - `headings.json`: the reader's decisions on topic headings, per chapter and exact line.
+ * - `headings.json`: the reader's decisions on topic headings, per chapter and exact line;
+ * - `spell/<chapter>`: an empty marker: AI spelling fixes were applied to that chapter's edit.
  */
 @Singleton
 class BookTextOverrides
@@ -65,7 +66,23 @@ class BookTextOverrides
             chapter: Int,
         ) {
             File(dir(bookId, EDIT), "$chapter.txt").delete()
+            // The spelling fixes lived in the edit: they are gone with it.
+            File(dir(bookId, SPELL), chapter.toString()).delete()
         }
+
+        /** Records that AI spelling fixes were applied to [chapter]'s edit. */
+        fun markSpellChecked(
+            bookId: String,
+            chapter: Int,
+        ) = write(File(dir(bookId, SPELL), chapter.toString()), "")
+
+        /** Chapters whose text holds applied AI spelling fixes. */
+        fun spellCheckedChapters(bookId: String): Set<Int> =
+            dir(bookId, SPELL)
+                .listFiles()
+                ?.mapNotNull { it.name.toIntOrNull() }
+                ?.toSet()
+                .orEmpty()
 
         /** The reader's heading decisions for [bookId]: (chapter, line) → decision. */
         @Synchronized
@@ -126,6 +143,7 @@ class BookTextOverrides
         private companion object {
             const val OCR = "ocr"
             const val EDIT = "edit"
+            const val SPELL = "spell"
             const val HEADINGS = "headings.json"
         }
     }

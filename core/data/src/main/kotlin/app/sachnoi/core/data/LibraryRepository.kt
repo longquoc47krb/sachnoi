@@ -379,6 +379,16 @@ class LibraryRepository
             _textChanged.tryEmit(bookId)
         }
 
+        /** Marks [chapter] as holding applied AI spelling fixes (see [spellCheckedChapters]). */
+        suspend fun markSpellChecked(
+            bookId: String,
+            chapter: Int,
+        ) = withContext(io) { overrides.markSpellChecked(bookId, chapter) }
+
+        /** Chapters whose current text holds applied AI spelling fixes (dropped when the edit is reverted). */
+        suspend fun spellCheckedChapters(bookId: String): Set<Int> =
+            withContext(io) { overrides.spellCheckedChapters(bookId) }
+
         /** Goes back to the extracted (or OCR) text of a chapter. */
         suspend fun revertEdit(
             bookId: String,

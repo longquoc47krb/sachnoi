@@ -394,6 +394,7 @@ class ReaderViewModel
                     return@launch
                 }
                 repository.saveEdit(bookId, chapter, SpellFixes.apply(s.paragraphs, accepted).joinToString("\n"))
+                repository.markSpellChecked(bookId, chapter)
                 _spell.update { it.copy(fixes = null, selected = emptySet(), applied = accepted.size) }
             }
         }
