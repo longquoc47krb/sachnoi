@@ -97,7 +97,8 @@ class SherpaPiperEngine(
     private fun usable(codepoints: IntArray): IntArray {
         val known = symbols
         if (known.isEmpty()) return codepoints
-        return codepoints.asList()
+        return codepoints
+            .asList()
             .mapNotNull { cp ->
                 when {
                     cp in known -> cp

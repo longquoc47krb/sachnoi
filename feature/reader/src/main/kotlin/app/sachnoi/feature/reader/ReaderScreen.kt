@@ -231,80 +231,101 @@ fun ReaderScreen(
                         }
                         Box {
                             var menu by remember { mutableStateOf(false) }
+                            var textTools by remember { mutableStateOf(false) }
                             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Thêm") }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text("Từ điển") }, onClick = {
+                            DropdownMenu(
+                                expanded = menu,
+                                onDismissRequest = {
                                     menu = false
-                                    onOpenDictionary(viewModel.bookId)
-                                })
-                                DropdownMenuItem(text = { Text("Hẹn giờ ngủ") }, onClick = {
-                                    menu = false
-                                    sheet = Sheet.SLEEP
-                                })
-                                DropdownMenuItem(text = { Text("Kiểm tra tiêu đề") }, onClick = {
-                                    menu = false
-                                    sheet = Sheet.HEADINGS
-                                })
-                                DropdownMenuItem(text = { Text("Nhạc nền") }, onClick = {
-                                    menu = false
-                                    sheet = Sheet.MUSIC
-                                })
-                                DropdownMenuItem(text = { Text("Tải trước audio") }, onClick = {
-                                    menu = false
-                                    sheet = Sheet.PRERENDER
-                                })
-                                if (state.isPdf) {
-                                    DropdownMenuItem(text = { Text("Nhận dạng chữ (OCR)") }, onClick = {
+                                    textTools = false
+                                },
+                            ) {
+                                if (!textTools) {
+                                    DropdownMenuItem(text = { Text("Từ điển") }, onClick = {
                                         menu = false
-                                        sheet = Sheet.OCR
+                                        onOpenDictionary(viewModel.bookId)
                                     })
+                                    DropdownMenuItem(text = { Text("Hẹn giờ ngủ") }, onClick = {
+                                        menu = false
+                                        sheet = Sheet.SLEEP
+                                    })
+                                    DropdownMenuItem(text = { Text("Kiểm tra tiêu đề") }, onClick = {
+                                        menu = false
+                                        sheet = Sheet.HEADINGS
+                                    })
+                                    DropdownMenuItem(text = { Text("Nhạc nền") }, onClick = {
+                                        menu = false
+                                        sheet = Sheet.MUSIC
+                                    })
+                                    DropdownMenuItem(text = { Text("Tải trước audio") }, onClick = {
+                                        menu = false
+                                        sheet = Sheet.PRERENDER
+                                    })
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (state.ownSpeed) {
+                                                    "Dùng tốc độ chung (đang riêng ${"%.1f".format(state.speed)}x)"
+                                                } else {
+                                                    "Tốc độ riêng cho sách này"
+                                                },
+                                            )
+                                        },
+                                        onClick = {
+                                            menu = false
+                                            viewModel.toggleOwnSpeed()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Sách song ngữ…") },
+                                        onClick = {
+                                            menu = false
+                                            sheet = Sheet.BILINGUAL
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Xuất sách (EPUB, Word)") },
+                                        onClick = {
+                                            menu = false
+                                            sheet = Sheet.EXPORT
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Xử lý chữ  ›") },
+                                        onClick = { textTools = true },
+                                    )
+                                } else {
+                                    DropdownMenuItem(
+                                        text = { Text("‹  Xử lý chữ") },
+                                        onClick = { textTools = false },
+                                    )
+                                    if (state.isPdf) {
+                                        DropdownMenuItem(text = { Text("Nhận dạng chữ (OCR)") }, onClick = {
+                                            menu = false
+                                            textTools = false
+                                            sheet = Sheet.OCR
+                                        })
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text("Soát chính tả (AI)") },
+                                        enabled = !state.loading && state.sentences.isNotEmpty(),
+                                        onClick = {
+                                            menu = false
+                                            textTools = false
+                                            viewModel.openSpellCheck()
+                                            sheet = Sheet.SPELL
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Sửa chữ chương này") },
+                                        enabled = !state.loading,
+                                        onClick = {
+                                            menu = false
+                                            textTools = false
+                                            editing = true
+                                        },
+                                    )
                                 }
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            if (state.ownSpeed) {
-                                                "Dùng tốc độ chung (đang riêng ${"%.1f".format(state.speed)}x)"
-                                            } else {
-                                                "Tốc độ riêng cho sách này"
-                                            },
-                                        )
-                                    },
-                                    onClick = {
-                                        menu = false
-                                        viewModel.toggleOwnSpeed()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Sách song ngữ…") },
-                                    onClick = {
-                                        menu = false
-                                        sheet = Sheet.BILINGUAL
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Soát chính tả (AI)") },
-                                    enabled = !state.loading && state.sentences.isNotEmpty(),
-                                    onClick = {
-                                        menu = false
-                                        viewModel.openSpellCheck()
-                                        sheet = Sheet.SPELL
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Xuất sách (EPUB, Word)") },
-                                    onClick = {
-                                        menu = false
-                                        sheet = Sheet.EXPORT
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Sửa chữ chương này") },
-                                    enabled = !state.loading,
-                                    onClick = {
-                                        menu = false
-                                        editing = true
-                                    },
-                                )
                             }
                         }
                     },
