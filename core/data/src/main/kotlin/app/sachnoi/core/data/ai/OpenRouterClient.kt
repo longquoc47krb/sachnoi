@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
@@ -28,9 +27,13 @@ data class AiSettings(
 
 /**
  * Chat completions through OpenRouter, free models only (ids ending in ":free"), used for the
- * spelling check and for transliterating foreign words. Answers are asked for as JSON. A busy model
- * (429, 5xx, timeout) is retried with growing waits, then the request moves to [FALLBACK_MODELS];
- * a model that rejects JSON mode is asked again without it.
+ * spelling check and for transliterating foreign words. Answers are asked for as JSON.
+ *
+ * Failures are read by [AiErrors]: a busy model (its provider's 429, 5xx, timeout) is retried with
+ * growing waits, then the request moves to [FALLBACK_MODELS]; the account's per-minute limit is
+ * waited for in place; the daily free quota, a bad key or no credit stop at once (other models
+ * would fail the same way), and the daily quota is remembered so later requests fail without
+ * calling until it resets. A model that rejects JSON mode is asked again without it.
  */
 @Singleton
 class OpenRouterClient
@@ -38,12 +41,6 @@ class OpenRouterClient
     constructor(
         @param:ApplicationContext context: Context,
     ) {
-        class AiException(
-            message: String,
-            val retryable: Boolean = false,
-            val noModel: Boolean = false,
-        ) : IOException(message)
-
         private val prefs = context.getSharedPreferences("openrouter", Context.MODE_PRIVATE)
         private val _settings = MutableStateFlow(read())
         val settings: StateFlow<AiSettings> = _settings.asStateFlow()
@@ -109,13 +106,18 @@ class OpenRouterClient
                 .edit()
                 .apply { if (!apiKey.isNullOrBlank()) putString(KEY, apiKey.trim()) }
                 .putString(MODEL, model.trim().ifEmpty { DEFAULT_MODEL })
+                .apply { if (!apiKey.isNullOrBlank()) remove(QUOTA_UNTIL) } // another key: its own quota
                 .apply()
             _settings.value = read()
             return true
         }
 
         fun clearKey() {
-            prefs.edit().remove(KEY).apply()
+            prefs
+                .edit()
+                .remove(KEY)
+                .remove(QUOTA_UNTIL)
+                .apply()
             _settings.value = read()
         }
 
@@ -126,23 +128,33 @@ class OpenRouterClient
         suspend fun completeJson(
             system: String,
             user: String,
+            temperature: Double = 0.0,
             onFallback: (String) -> Unit = {},
         ): JSONObject {
             val s = _settings.value
-            if (!s.configured) throw AiException("Chưa nhập khoá API OpenRouter")
+            if (!s.configured) throw AiException("Chưa nhập khoá API OpenRouter.", AiErrorKind.BAD_KEY)
+            quotaUntil()?.let { at ->
+                throw AiException(
+                    "Đã hết lượt dùng AI miễn phí hôm nay. Dùng lại được lúc ${AiErrors.clock(at)}.",
+                    AiErrorKind.DAILY_QUOTA,
+                    at,
+                )
+            }
             val chosen = s.model.takeIf(::isFree) ?: DEFAULT_MODEL
             // Free models only: the chosen one, then the other free ones OpenRouter lists now.
             val models =
                 listOf(chosen) +
                     (_freeModels.value + FALLBACK_MODELS).distinct().filter { it != chosen }.take(MAX_FALLBACKS)
             var last: AiException? = null
+            var rateWaits = 0
             for ((m, model) in models.withIndex()) {
                 var jsonMode = true
                 var attempt = 0
-                while (attempt <= RETRY_WAITS_MS.size) {
+                while (true) {
                     coroutineContext.ensureActive()
                     try {
-                        val content = withContext(Dispatchers.IO) { post(s.apiKey, model, system, user, jsonMode) }
+                        val content =
+                            withContext(Dispatchers.IO) { post(s.apiKey, model, system, user, jsonMode, temperature) }
                         if (m > 0) onFallback(model)
                         return parseJson(content)
                     } catch (e: AiException) {
@@ -151,18 +163,38 @@ class OpenRouterClient
                             jsonMode = false // the model has no JSON mode: ask plainly, the prompt says JSON
                             continue
                         }
-                        if (!e.retryable && !e.noModel) {
-                            if (m == 0) throw e
-                            break
+                        when (e.kind) {
+                            AiErrorKind.DAILY_QUOTA -> {
+                                e.retryAt?.let { prefs.edit().putLong(QUOTA_UNTIL, it).apply() }
+                                throw e
+                            }
+                            AiErrorKind.BAD_KEY, AiErrorKind.OUT_OF_CREDIT, AiErrorKind.OFFLINE -> throw e
+                            AiErrorKind.RATE_LIMIT -> {
+                                // The limit is the account's: another model would not help. Wait it out here.
+                                val wait = (e.retryAt ?: 0L) - System.currentTimeMillis()
+                                if (wait > AiErrors.MAX_WAIT_MS || rateWaits >= MAX_RATE_WAITS) throw e
+                                rateWaits++
+                                delay(wait.coerceAtLeast(MIN_RATE_WAIT_MS))
+                            }
+                            AiErrorKind.NO_MODEL -> break
+                            AiErrorKind.BUSY -> {
+                                RETRY_WAITS_MS.getOrNull(attempt)?.let { delay(it) } ?: break
+                                attempt++
+                            }
+                            AiErrorKind.REJECTED -> if (m == 0) throw e else break
                         }
-                        if (e.noModel) break
-                        RETRY_WAITS_MS.getOrNull(attempt)?.let { delay(it) } ?: break
-                        attempt++
                     }
                 }
             }
-            throw AiException((last?.message ?: "OpenRouter không trả lời") + ". Thử lại sau ít phút hoặc đổi model.")
+            throw AiException(
+                (last?.message?.trimEnd('.') ?: "OpenRouter không trả lời") +
+                    ". Các model miễn phí khác cũng bận; thử lại sau ít phút hoặc đổi model.",
+                AiErrorKind.BUSY,
+            )
         }
+
+        /** When the daily free quota resets, while it is used up; null otherwise. */
+        fun quotaUntil(): Long? = prefs.getLong(QUOTA_UNTIL, 0L).takeIf { it > System.currentTimeMillis() }
 
         private fun post(
             key: String,
@@ -170,11 +202,12 @@ class OpenRouterClient
             system: String,
             user: String,
             jsonMode: Boolean,
+            temperature: Double,
         ): String {
             val body =
                 JSONObject()
                     .put("model", model)
-                    .put("temperature", 0)
+                    .put("temperature", temperature)
                     .put(
                         "messages",
                         JSONArray()
@@ -194,38 +227,31 @@ class OpenRouterClient
                 val code = conn.responseCode
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                 val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                if (code !in 200..299) throw error(code, response, model)
+                val headers =
+                    conn.headerFields
+                        .filterKeys { it != null }
+                        .mapKeys { it.key!! }
+                        .mapValues { it.value?.joinToString(",") }
+                if (code !in 200..299) throw AiErrors.classify(code, response, headers, model)
                 val root = JSONObject(response)
                 // Some providers report errors inside a 200 answer.
-                root.optJSONObject("error")?.let { throw error(it.optInt("code", 500), response, model) }
+                root
+                    .optJSONObject(
+                        "error",
+                    )?.let { throw AiErrors.classify(it.optInt("code", 500), response, headers, model) }
                 return root
                     .optJSONArray("choices")
                     ?.optJSONObject(0)
                     ?.optJSONObject("message")
                     ?.optString("content")
                     ?.takeIf { it.isNotBlank() }
-                    ?: throw AiException("Model $model không trả lời gì", retryable = true)
+                    ?: throw AiException("Model $model không trả lời gì.", AiErrorKind.BUSY)
             } catch (e: java.net.UnknownHostException) {
-                throw AiException("Không có mạng: cần Internet để dùng OpenRouter")
+                throw AiException("Không có mạng: cần Internet để dùng OpenRouter.", AiErrorKind.OFFLINE)
             } catch (e: java.net.SocketTimeoutException) {
-                throw AiException("OpenRouter trả lời quá lâu", retryable = true)
+                throw AiException("OpenRouter trả lời quá lâu.", AiErrorKind.BUSY)
             } finally {
                 conn.disconnect()
-            }
-        }
-
-        private fun error(
-            code: Int,
-            response: String,
-            model: String,
-        ): AiException {
-            val detail = runCatching { JSONObject(response).getJSONObject("error").getString("message") }.getOrNull()
-            return when (code) {
-                401, 403 -> AiException("Khoá API OpenRouter không hợp lệ hoặc hết hạn mức (${detail ?: code})")
-                402 -> AiException("Model $model đòi trả phí; chọn một model “:free”", noModel = true)
-                404 -> AiException("Không có model “$model” trên OpenRouter", noModel = true)
-                408, 429, 500, 502, 503, 504 -> AiException("Model $model đang bận ($code)", retryable = true)
-                else -> AiException("OpenRouter từ chối ($code): ${detail ?: "không rõ"}")
             }
         }
 
@@ -233,9 +259,9 @@ class OpenRouterClient
         private fun parseJson(content: String): JSONObject {
             val start = content.indexOf('{')
             val end = content.lastIndexOf('}')
-            if (start < 0 || end <= start) throw AiException("Model trả lời không đúng định dạng", retryable = true)
+            if (start < 0 || end <= start) throw AiException("Model trả lời không đúng định dạng.", AiErrorKind.BUSY)
             return runCatching { JSONObject(content.substring(start, end + 1)) }
-                .getOrElse { throw AiException("Model trả lời không đúng định dạng", retryable = true) }
+                .getOrElse { throw AiException("Model trả lời không đúng định dạng.", AiErrorKind.BUSY) }
         }
 
         companion object {
@@ -263,5 +289,8 @@ class OpenRouterClient
             private const val CONNECT_TIMEOUT_MS = 20_000
             private const val READ_TIMEOUT_MS = 180_000
             private val RETRY_WAITS_MS = listOf(3_000L, 8_000L, 15_000L)
+            private const val QUOTA_UNTIL = "quota_until"
+            private const val MAX_RATE_WAITS = 3
+            private const val MIN_RATE_WAIT_MS = 1_000L
         }
     }

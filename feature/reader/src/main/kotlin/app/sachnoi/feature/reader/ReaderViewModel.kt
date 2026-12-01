@@ -16,6 +16,7 @@ import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.data.SentenceRepository
 import app.sachnoi.core.data.ai.AiActivity
+import app.sachnoi.core.data.ai.AiErrors
 import app.sachnoi.core.data.ai.AiTask
 import app.sachnoi.core.data.ai.OpenRouterClient
 import app.sachnoi.core.data.ocr.Ocr
@@ -73,7 +74,15 @@ data class SpellCheckState(
     val note: String? = null,
     /** Number of fixes applied by the last "Áp dụng". */
     val applied: Int? = null,
-)
+    /** Paragraphs of the chapter checked so far (also by an earlier, interrupted check), of [total]. */
+    val checked: Int = 0,
+    val total: Int = 0,
+    /** The chapter the check is about. */
+    val chapter: Int = -1,
+) {
+    /** Part of the chapter is checked: "Soát tiếp" goes on from there. */
+    val canContinue: Boolean get() = checked in 1 until total
+}
 
 data class ReaderUiState(
     val bookTitle: String = "",
@@ -290,10 +299,45 @@ class ReaderViewModel
         fun openSpellCheck() {
             if (_spell.value.running) return
             val s = ai.settings.value
-            _spell.value = SpellCheckState(configured = s.configured, model = s.model, freeModels = ai.freeModels.value)
+            _spell.value =
+                SpellCheckState(
+                    configured = s.configured,
+                    model = s.model,
+                    freeModels = ai.freeModels.value,
+                    chapter = _state.value.chapterIndex,
+                    // Known before sending anything: the daily free quota is used up.
+                    error =
+                        ai.quotaUntil()?.let {
+                            "Đã hết lượt dùng AI miễn phí hôm nay. Dùng lại được lúc ${AiErrors.clock(
+                                it,
+                            )}."
+                        },
+                )
+            viewModelScope.launch { showSavedSpell() }
             viewModelScope.launch {
                 ai.refreshFreeModels()
                 _spell.update { it.copy(freeModels = ai.freeModels.value) }
+            }
+        }
+
+        /** Shows how far an earlier check of this chapter got, and the suggestions it left. */
+        private suspend fun showSavedSpell() {
+            val chapter = _spell.value.chapter.takeIf { it >= 0 } ?: return
+            val paragraphs = repository.chapterText(bookId, chapter).lines()
+            val saved = spellChecker.saved(bookId, chapter, paragraphs)
+            _spell.update {
+                it.copy(
+                    checked = saved?.checked ?: 0,
+                    total = paragraphs.size,
+                    paragraphs = paragraphs,
+                    fixes = saved?.fixes?.takeIf { f -> f.isNotEmpty() },
+                    selected =
+                        saved
+                            ?.fixes
+                            ?.indices
+                            ?.toSet()
+                            .orEmpty(),
+                )
             }
         }
 
@@ -306,9 +350,13 @@ class ReaderViewModel
             _spell.update { it.copy(configured = s.configured, model = s.model, error = null) }
         }
 
-        /** Sends the current chapter to the AI model and lists its suggestions, all selected. */
-        fun startSpellCheck() {
+        /**
+         * Sends the chapter to the AI model and lists its suggestions, all selected. Goes on from where
+         * an earlier check stopped (keeping its suggestions) unless [restart].
+         */
+        fun startSpellCheck(restart: Boolean = false) {
             spellJob?.cancel()
+            val chapter = _spell.value.chapter.takeIf { it >= 0 } ?: _state.value.chapterIndex
             spellJob =
                 viewModelScope.launch {
                     _spell.update {
@@ -319,14 +367,19 @@ class ReaderViewModel
                             error = null,
                             note = null,
                             applied = null,
+                            chapter = chapter,
                         )
                     }
                     try {
-                        val paragraphs = repository.chapterText(bookId, _state.value.chapterIndex).lines()
-                        val result = spellChecker.check(paragraphs) { p -> _spell.update { it.copy(progress = p) } }
+                        val paragraphs = repository.chapterText(bookId, chapter).lines()
+                        val result =
+                            spellChecker.check(bookId, chapter, paragraphs, restart) { p ->
+                                _spell.update { it.copy(progress = p) }
+                            }
                         val partial =
                             result.error?.let { e ->
-                                "$e Đã kiểm tra ${result.checkedParts}/${result.totalParts} phần; dưới đây là lỗi tìm được tới đó."
+                                "$e Đã soát ${result.checked}/${result.total} đoạn; dưới đây là lỗi tìm được tới đó. " +
+                                    "Bấm “Soát tiếp” để soát phần còn lại."
                             }
                         _spell.update {
                             it.copy(
@@ -336,6 +389,8 @@ class ReaderViewModel
                                 selected = result.fixes.indices.toSet(),
                                 error = partial,
                                 note = result.note,
+                                checked = result.checked,
+                                total = result.total,
                             )
                         }
                     } catch (e: kotlinx.coroutines.CancellationException) {
@@ -347,9 +402,11 @@ class ReaderViewModel
                 }
         }
 
+        /** Stops the check; what was checked so far is kept for "Soát tiếp". */
         fun cancelSpellCheck() {
             spellJob?.cancel()
             _spell.update { it.copy(running = false) }
+            viewModelScope.launch { showSavedSpell() }
         }
 
         fun toggleFix(index: Int) =
@@ -388,14 +445,26 @@ class ReaderViewModel
             val accepted = fixes.filterIndexed { i, _ -> i in s.selected }
             if (accepted.isEmpty()) return
             viewModelScope.launch {
-                val chapter = _state.value.chapterIndex
+                val chapter = s.chapter.takeIf { it >= 0 } ?: _state.value.chapterIndex
                 if (repository.chapterText(bookId, chapter).lines() != s.paragraphs) {
                     _spell.update { it.copy(error = "Chữ của chương đã đổi từ lúc kiểm tra. Hãy kiểm tra lại.") }
                     return@launch
                 }
                 repository.saveEdit(bookId, chapter, SpellFixes.apply(s.paragraphs, accepted).joinToString("\n"))
                 repository.markSpellChecked(bookId, chapter)
-                _spell.update { it.copy(fixes = null, selected = emptySet(), applied = accepted.size) }
+                // The checked part stays checked, so "Soát tiếp" goes on with the rest.
+                val now = repository.chapterText(bookId, chapter).lines()
+                spellChecker.applied(bookId, chapter, s.checked, now)
+                _spell.update {
+                    it.copy(
+                        fixes = null,
+                        selected = emptySet(),
+                        applied = accepted.size,
+                        paragraphs = now,
+                        total = now.size,
+                        checked = s.checked.coerceAtMost(now.size),
+                    )
+                }
             }
         }
 

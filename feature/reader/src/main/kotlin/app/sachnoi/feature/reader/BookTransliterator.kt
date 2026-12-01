@@ -71,7 +71,11 @@ class BookTransliterator
                                         "Đã phiên âm $n từ; bấm vào từ để sửa nếu chưa đúng."
                                     }
                                 },
-                                { e -> "Phiên âm lỗi: ${e.message}" },
+                                { e ->
+                                    // Each batch is saved as it comes back: a new run goes on with the words left.
+                                    "Phiên âm dừng giữa chừng: ${e.message} Các từ đã phiên âm được giữ; " +
+                                        "bấm ✦ lần nữa để làm tiếp."
+                                },
                             )
                         _results.update { it + (bookId to message) }
                     }

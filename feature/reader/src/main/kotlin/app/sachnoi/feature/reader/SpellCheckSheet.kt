@@ -63,7 +63,9 @@ internal fun SpellCheckSheet(
             spell.running -> {
                 LinearProgressIndicator(progress = { spell.progress }, modifier = Modifier.fillMaxWidth())
                 Text(
-                    "Đang kiểm tra… ${(spell.progress * 100).toInt()}% (model bận thì app tự chờ, thử lại hoặc đổi model miễn phí khác)",
+                    "Đang soát… ${(spell.progress * 100).toInt()}%. " +
+                        "Model bận thì app tự chờ hoặc đổi model miễn phí khác; " +
+                        "nếu hết lượt AI, phần đã soát vẫn được giữ để soát tiếp sau.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedButton(onClick = viewModel::cancelSpellCheck) { Text("Dừng") }
@@ -76,17 +78,28 @@ internal fun SpellCheckSheet(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
+                if (spell.canContinue) {
+                    Text(
+                        "Đã soát ${spell.checked}/${spell.total} đoạn của chương này.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = viewModel::startSpellCheck) {
-                        Text(
-                            if (spell.applied !=
-                                null
-                            ) {
-                                "Kiểm tra lại"
-                            } else {
-                                "Kiểm tra chương này"
-                            },
-                        )
+                    if (spell.canContinue) {
+                        Button(onClick = { viewModel.startSpellCheck() }) { Text("Soát tiếp") }
+                        TextButton(onClick = { viewModel.startSpellCheck(restart = true) }) { Text("Soát lại từ đầu") }
+                    } else {
+                        Button(onClick = { viewModel.startSpellCheck(restart = true) }) {
+                            Text(
+                                if (spell.applied != null ||
+                                    spell.checked > 0
+                                ) {
+                                    "Kiểm tra lại"
+                                } else {
+                                    "Kiểm tra chương này"
+                                },
+                            )
+                        }
                     }
                     TextButton(onClick = onOpenAiSettings) { Text("Cài đặt AI") }
                 }
@@ -111,13 +124,23 @@ private fun FixList(
 ) {
     val fixes = spell.fixes.orEmpty()
     if (fixes.isEmpty()) {
-        Text("Không thấy lỗi nào trong chương này.", style = MaterialTheme.typography.bodyMedium)
-        Button(onClick = viewModel::startSpellCheck) { Text("Kiểm tra lại") }
+        if (spell.canContinue) {
+            Text(
+                "Không thấy lỗi nào trong ${spell.checked}/${spell.total} đoạn đã soát.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(onClick = { viewModel.startSpellCheck() }) { Text("Soát tiếp phần còn lại") }
+        } else {
+            Text("Không thấy lỗi nào trong chương này.", style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = { viewModel.startSpellCheck(restart = true) }) { Text("Kiểm tra lại") }
+        }
         return
     }
     val letters = fixes.count { it.kind == app.sachnoi.core.data.spellcheck.SpellFixKind.TEXT }
+    val scope = if (spell.canContinue) " trong ${spell.checked}/${spell.total} đoạn đã soát" else ""
     Text(
-        "Tìm thấy ${fixes.size} lỗi ($letters lỗi chữ, ${fixes.size - letters} lỗi số). Bỏ chọn những gợi ý bạn không muốn sửa.",
+        "Tìm thấy ${fixes.size} lỗi$scope ($letters lỗi chữ, ${fixes.size - letters} lỗi số). " +
+            "Bỏ chọn những gợi ý bạn không muốn sửa.",
         style = MaterialTheme.typography.bodyMedium,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -134,8 +157,12 @@ private fun FixList(
             HorizontalDivider()
         }
     }
-    Button(onClick = viewModel::applyFixes, enabled = spell.selected.isNotEmpty()) {
-        Text("Áp dụng ${spell.selected.size} sửa đổi")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = viewModel::applyFixes, enabled = spell.selected.isNotEmpty()) {
+            Text("Áp dụng ${spell.selected.size} sửa đổi")
+        }
+        // Goes on with the rest; the suggestions above stay in the list.
+        if (spell.canContinue) OutlinedButton(onClick = { viewModel.startSpellCheck() }) { Text("Soát tiếp") }
     }
 }
 

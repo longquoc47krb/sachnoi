@@ -1,6 +1,7 @@
 package app.sachnoi.core.data.spellcheck
 
 import app.sachnoi.core.data.ai.AiActivity
+import app.sachnoi.core.data.ai.AiException
 import app.sachnoi.core.data.ai.OpenRouterClient
 import kotlinx.coroutines.ensureActive
 import org.json.JSONObject
@@ -29,16 +30,21 @@ data class SpellFix(
 )
 
 /**
- * What a check found. When Gemini failed part way, [fixes] holds what the parts before found and
- * [error] says why it stopped; [note] tells when a fallback model was used.
+ * What a check found. When the AI failed part way, [fixes] holds what was found up to there (also in
+ * earlier, interrupted runs), [checked] of [total] paragraphs are done and [error] says why it
+ * stopped; [retryAt] is when the AI can be used again, if known. [note] tells when a fallback
+ * model was used.
  */
 data class SpellCheckResult(
     val fixes: List<SpellFix>,
-    val checkedParts: Int,
-    val totalParts: Int,
+    val checked: Int,
+    val total: Int,
     val error: String? = null,
     val note: String? = null,
-)
+    val retryAt: Long? = null,
+) {
+    val complete: Boolean get() = checked >= total
+}
 
 /** Applies accepted suggestions to a chapter; pure, so it can be tested without the network. */
 object SpellFixes {
@@ -136,6 +142,9 @@ object SpellFixes {
  * Spelling and number check through OpenRouter (the reader's own key; the only features that send
  * book text off the phone are this and the dictionary's transliteration, and only when asked).
  * The model returns suggestions; nothing changes until the reader accepts them.
+ *
+ * Progress is saved after every part ([SpellCheckProgress]): when the AI stops (daily quota, rate
+ * limit, no network) the next check of the chapter goes on from there, keeping what was found.
  */
 @Singleton
 class SpellChecker
@@ -143,41 +152,98 @@ class SpellChecker
     constructor(
         private val ai: OpenRouterClient,
         private val activity: AiActivity,
+        private val progress: SpellCheckProgress,
     ) {
-        /** Checks [paragraphs] (one chapter, one paragraph each); [onProgress] gets 0..1. */
-        suspend fun check(
+        /** What an earlier check of this chapter got to, if it still fits [paragraphs]. */
+        fun saved(
+            bookId: String,
+            chapter: Int,
             paragraphs: List<String>,
+        ): SpellProgress? = progress.load(bookId, chapter, paragraphs)
+
+        /**
+         * Checks [paragraphs] (one chapter, one paragraph each), going on from saved progress unless
+         * [restart]; [onProgress] gets the share of the chapter checked (0..1).
+         * Throws [AiException] only when nothing at all could be checked.
+         */
+        suspend fun check(
+            bookId: String,
+            chapter: Int,
+            paragraphs: List<String>,
+            restart: Boolean = false,
             onProgress: (Float) -> Unit = {},
         ): SpellCheckResult =
             activity.track("AI đang soát chính tả chương này…") { shown ->
-                checkChunks(paragraphs) { p ->
+                if (restart) progress.clear(bookId, chapter)
+                checkFrom(bookId, chapter, paragraphs, if (restart) null else saved(bookId, chapter, paragraphs)) { p ->
                     shown(p)
                     onProgress(p)
                 }
             }
 
-        private suspend fun checkChunks(
+        /**
+         * After the reader applied suggestions: [paragraphs] is the corrected chapter. The checked part
+         * stays checked; the suggestions shown are done with.
+         */
+        fun applied(
+            bookId: String,
+            chapter: Int,
+            checked: Int,
             paragraphs: List<String>,
+        ) {
+            if (checked >= paragraphs.size) {
+                progress.clear(bookId, chapter)
+            } else {
+                progress.save(bookId, chapter, paragraphs, SpellProgress(checked, paragraphs.size, emptyList()))
+            }
+        }
+
+        private suspend fun checkFrom(
+            bookId: String,
+            chapter: Int,
+            paragraphs: List<String>,
+            from: SpellProgress?,
             onProgress: (Float) -> Unit,
         ): SpellCheckResult {
-            val chunks = SpellFixes.chunks(paragraphs, MAX_CHARS_PER_REQUEST)
-            val fixes = mutableListOf<SpellFix>()
+            val total = paragraphs.size
+            var checked = from?.checked ?: 0
+            val fixes = from?.fixes.orEmpty().toMutableList()
             var note: String? = null
-            chunks.forEachIndexed { n, range ->
+            if (total == 0) return SpellCheckResult(emptyList(), 0, 0)
+            onProgress(checked.toFloat() / total)
+            val chunks =
+                SpellFixes
+                    .chunks(paragraphs.subList(checked, total), MAX_CHARS_PER_REQUEST)
+                    .map { (it.first + checked)..(it.last + checked) }
+            for (range in chunks) {
                 coroutineContext.ensureActive()
                 val text = range.joinToString("\n") { "[$it] ${paragraphs[it]}" }
                 val answer =
                     try {
                         ai.completeJson(PROMPT, text) { used -> note = "Model đang bận nên đã dùng $used." }
-                    } catch (e: OpenRouterClient.AiException) {
-                        // Nothing found yet: plain error. Otherwise keep what the earlier parts found.
-                        if (n == 0) throw e
-                        return SpellCheckResult(SpellFixes.valid(paragraphs, fixes), n, chunks.size, e.message, note)
+                    } catch (e: AiException) {
+                        // Nothing checked or found yet: a plain error. Otherwise keep what was done.
+                        if (checked == 0 && fixes.isEmpty()) throw e
+                        return SpellCheckResult(
+                            SpellFixes.valid(paragraphs, fixes),
+                            checked,
+                            total,
+                            e.message,
+                            note,
+                            e.retryAt,
+                        )
                     }
                 fixes += parse(answer)
-                onProgress((n + 1f) / chunks.size)
+                checked = range.last + 1
+                progress.save(
+                    bookId,
+                    chapter,
+                    paragraphs,
+                    SpellProgress(checked, total, SpellFixes.valid(paragraphs, fixes)),
+                )
+                onProgress(checked.toFloat() / total)
             }
-            return SpellCheckResult(SpellFixes.valid(paragraphs, fixes), chunks.size, chunks.size, note = note)
+            return SpellCheckResult(SpellFixes.valid(paragraphs, fixes), checked, total, note = note)
         }
 
         private fun parse(answer: JSONObject): List<SpellFix> {

@@ -18,6 +18,7 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(project(":ocr"))
 
+    testImplementation(libs.org.json)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.kotlinx.coroutines.test)
