@@ -29,11 +29,14 @@ def code(text: str, title: str | None = None) -> None:
 md(r"""
 # Sách Nói — Train giọng đọc cá nhân (Piper, tiếng Việt)
 
-Notebook này **train tiếp (fine-tune)** giọng `vi_VN-vais1000-medium` của Piper bằng audio của bạn, rồi xuất file **.zip** để nhập vào app (*Giọng đọc → Thêm giọng từ file (.zip)*).
+Notebook này **train tiếp (fine-tune)** một giọng Piper tiếng Việt có sẵn bằng audio của bạn, rồi xuất file **.zip** để nhập vào app (*Giọng đọc → Thêm giọng từ file (.zip)*).
+
+Giọng xuất phát mặc định lấy từ [`quangdung/Piper_checkpoint`](https://huggingface.co/quangdung/Piper_checkpoint): các giọng Việt (VITS medium, 22 050 Hz) đã train tiếp từ VAIS-1000 tới epoch ~4 800, có giọng nam (Gia Hiếu, Quốc Khánh) lẫn nữ. Xuất phát từ giọng đã nói tiếng Việt tốt và **gần giọng bạn** (cùng giới, giọng đọc tương tự) thì cần ít epoch hơn nhiều so với từ VAIS-1000.
 
 **Cần có**
 - Audio **một người đọc**, phòng yên tĩnh, không nhạc nền: tối thiểu 30–60 phút, tốt hơn 2–3 giờ.
 - Google Drive còn trống ~3 GB (checkpoint, dữ liệu).
+- Tài khoản **Hugging Face** đã bấm *Agree and access repository* ở trang [quangdung/Piper_checkpoint](https://huggingface.co/quangdung/Piper_checkpoint) (repo yêu cầu đăng nhập), và một **token** đọc (huggingface.co → Settings → Access Tokens → *Read*). Trong Colab: biểu tượng 🔑 (Secrets) → thêm `HF_TOKEN` = token, bật *Notebook access*. Chọn giọng gốc VAIS-1000 ở ô 1 thì không cần.
 - **Chỉ dùng giọng của chính bạn, hoặc của người đã đồng ý bằng văn bản.**
 
 **Cách dùng**
@@ -44,7 +47,7 @@ Notebook này **train tiếp (fine-tune)** giọng `vi_VN-vais1000-medium` của
 4. Bước 6 (train) chạy nhiều giờ. Colab miễn phí sẽ ngắt sau vài giờ: **chạy lại từ bước 1, 2, rồi bước 6** — train tự tiếp tục từ checkpoint đã lưu trên Drive.
 5. Bước 7 tạo file `.zip` trong `SachNoi-voice/export/`. Tải về điện thoại và nhập vào app.
 
-Vì sao train tiếp từ VAIS-1000: giọng mới dùng **cùng bộ âm vị** (espeak `vi`, có số thanh điệu) mà app đọc được, và cần ít dữ liệu hơn nhiều so với train từ đầu.
+Vì sao train tiếp từ giọng có sẵn: giọng mới dùng **cùng bộ âm vị** (espeak `vi`, có số thanh điệu) mà app đọc được, và cần ít dữ liệu, ít giờ GPU hơn nhiều so với train từ đầu. Các giọng của `quangdung/Piper_checkpoint` đều train tiếp từ VAIS-1000 nên giữ nguyên bộ âm vị này (ô 5 kiểm tra lại trước khi train).
 """)
 
 code(r"""
@@ -52,8 +55,11 @@ code(r"""
 VOICE_NAME = "giong-cua-toi"  #@param {type:"string"}
 #@markdown Thư mục làm việc trong Google Drive:
 DRIVE_DIR = "/content/drive/MyDrive/SachNoi-voice"  #@param {type:"string"}
-#@markdown Số epoch tối đa. Train tiếp từ VAIS-1000 nên thường nghe được sau 200–500 epoch (nghe thử ở ô 7–8 rồi quyết định dừng):
-MAX_EPOCHS = 1000  #@param {type:"integer"}
+#@markdown Giọng xuất phát (nghe mẫu ở trang Hugging Face, chọn giọng **gần giọng bạn nhất**: cùng giới, cách đọc tương tự).
+#@markdown Chỉ có tác dụng ở lần train đầu; đã có checkpoint trong `training/` thì train tiếp từ đó.
+GIONG_GOC = "Gia Hiếu (nam)"  #@param ["Gia Hiếu (nam)", "Quốc Khánh (nam)", "Quỳnh Trang", "Tường Vy", "Yến Nhi", "Lọ Lem", "Mai Linh", "Bảo Hân", "Đa giọng gốc (epoch 4769)", "VAIS-1000 (không cần token)"]
+#@markdown Số epoch tối đa. Xuất phát từ giọng đã train kỹ nên thường nghe được sau 50–200 epoch (nghe thử ở ô 7–8 rồi quyết định dừng):
+MAX_EPOCHS = 300  #@param {type:"integer"}
 #@markdown Batch size: 16 cho T4 (16 GB); 32 nếu GPU từ 24 GB.
 BATCH_SIZE = 16  #@param {type:"integer"}
 #@markdown Model Whisper để chép lời tự động (large-v3 chính xác nhất cho tiếng Việt):
@@ -61,7 +67,7 @@ WHISPER_MODEL = "large-v3"  #@param ["large-v3", "large-v3-turbo", "medium", "sm
 #@markdown Audio có nhạc nền / tiếng ồn: tách lấy riêng giọng nói trước khi chép lời (Demucs, bước 3b):
 TACH_NHAC_NEN = False  #@param {type:"boolean"}
 
-import os, re
+import os, re, unicodedata
 VOICE_NAME = re.sub(r"[^a-z0-9-]+", "-", VOICE_NAME.lower()).strip("-") or "giong-cua-toi"
 RAW_DIR = f"{DRIVE_DIR}/raw"
 VOCALS_DIR = f"{DRIVE_DIR}/raw-vocals"          # voice separated from music (step 3b)
@@ -73,12 +79,28 @@ CACHE_DIR = "/content/piper-cache"            # phonemes, trimmed audio (rebuilt
 RUN_DIR = f"{DRIVE_DIR}/training"             # checkpoints survive disconnects
 CONFIG_PATH = f"{RUN_DIR}/config.json"
 BASE_DIR = f"{DRIVE_DIR}/base"
-BASE_CKPT = f"{BASE_DIR}/vais1000-medium.ckpt"
-BASE_CONFIG = f"{BASE_DIR}/vais1000-config.json"
+# Starting checkpoints: file in quangdung/Piper_checkpoint (None: VAIS-1000 from rhasspy, no token).
+BASE_FILES = {
+    "Gia Hiếu (nam)": "Gia Hiếu/giahieu-epoch=0019.ckpt",
+    "Quốc Khánh (nam)": "Quốc Khánh/quockhanh-epoch=0019.ckpt",
+    "Quỳnh Trang": "Quỳnh Trang/quynhtrang-epoch=0019.ckpt",
+    "Tường Vy": "Tường Vy/tuongvy-epoch=0019.ckpt",
+    "Yến Nhi": "Yến Nhi/yennhi-epoch=0019.ckpt",
+    "Lọ Lem": "Lọ Lem/lolem-epoch=0019.ckpt",
+    "Mai Linh": "Mai Linh/mailinh-epoch=0019.ckpt",
+    "Bảo Hân": "Bảo Hân/baohan-epoch=0019.ckpt",
+    "Đa giọng gốc (epoch 4769)": "epoch%3D4769-step%3D919580.ckpt",
+    "VAIS-1000 (không cần token)": None,
+}
+BASE_REPO = "quangdung/Piper_checkpoint"
+BASE_FILE = BASE_FILES[GIONG_GOC]
+BASE_SLUG = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFD", GIONG_GOC.lower().replace("đ", "d")).encode("ascii", "ignore").decode()).strip("-")
+BASE_CKPT = f"{BASE_DIR}/{BASE_SLUG}.ckpt" if BASE_FILE else f"{BASE_DIR}/vais1000-medium.ckpt"
+BASE_CONFIG = f"{BASE_DIR}/quangdung-config.json" if BASE_FILE else f"{BASE_DIR}/vais1000-config.json"
 EXPORT_DIR = f"{DRIVE_DIR}/export"
 SAMPLE_RATE = 22050
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
-print("Giọng:", VOICE_NAME)
+print("Giọng:", VOICE_NAME, "· xuất phát từ:", GIONG_GOC)
 """, title="1")
 
 code(r"""
@@ -143,7 +165,7 @@ steps = [
     ("Piper train (pip)", lambda: sh("python3 -m pip install -q -e '.[train]'", cwd=PIPER_DIR)),
     ("monotonic_align", lambda: sh("bash ./build_monotonic_align.sh", cwd=PIPER_DIR)),
     ("espeakbridge dựng sẵn", prebuilt_espeakbridge),
-    ("Whisper, sherpa-onnx…", lambda: sh("python3 -m pip install -q soundfile librosa onnx sherpa-onnx transformers accelerate" + (" demucs" if TACH_NHAC_NEN else ""))),
+    ("Whisper, sherpa-onnx…", lambda: sh("python3 -m pip install -q soundfile librosa onnx sherpa-onnx transformers accelerate huggingface_hub" + (" demucs" if TACH_NHAC_NEN else ""))),
 ]
 with tqdm(total=len(steps), desc="Cài đặt", unit="bước") as bar:
     for name, run in steps:
@@ -449,10 +471,12 @@ else:
 """, title="4")
 
 code(r"""
-#@title 5. Tải checkpoint gốc VAIS-1000 (849 MB, lưu trên Drive) { display-mode: "form" }
-import urllib.request
+#@title 5. Tải checkpoint giọng xuất phát (lưu trên Drive, chỉ tải một lần) { display-mode: "form" }
+#@markdown Giọng chọn ở ô 1. Repo `quangdung/Piper_checkpoint` cần token Hugging Face (Secrets → `HF_TOKEN`)
+#@markdown và đã bấm *Agree and access repository* trên trang repo. Kiểm tra bộ âm vị ngay sau khi tải, trước khi tốn giờ train.
+import json, shutil, urllib.request
 from tqdm.auto import tqdm
-BASE_URL = "https://huggingface.co/datasets/rhasspy/piper-checkpoints/resolve/main/vi/vi_VN/vais1000/medium"
+VAIS_URL = "https://huggingface.co/datasets/rhasspy/piper-checkpoints/resolve/main/vi/vi_VN/vais1000/medium"
 
 def download(url, target, label):
     if os.path.isfile(target):
@@ -469,15 +493,65 @@ def download(url, target, label):
                 bar.update(len(block))
     os.replace(part, target)
 
-download(f"{BASE_URL}/epoch%3D1499-step%3D90000.ckpt", BASE_CKPT, "Checkpoint VAIS-1000")
-download(f"{BASE_URL}/config.json", BASE_CONFIG, "Cấu hình")
-print("✓ Checkpoint:", BASE_CKPT, f"({os.path.getsize(BASE_CKPT) / 1e6:.0f} MB)")
+def hf_token():
+    try:
+        from google.colab import userdata
+        token = userdata.get("HF_TOKEN")
+        if token:
+            return token
+    except Exception:
+        pass
+    from getpass import getpass
+    return getpass("Token Hugging Face (Read), hoặc thêm HF_TOKEN vào Secrets để khỏi nhập lại: ").strip()
+
+def hf_download(filename, target):
+    if os.path.isfile(target):
+        return
+    from huggingface_hub import hf_hub_download
+    from huggingface_hub.utils import GatedRepoError, HfHubHTTPError
+    try:
+        local = hf_hub_download(BASE_REPO, filename, token=TOKEN, cache_dir="/content/hf-cache")
+    except GatedRepoError:
+        raise SystemExit(
+            f"✗ Chưa có quyền tải {BASE_REPO}: đăng nhập Hugging Face, mở https://huggingface.co/{BASE_REPO} "
+            "và bấm 'Agree and access repository', rồi chạy lại ô này (token phải của đúng tài khoản đó)."
+        )
+    except HfHubHTTPError as e:
+        raise SystemExit(f"✗ Tải {filename} không được: {e}")
+    shutil.copy(local, target + ".part")  # local disk → Drive, then rename: no half file on Drive
+    os.replace(target + ".part", target)
+
+if BASE_FILE is None:
+    download(f"{VAIS_URL}/epoch%3D1499-step%3D90000.ckpt", BASE_CKPT, "Checkpoint VAIS-1000")
+    download(f"{VAIS_URL}/config.json", BASE_CONFIG, "Cấu hình")
+else:
+    TOKEN = hf_token()
+    if not TOKEN:
+        raise SystemExit("✗ Cần token Hugging Face để tải giọng này (hoặc chọn 'VAIS-1000 (không cần token)' ở ô 1).")
+    with tqdm(total=2, desc=f"Tải {GIONG_GOC}", unit="file") as bar:
+        hf_download("config.json", BASE_CONFIG)
+        bar.update(1)
+        hf_download(BASE_FILE, BASE_CKPT)
+        bar.update(1)
+
+# The app reads only voices whose phonemes carry the tone digits (espeak "vi"): check before training.
+base_config = json.load(open(BASE_CONFIG, encoding="utf-8"))
+id_map = base_config.get("phoneme_id_map", {})
+missing = [d for d in "2456" if d not in id_map]
+voice = (base_config.get("espeak") or {}).get("voice")
+rate = (base_config.get("audio") or {}).get("sample_rate")
+if missing or voice != "vi" or rate != SAMPLE_RATE:
+    raise SystemExit(
+        f"✗ Giọng xuất phát không hợp với app (espeak {voice!r}, {rate} Hz, thiếu thanh điệu {missing}). "
+        "Chọn giọng khác ở ô 1."
+    )
+print(f"✓ {GIONG_GOC}: {BASE_CKPT} ({os.path.getsize(BASE_CKPT) / 1e6:.0f} MB), espeak 'vi', {rate} Hz, có số thanh điệu")
 """, title="5")
 
 code(r"""
 #@title 6. Train (chạy lại ô này sau khi Colab ngắt: tự train tiếp) { display-mode: "form" }
 #@markdown Thanh trên: số epoch (kèm giây/epoch và thời gian còn lại); thanh dưới: các bước của epoch đang chạy.
-#@markdown **Nghe thử giữa chừng:** từ khoảng epoch 200, bấm ■ (dừng) → chạy ô 7 và 8 → chạy lại ô này để train tiếp
+#@markdown **Nghe thử giữa chừng:** từ khoảng epoch 50, bấm ■ (dừng) → chạy ô 7 và 8 → chạy lại ô này để train tiếp
 #@markdown (chỉ mất phần dở của epoch đang chạy). Giọng ổn thì dừng hẳn, không cần chờ hết MAX_EPOCHS.
 import glob, math, re, subprocess, sys, time
 from tqdm.auto import tqdm
@@ -500,9 +574,11 @@ if lasts:
     cmd += ["--ckpt_path", lasts[-1]]
     print("Train tiếp từ", lasts[-1])
 else:
-    # First session: start from VAIS-1000's weights (same phoneme set as the app), epochs from 0.
+    # First session: start from the chosen voice's weights (same phoneme set as the app), epochs from 0.
+    if not os.path.isfile(BASE_CKPT):
+        raise SystemExit("✗ Chưa có checkpoint giọng xuất phát: chạy ô 5 trước.")
     cmd += ["--model.warmstart_ckpt", BASE_CKPT]
-    print("Bắt đầu từ giọng VAIS-1000")
+    print("Bắt đầu từ giọng", GIONG_GOC)
 utterances = sum(1 for line in open(CSV_PATH, encoding="utf-8") if line.strip())
 steps_per_epoch = math.ceil(utterances / BATCH_SIZE)
 print(f"{utterances} câu, batch {BATCH_SIZE} → {steps_per_epoch} bước mỗi epoch, tối đa {MAX_EPOCHS} epoch")
@@ -622,14 +698,14 @@ def add_metadata():
     onnx.save(model, onnx_path)
 
 def check_phonemes():
-    # Same check the app makes: tone digits must be phoneme symbols, and ids should match VAIS-1000.
+    # Same check the app makes: tone digits must be phoneme symbols, and ids should match the starting voice.
     missing = [d for d in "2456" if d not in id_map]
     if missing:
         raise SystemExit(f"✗ Bộ âm vị thiếu thanh điệu {missing}: app sẽ không nhận giọng này.")
     base_map = json.load(open(BASE_CONFIG, encoding="utf-8"))["phoneme_id_map"]
     differ = [s for s in base_map if id_map.get(s) != base_map[s]]
     if differ:
-        tqdm.write(f"⚠ {len(differ)} ký hiệu âm vị có id khác VAIS-1000 (ví dụ {differ[:5]}). App vẫn dùng tokens.txt của giọng này.")
+        tqdm.write(f"⚠ {len(differ)} ký hiệu âm vị có id khác giọng xuất phát (ví dụ {differ[:5]}). App vẫn dùng tokens.txt của giọng này.")
 
 def make_zip():
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
