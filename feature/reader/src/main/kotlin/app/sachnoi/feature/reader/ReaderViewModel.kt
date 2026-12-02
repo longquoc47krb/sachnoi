@@ -24,6 +24,8 @@ import app.sachnoi.core.data.ai.OpenRouterClient
 import app.sachnoi.core.data.ai.TranslationPlan
 import app.sachnoi.core.data.ocr.Ocr
 import app.sachnoi.core.data.ocr.OcrStatus
+import app.sachnoi.core.data.search.BookSearcher
+import app.sachnoi.core.data.search.SearchHit
 import app.sachnoi.core.data.spellcheck.SpellChecker
 import app.sachnoi.core.data.spellcheck.SpellFix
 import app.sachnoi.core.data.spellcheck.SpellFixes
@@ -60,6 +62,19 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+
+/** Search inside the book (see [ReaderViewModel.search]). */
+data class BookSearchState(
+    val query: String = "",
+    val matchAccents: Boolean = false,
+    val running: Boolean = false,
+    val progress: Float = 0f,
+    val hits: List<SearchHit> = emptyList(),
+    /** A search finished (or was stopped) for [query]; before that an empty list means "not searched". */
+    val searched: Boolean = false,
+    /** Stopped at the limit: more matches exist. */
+    val capped: Boolean = false,
+)
 
 /** Translation of a chapter's foreign paragraphs into Vietnamese (see [ReaderViewModel.translateChapter]). */
 data class TranslateState(
@@ -170,6 +185,7 @@ class ReaderViewModel
         private val audioCache: AudioCache,
         private val spellChecker: SpellChecker,
         private val translator: ChapterTranslator,
+        private val searcher: BookSearcher,
         private val ai: OpenRouterClient,
         aiActivity: AiActivity,
         private val foreignScanner: BookForeignScanner,
@@ -315,6 +331,54 @@ class ReaderViewModel
 
         /** AI work running now (spelling check, transliteration), for the progress bar. */
         val aiTask: StateFlow<AiTask?> = aiActivity.current
+
+        private val _searchState = MutableStateFlow(BookSearchState())
+        val searchState: StateFlow<BookSearchState> = _searchState.asStateFlow()
+        private var searchJob: Job? = null
+
+        /** Looks for [query] in every chapter; matches appear as chapters are done. */
+        fun search(
+            query: String,
+            matchAccents: Boolean,
+        ) {
+            searchJob?.cancel()
+            val q = query.trim()
+            if (q.isEmpty()) {
+                _searchState.value = BookSearchState(query = query, matchAccents = matchAccents)
+                return
+            }
+            _searchState.value = BookSearchState(query = query, matchAccents = matchAccents, running = true)
+            searchJob =
+                viewModelScope.launch {
+                    try {
+                        searcher.search(
+                            bookId,
+                            chapterCount,
+                            q,
+                            matchAccents,
+                            onProgress = { p -> _searchState.update { it.copy(progress = p) } },
+                        ) { found -> _searchState.update { it.copy(hits = it.hits + found) } }
+                        _searchState.update {
+                            it.copy(running = false, searched = true, capped = it.hits.size >= BookSearcher.MAX_HITS)
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        _searchState.update { it.copy(running = false, searched = true) }
+                        throw e
+                    }
+                }
+        }
+
+        fun stopSearch() {
+            searchJob?.cancel()
+        }
+
+        /** Shows the chapter of [hit] at its sentence and reads from there. */
+        fun playHit(hit: SearchHit) {
+            viewModelScope.launch {
+                loadChapter(hit.chapter, highlight = hit.sentence).join()
+                playFrom(hit.sentence)
+            }
+        }
 
         private val _translate = MutableStateFlow(TranslateState())
         val translate: StateFlow<TranslateState> = _translate.asStateFlow()

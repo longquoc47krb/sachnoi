@@ -111,6 +111,7 @@ fun ImportScreen(
                 }
             }
             state.importResults.forEach { ResultRow(it, onOpenBook) }
+            ScanSection(onOpenBook)
             InfoBox()
         }
     }
@@ -150,7 +151,7 @@ private fun DropTarget(
 }
 
 @Composable
-private fun ResultRow(
+internal fun ResultRow(
     result: ImportResult,
     onOpenBook: (String) -> Unit,
 ) {

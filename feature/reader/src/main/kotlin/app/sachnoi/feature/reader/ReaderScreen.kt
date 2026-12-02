@@ -133,6 +133,7 @@ import app.sachnoi.feature.reader.quote.QuoteDraft
 import app.sachnoi.feature.reader.quote.QuoteEditor
 import app.sachnoi.feature.reader.quote.QuoteSource
 import app.sachnoi.feature.reader.quote.newQuoteDraft
+import app.sachnoi.feature.reader.search.BookSearchSheet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -288,6 +289,10 @@ fun ReaderScreen(
                                 },
                             ) {
                                 if (!textTools) {
+                                    DropdownMenuItem(text = { Text("Tìm trong sách") }, onClick = {
+                                        menu = false
+                                        sheet = Sheet.SEARCH
+                                    })
                                     DropdownMenuItem(text = { Text("Từ điển") }, onClick = {
                                         menu = false
                                         onOpenDictionary(viewModel.bookId)
@@ -506,6 +511,24 @@ fun ReaderScreen(
                     onOpenAiSettings()
                 })
             }
+        Sheet.SEARCH ->
+            ModalBottomSheet(onDismissRequest = {
+                viewModel.stopSearch()
+                sheet = Sheet.NONE
+            }) {
+                val found by viewModel.searchState.collectAsStateWithLifecycle()
+                BookSearchSheet(
+                    state = found,
+                    chapterTitles = state.chapterTitles,
+                    onSearch = viewModel::search,
+                    onStop = viewModel::stopSearch,
+                    onOpen = { hit ->
+                        viewModel.stopSearch()
+                        sheet = Sheet.NONE
+                        viewModel.playHit(hit)
+                    },
+                )
+            }
         Sheet.BILINGUAL ->
             ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
                 val translate by viewModel.translate.collectAsStateWithLifecycle()
@@ -548,7 +571,20 @@ fun ReaderScreen(
 private const val FOLLOW_MARGIN_DP = 48
 private const val FOLLOW_BOTTOM_FRACTION = 0.75f
 
-private enum class Sheet { NONE, DISPLAY, CHAPTERS, SLEEP, PRERENDER, OCR, SPELL, BILINGUAL, MUSIC, HEADINGS, EXPORT }
+private enum class Sheet {
+    NONE,
+    SEARCH,
+    DISPLAY,
+    CHAPTERS,
+    SLEEP,
+    PRERENDER,
+    OCR,
+    SPELL,
+    BILINGUAL,
+    MUSIC,
+    HEADINGS,
+    EXPORT,
+}
 
 /** Scanned PDF: offer OCR, then show its progress until the pages are recognised. */
 @androidx.annotation.OptIn(UnstableApi::class)
