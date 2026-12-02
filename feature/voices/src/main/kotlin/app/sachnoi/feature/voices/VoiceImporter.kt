@@ -7,6 +7,8 @@ import app.sachnoi.feature.player.Engines
 import app.sachnoi.tts.api.Voice
 import app.sachnoi.tts.onnx.SherpaPiperEngine
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.Normalizer
@@ -25,11 +27,25 @@ class VoiceImporter(
         message: String,
     ) : Exception(message)
 
-    /** Returns the new voice id ("piper:<dir>"). */
-    suspend fun import(uri: Uri): String =
-        withContext(Dispatchers.IO) {
+    /**
+     * Returns the new voice id ("piper:<dir>"). [nameHint] is the file name when [uri] is a plain
+     * file (no display name to ask for). One import at a time: they share a staging folder.
+     */
+    suspend fun import(
+        uri: Uri,
+        nameHint: String? = null,
+    ): String =
+        lock.withLock {
+            withContext(Dispatchers.IO) { install(uri, nameHint) }
+        }
+
+    private suspend fun install(
+        uri: Uri,
+        nameHint: String?,
+    ): String =
+        run {
             val voicesDir = Engines.voicesDir(context)
-            val name = displayName(uri)?.substringBeforeLast('.') ?: "giong-rieng"
+            val name = (nameHint ?: displayName(uri))?.substringBeforeLast('.') ?: "giong-rieng"
             val dirName = uniqueDir(voicesDir, "user-" + slug(name))
             val staging = File(voicesDir, ".import")
             staging.deleteRecursively()
@@ -204,6 +220,7 @@ class VoiceImporter(
     }
 
     companion object {
+        private val lock = Mutex()
         const val COMPLETE_MARKER = ".complete"
         private const val BUFFER = 64 * 1024
         private const val MAX_KEY = 32

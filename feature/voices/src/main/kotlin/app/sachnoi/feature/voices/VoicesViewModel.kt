@@ -79,14 +79,29 @@ class VoicesViewModel
         private val settings: PlaybackSettingsRepository,
         private val voiceLabels: VoiceLabels,
         private val ui: UiSettings,
+        private val folderScanner: VoiceFolderScanner,
     ) : ViewModel() {
         private val local = MutableStateFlow(VoicesUiState(device = repository.device))
         private var preview: Job? = null
 
         private val importer = VoiceImporter(context)
 
+        val folderScan: StateFlow<VoiceScanState> = folderScanner.state
+        val folderAuto: StateFlow<Boolean> = folderScanner.auto
+
         init {
             refreshUserVoices()
+            // Voices added by the scan of Download show up in the list as soon as they are installed.
+            viewModelScope.launch { folderScanner.changed.collect { refreshUserVoices() } }
+        }
+
+        fun refreshFolderAccess() = folderScanner.refreshAccess()
+
+        fun setFolderAuto(on: Boolean) = folderScanner.setAuto(on)
+
+        /** "Quét ngay": finds the voice zips in Download and installs those not installed yet. */
+        fun scanFolder() {
+            viewModelScope.launch { folderScanner.scanAndInstall() }
         }
 
         private fun refreshUserVoices() {

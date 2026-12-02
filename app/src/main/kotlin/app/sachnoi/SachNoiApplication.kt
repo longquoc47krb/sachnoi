@@ -5,14 +5,18 @@ import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import app.sachnoi.core.common.ApplicationScope
 import app.sachnoi.core.data.LibraryScanner
+import app.sachnoi.feature.voices.VoiceFolderScanner
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltAndroidApp
 class SachNoiApplication : Application() {
     @Inject lateinit var scanner: LibraryScanner
+
+    @Inject lateinit var voiceScanner: VoiceFolderScanner
 
     @Inject
     @ApplicationScope
@@ -27,5 +31,14 @@ class SachNoiApplication : Application() {
         super.onCreate()
         // "Tự quét khi mở app": adds new book files from the scanned folder (does nothing when off).
         appScope.launch { runCatching { scanner.autoScan() } }
+        // Voice zips put in Download are installed too, after the app has settled (it loads each voice once).
+        appScope.launch {
+            delay(VOICE_SCAN_DELAY_MS)
+            runCatching { voiceScanner.autoScan() }
+        }
+    }
+
+    private companion object {
+        const val VOICE_SCAN_DELAY_MS = 8_000L
     }
 }

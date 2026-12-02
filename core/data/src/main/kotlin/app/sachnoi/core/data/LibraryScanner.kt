@@ -1,11 +1,7 @@
 package app.sachnoi.core.data
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
 import android.provider.DocumentsContract
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -97,14 +93,7 @@ class LibraryScanner
         }
 
         /** Whether the scanned folder can be read now. */
-        fun hasAccess(): Boolean =
-            when {
-                _settings.value.treeUri != null -> true
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> Environment.isExternalStorageManager()
-                else ->
-                    context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
-                        PackageManager.PERMISSION_GRANTED
-            }
+        fun hasAccess(): Boolean = _settings.value.treeUri != null || StorageAccess.hasDownloadsAccess(context)
 
         /** Book files under the scanned folder, newest first; [onFound] counts them while scanning. */
         suspend fun scan(onFound: (Int) -> Unit = {}): List<FoundBook> =
@@ -112,7 +101,13 @@ class LibraryScanner
                 val seen = prefs.getStringSet(SEEN, emptySet()).orEmpty()
                 val raw = mutableListOf<Raw>()
                 val tree = _settings.value.treeUri
-                if (tree != null) walkTree(Uri.parse(tree), raw, onFound) else walkFiles(downloads(), raw, onFound)
+                if (tree !=
+                    null
+                ) {
+                    walkTree(Uri.parse(tree), raw, onFound)
+                } else {
+                    walkFiles(StorageAccess.downloads(), raw, onFound)
+                }
                 raw
                     .sortedByDescending { it.modified }
                     .map { FoundBook(it.key, it.name, it.size, it.folder, it.uri, isNew = it.key !in seen) }
@@ -154,9 +149,6 @@ class LibraryScanner
             val folder: String,
             val uri: Uri,
         )
-
-        @Suppress("DEPRECATION")
-        private fun downloads(): File = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
 
         private suspend fun walkFiles(
             root: File,

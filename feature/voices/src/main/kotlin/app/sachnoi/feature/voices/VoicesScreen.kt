@@ -1,5 +1,10 @@
 package app.sachnoi.feature.voices
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -20,18 +25,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.voices.DeviceProfile
@@ -71,6 +82,7 @@ fun VoicesScreen(
         UserVoices(state, viewModel, onEdit = { editing = it }, onImport = {
             pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
         })
+        DownloadFolderVoices(viewModel)
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         TextButton(onClick = onOpenLab) { Text("Công cụ đo hiệu năng giọng (thử nghiệm)") }
     }
@@ -409,3 +421,75 @@ private fun Requirement(
 }
 
 private fun mb(bytes: Long) = "%.0f MB".format(bytes / 1_048_576.0)
+
+/** Tự tìm giọng trong Download: zip giọng đọc đặt vào thư mục Download được thêm tự động. */
+@Composable
+private fun DownloadFolderVoices(viewModel: VoicesViewModel) {
+    val context = LocalContext.current
+    val scan by viewModel.folderScan.collectAsStateWithLifecycle()
+    val auto by viewModel.folderAuto.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer =
+            LifecycleEventObserver { _, e ->
+                if (e ==
+                    Lifecycle.Event.ON_RESUME
+                ) {
+                    viewModel.refreshFolderAccess()
+                }
+            }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val storagePermission =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { viewModel.refreshFolderAccess() }
+    OutlinedCard(Modifier.fillMaxWidth(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Giọng trong thư mục Download", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Chép file zip giọng đọc (có file .onnx và tokens.txt) vào Download, app tự tìm và thêm giọng. " +
+                    "Giọng đã xoá khỏi app không bị thêm lại khi tự quét.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!scan.hasAccess) {
+                Text(
+                    "Cần cho phép app đọc file trong Download.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Button(onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:${context.packageName}"),
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    } else {
+                        storagePermission.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+                    }
+                }) { Text("Cho phép truy cập file") }
+            } else if (scan.running) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text(scan.progress.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Button(onClick = viewModel::scanFolder) { Text("Quét và thêm giọng ngay") }
+            }
+            scan.summary?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            scan.found?.takeIf { it.isNotEmpty() && !scan.running }?.let { found ->
+                Text(
+                    "Thấy ${found.size} file giọng: ${found.count { it.installed }} đã cài.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tự quét khi mở app", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Switch(checked = auto, onCheckedChange = viewModel::setFolderAuto)
+            }
+        }
+    }
+}
