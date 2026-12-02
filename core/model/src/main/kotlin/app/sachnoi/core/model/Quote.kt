@@ -22,8 +22,12 @@ enum class QuoteFont(
     val label: String,
 ) {
     SERIF("Serif"),
+    PLAYFAIR("Playfair Display"),
+    LORA("Lora"),
     SANS("Sans-serif"),
     BE_VIETNAM("Be Vietnam Pro"),
+    DANCING("Dancing Script"),
+    PACIFICO("Pacifico"),
     MONO("Monospace"),
 }
 

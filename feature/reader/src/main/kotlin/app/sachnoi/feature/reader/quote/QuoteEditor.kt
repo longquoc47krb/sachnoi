@@ -311,7 +311,7 @@ private fun TextTab(
             FilterChip(
                 selected = font == f,
                 onClick = { onChange(style.copy(fontFamily = f)) },
-                label = { Text(f.label) },
+                label = { Text(f.label, fontFamily = f.family()) },
             )
         }
     }

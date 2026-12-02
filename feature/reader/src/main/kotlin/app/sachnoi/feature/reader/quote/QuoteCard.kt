@@ -33,6 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.sachnoi.core.designsystem.BeVietnamPro
+import app.sachnoi.core.designsystem.DancingScript
+import app.sachnoi.core.designsystem.LoraSerif
+import app.sachnoi.core.designsystem.Pacifico
+import app.sachnoi.core.designsystem.PlayfairDisplay
 import app.sachnoi.core.model.QuoteAlign
 import app.sachnoi.core.model.QuoteFont
 import app.sachnoi.core.model.QuoteStyle
@@ -48,6 +52,10 @@ data class QuoteSource(
 fun QuoteFont.family(): FontFamily =
     when (this) {
         QuoteFont.SERIF -> FontFamily.Serif
+        QuoteFont.PLAYFAIR -> PlayfairDisplay
+        QuoteFont.LORA -> LoraSerif
+        QuoteFont.DANCING -> DancingScript
+        QuoteFont.PACIFICO -> Pacifico
         QuoteFont.SANS -> FontFamily.SansSerif
         QuoteFont.BE_VIETNAM -> BeVietnamPro
         QuoteFont.MONO -> FontFamily.Monospace

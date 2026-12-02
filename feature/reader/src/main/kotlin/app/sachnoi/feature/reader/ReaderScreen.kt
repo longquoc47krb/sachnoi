@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -506,7 +508,18 @@ fun ReaderScreen(
             }
         Sheet.BILINGUAL ->
             ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
-                BilingualOptions(state) {
+                val translate by viewModel.translate.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { viewModel.openTranslate() }
+                BilingualOptions(
+                    state,
+                    translate,
+                    onTranslate = viewModel::translateChapter,
+                    onCancelTranslate = viewModel::cancelTranslate,
+                    onOpenAiSettings = {
+                        sheet = Sheet.NONE
+                        onOpenAiSettings()
+                    },
+                ) {
                     viewModel.setBilingual(it)
                     sheet = Sheet.NONE
                 }
@@ -980,9 +993,16 @@ private fun Ornament(color: Color) {
 @Composable
 private fun BilingualOptions(
     state: ReaderUiState,
+    translate: TranslateState,
+    onTranslate: () -> Unit,
+    onCancelTranslate: () -> Unit,
+    onOpenAiSettings: () -> Unit,
     onSelect: (BilingualMode) -> Unit,
 ) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         Text("Sách song ngữ", style = MaterialTheme.typography.titleMedium)
         Text(
             if (state.bilingualDetected) {
@@ -1004,6 +1024,38 @@ private fun BilingualOptions(
                     Text(mode.description, style = MaterialTheme.typography.bodySmall)
                 }
             }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Text("Dịch sang tiếng Việt (AI)", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Dịch các đoạn tiếng nước ngoài của chương này bằng AI (OpenRouter, model miễn phí). " +
+                "Bản dịch được đặt ngay dưới đoạn gốc; chữ gốc không mất. Nội dung chương được gửi lên dịch vụ AI.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (!translate.configured) {
+            Text(
+                "Cần nhập khoá API OpenRouter trước.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            OutlinedButton(onClick = onOpenAiSettings) { Text("Mở cài đặt AI") }
+        } else if (translate.running) {
+            LinearProgressIndicator(
+                progress = { translate.progress },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedButton(onClick = onCancelTranslate) { Text("Dừng dịch") }
+        } else {
+            Button(onClick = onTranslate, enabled = !state.loading && state.sentences.isNotEmpty()) {
+                Text("Dịch chương này sang tiếng Việt")
+            }
+        }
+        translate.message?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (translate.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }

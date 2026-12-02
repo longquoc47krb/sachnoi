@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 
 /** Light, dark, or following the phone. */
@@ -104,6 +105,19 @@ val BeVietnamPro =
         Font(R.font.be_vietnam_pro_semibold, FontWeight.SemiBold),
         Font(R.font.be_vietnam_pro_semibold, FontWeight.Bold),
         Font(R.font.be_vietnam_pro_extrabold, FontWeight.ExtraBold),
+    )
+
+/** Fonts for quote cards (Vietnamese-complete, SIL Open Font License): two serifs, two script faces. */
+val PlayfairDisplay = variableFont(R.font.playfair_display)
+val LoraSerif = variableFont(R.font.lora)
+val DancingScript = variableFont(R.font.dancing_script)
+val Pacifico = FontFamily(Font(R.font.pacifico, FontWeight.Normal))
+
+private fun variableFont(res: Int) =
+    FontFamily(
+        Font(res, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+        Font(res, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+        Font(res, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
     )
 
 /** Book text: the phone's serif (Noto Serif on Android), so nothing extra ships with the app. */

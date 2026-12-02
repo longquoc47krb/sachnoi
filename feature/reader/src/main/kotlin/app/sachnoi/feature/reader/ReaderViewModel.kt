@@ -19,7 +19,9 @@ import app.sachnoi.core.data.SentenceRepository
 import app.sachnoi.core.data.ai.AiActivity
 import app.sachnoi.core.data.ai.AiErrors
 import app.sachnoi.core.data.ai.AiTask
+import app.sachnoi.core.data.ai.ChapterTranslator
 import app.sachnoi.core.data.ai.OpenRouterClient
+import app.sachnoi.core.data.ai.TranslationPlan
 import app.sachnoi.core.data.ocr.Ocr
 import app.sachnoi.core.data.ocr.OcrStatus
 import app.sachnoi.core.data.spellcheck.SpellChecker
@@ -58,6 +60,16 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+
+/** Translation of a chapter's foreign paragraphs into Vietnamese (see [ReaderViewModel.translateChapter]). */
+data class TranslateState(
+    val running: Boolean = false,
+    val progress: Float = 0f,
+    val configured: Boolean = false,
+    /** Outcome or reason for stopping, shown under the button. */
+    val message: String? = null,
+    val isError: Boolean = false,
+)
 
 /** AI (OpenRouter) spelling check of the current chapter (see [ReaderViewModel.startSpellCheck]). */
 data class SpellCheckState(
@@ -157,6 +169,7 @@ class ReaderViewModel
         private val readerSettings: ReaderSettingsRepository,
         private val audioCache: AudioCache,
         private val spellChecker: SpellChecker,
+        private val translator: ChapterTranslator,
         private val ai: OpenRouterClient,
         aiActivity: AiActivity,
         private val foreignScanner: BookForeignScanner,
@@ -302,6 +315,79 @@ class ReaderViewModel
 
         /** AI work running now (spelling check, transliteration), for the progress bar. */
         val aiTask: StateFlow<AiTask?> = aiActivity.current
+
+        private val _translate = MutableStateFlow(TranslateState())
+        val translate: StateFlow<TranslateState> = _translate.asStateFlow()
+        private var translateJob: Job? = null
+
+        /** Opens the bilingual sheet: whether a key is set, and clears the last message. */
+        fun openTranslate() {
+            if (!_translate.value.running) _translate.value = TranslateState(configured = ai.settings.value.configured)
+        }
+
+        /**
+         * Translates the chapter's foreign paragraphs into Vietnamese with AI and puts each translation
+         * right after its paragraph (the chapter's edited text; "Khôi phục chữ gốc" undoes it). Then
+         * "Chỉ đọc tiếng Việt" reads the translation and "Đọc xen kẽ" reads both.
+         */
+        fun translateChapter() {
+            if (_translate.value.running) return
+            val chapter = _state.value.chapterIndex
+            translateJob =
+                viewModelScope.launch {
+                    _translate.value = TranslateState(running = true, configured = ai.settings.value.configured)
+                    try {
+                        val paragraphs = repository.chapterText(bookId, chapter).lines()
+                        val targets = TranslationPlan.targets(paragraphs)
+                        if (targets.isEmpty()) {
+                            _translate.update {
+                                it.copy(
+                                    running = false,
+                                    message = "Chương này không có đoạn tiếng nước ngoài nào cần dịch.",
+                                )
+                            }
+                            return@launch
+                        }
+                        val result =
+                            translator.translate(
+                                paragraphs,
+                                targets,
+                            ) { p -> _translate.update { it.copy(progress = p) } }
+                        if (result.translations.isNotEmpty()) {
+                            repository.saveEdit(
+                                bookId,
+                                chapter,
+                                TranslationPlan.merge(paragraphs, result.translations).joinToString("\n"),
+                            )
+                        }
+                        val done = "Đã dịch ${result.translations.size}/${result.total} đoạn."
+                        _translate.update {
+                            it.copy(
+                                running = false,
+                                isError = result.error != null,
+                                message =
+                                    if (result.error != null) {
+                                        "${result.error} $done Bản dịch đã dịch được vẫn được giữ."
+                                    } else {
+                                        "$done Chọn “Chỉ đọc tiếng Việt” để nghe bản dịch. " +
+                                            "Muốn bỏ bản dịch: ⋮ › Sửa chữ › Khôi phục chữ gốc."
+                                    },
+                            )
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        _translate.update { it.copy(running = false, message = "Đã dừng dịch.") }
+                        throw e
+                    } catch (e: Exception) {
+                        _translate.update {
+                            it.copy(running = false, isError = true, message = e.message ?: e.javaClass.simpleName)
+                        }
+                    }
+                }
+        }
+
+        fun cancelTranslate() {
+            translateJob?.cancel()
+        }
 
         private val _spell = MutableStateFlow(SpellCheckState())
         val spell: StateFlow<SpellCheckState> = _spell.asStateFlow()

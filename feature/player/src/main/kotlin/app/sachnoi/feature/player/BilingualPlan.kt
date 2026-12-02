@@ -30,7 +30,14 @@ data class BilingualPlan(
             val ranges = starts.indices.map { p -> starts[p] until (starts.getOrNull(p + 1) ?: sentences.size) }
             val paragraphs = ranges.map { r -> r.joinToString(" ") { sentences[it] } }
             val sides = Bilingual.classify(paragraphs)
-            if (!Bilingual.isBilingual(sides)) return NONE
+            // "Only Vietnamese" needs just one Vietnamese paragraph to keep: a chapter with a single
+            // English paragraph in front (or one translated paragraph) must not read it. The other
+            // modes stay strict, so a few English quotes never silence a Vietnamese chapter.
+            val keepsVietnamese =
+                mode == BilingualMode.VIETNAMESE &&
+                    sides.any { it == Bilingual.Side.VIETNAMESE } &&
+                    sides.any { it == Bilingual.Side.FOREIGN }
+            if (!keepsVietnamese && !Bilingual.isBilingual(sides)) return NONE
             return when (mode) {
                 BilingualMode.INTERLEAVE ->
                     BilingualPlan(order = Bilingual.interleaveOrder(paragraphs).flatMap { ranges[it] })
