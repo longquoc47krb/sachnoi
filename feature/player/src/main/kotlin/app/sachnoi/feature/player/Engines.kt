@@ -18,6 +18,8 @@ object Engines {
         context: Context,
         voiceId: String,
         tuning: PiperTuning = PiperTuning.DEFAULT,
+        /** Threads the Piper voice computes with (see [app.sachnoi.core.model.PerformanceProfile]). */
+        threads: Int = 2,
     ): TtsEngine =
         when (engineIdOf(voiceId)) {
             SherpaPiperEngine.ID ->
@@ -25,6 +27,7 @@ object Engines {
                     voicesDir(context),
                     noiseScale = tuning.noiseScale,
                     noiseScaleW = tuning.noiseScaleW,
+                    numThreads = threads,
                 )
             else -> SystemTtsEngine(context)
         }

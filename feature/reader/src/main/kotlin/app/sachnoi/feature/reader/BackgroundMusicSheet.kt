@@ -2,6 +2,7 @@ package app.sachnoi.feature.reader
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -17,6 +19,7 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeDown
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +51,7 @@ import app.sachnoi.core.data.BackgroundMusicPrefs
 import app.sachnoi.core.data.BackgroundMusicSettings
 import app.sachnoi.feature.player.music.BackgroundMusic
 import app.sachnoi.feature.player.music.MusicStatus
+import app.sachnoi.feature.player.music.SuggestedMusic
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -139,10 +143,27 @@ fun BackgroundMusicSheet(viewModel: BackgroundMusicViewModel = hiltViewModel()) 
             )
         }
         Text(
-            "Dán link YouTube; nhạc phát lặp lại, nhỏ dưới giọng đọc, chỉ khi đang nghe sách.",
+            "Chọn nhạc gợi ý hoặc dán link YouTube; nhạc phát lặp lại, nhỏ dưới giọng đọc, chỉ khi đang nghe sách.",
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
         )
+        Text("Nhạc gợi ý (không bản quyền)", style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SuggestedMusic.tracks.forEach { track ->
+                FilterChip(
+                    selected = prefs.link == track.url,
+                    onClick = {
+                        link = track.url
+                        viewModel.submit(track.url)
+                    },
+                    label = { Text(track.name) },
+                )
+            }
+        }
+        SuggestedMusic.of(prefs.link)?.let {
+            Text(it.description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Text(SuggestedMusic.CREDIT, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        }
         OutlinedTextField(
             value = link,
             onValueChange = { link = it },

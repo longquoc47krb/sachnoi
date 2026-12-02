@@ -5,6 +5,7 @@ import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import app.sachnoi.core.common.ApplicationScope
 import app.sachnoi.core.data.LibraryScanner
+import app.sachnoi.core.data.PerformanceSettings
 import app.sachnoi.feature.voices.VoiceFolderScanner
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,8 @@ class SachNoiApplication : Application() {
 
     @Inject lateinit var voiceScanner: VoiceFolderScanner
 
+    @Inject lateinit var performance: PerformanceSettings
+
     @Inject
     @ApplicationScope
     lateinit var appScope: CoroutineScope
@@ -30,6 +33,8 @@ class SachNoiApplication : Application() {
         ComposeFoundationFlags.isSmartSelectionEnabled = false
         super.onCreate()
         // "Tự quét khi mở app": adds new book files from the scanned folder (does nothing when off).
+        // A phone in the light mode does no scanning by itself (the reader can still scan by hand).
+        if (!performance.current.backgroundScans) return
         appScope.launch { runCatching { scanner.autoScan() } }
         // Voice zips put in Download are installed too, after the app has settled (it loads each voice once).
         appScope.launch {

@@ -20,6 +20,7 @@ import androidx.media3.common.util.UnstableApi
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.ListeningStats
+import app.sachnoi.core.data.PerformanceSettings
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.SentenceRepository
@@ -59,6 +60,8 @@ class TtsPlayer(
     cache: AudioCache,
     /** Listening time for Cá nhân › Thống kê. */
     private val stats: ListeningStats? = null,
+    /** How hard the app works on this phone: look-ahead, threads, inner pauses, expressiveness. */
+    private val performance: PerformanceSettings? = null,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     /** When the time listened was last counted; null while not playing. */
     private var listenMark: Long? = null
@@ -74,7 +77,11 @@ class TtsPlayer(
 
     /** Piper's noise scales for the current expressiveness level; a change reloads the engine. */
     @Volatile private var tuning = PiperTuning.DEFAULT
-    private val engines = EngineHolder({ voiceId -> Engines.create(context, voiceId, tuning) }, Engines::engineIdOf)
+    private val engines =
+        EngineHolder(
+            { voiceId -> Engines.create(context, voiceId, tuning, performance?.current?.threads ?: 2) },
+            Engines::engineIdOf,
+        )
 
     // User pronunciations: the global ones, and each book's own (which win for that book). Edits
     // take effect from the next sentence synthesized.
@@ -109,8 +116,11 @@ class TtsPlayer(
                 ),
             cache = cache,
             innerPauses = {
-                prefs.pauses.takeIf { it.innerPauses }?.let { p -> { kind: PauseKind -> ReadingGaps.msFor(p, kind) } }
+                prefs.pauses
+                    .takeIf { it.innerPauses && performance?.current?.innerPauses != false }
+                    ?.let { p -> { kind: PauseKind -> ReadingGaps.msFor(p, kind) } }
             },
+            prefetch = { performance?.current?.prefetch ?: SpeechPipeline.PREFETCH },
         )
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val wakeLock =
@@ -418,7 +428,10 @@ class TtsPlayer(
             prefs.speedFor(first?.bookId),
             prefs.pitch,
             englishVoiceId = englishVoiceFor(prefs),
-            expressiveness = Expressiveness.intensity(prefs.expressiveness),
+            expressiveness =
+                Expressiveness.intensity(
+                    prefs.expressiveness.coerceAtMost(performance?.current?.maxExpressiveness ?: Int.MAX_VALUE),
+                ),
             gaps = gaps,
             skip = skip,
             volume = prefs.volume,

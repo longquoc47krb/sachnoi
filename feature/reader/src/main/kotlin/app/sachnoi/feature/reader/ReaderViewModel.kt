@@ -12,6 +12,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.LibraryRepository
+import app.sachnoi.core.data.PerformanceSettings
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.QuoteRepository
 import app.sachnoi.core.data.ReaderSettingsRepository
@@ -152,6 +153,8 @@ data class ReaderUiState(
     val prerender: PrerenderStatus? = null,
     /** False on devices that cannot store audio (no Opus encoder before Android 10). */
     val prerenderSupported: Boolean = true,
+    /** The performance mode allows pre-rendering (it needs a lot of storage). */
+    val prerenderAllowed: Boolean = true,
     val isPdf: Boolean = false,
     /** A PDF made of page images: it needs OCR before it can be read. */
     val scanned: Boolean = false,
@@ -186,6 +189,7 @@ class ReaderViewModel
         private val spellChecker: SpellChecker,
         private val translator: ChapterTranslator,
         private val searcher: BookSearcher,
+        private val performance: PerformanceSettings,
         private val ai: OpenRouterClient,
         aiActivity: AiActivity,
         private val foreignScanner: BookForeignScanner,
@@ -220,7 +224,7 @@ class ReaderViewModel
                     repository.markOpened(bookId)
                     // First opening: list the book's foreign words for its dictionary (no AI: the reader
                     // starts the transliteration with ✦; until then the default readings are used).
-                    if (!foreignScanner.hasScan(bookId)) {
+                    if (performance.current.backgroundScans && !foreignScanner.hasScan(bookId)) {
                         viewModelScope.launch { runCatching { foreignScanner.scan(bookId) } }
                     }
                     chapterCount = meta.chapterCount
@@ -268,6 +272,9 @@ class ReaderViewModel
                 Prerender.observe(context, bookId).collect { p -> _state.update { it.copy(prerender = p) } }
             }
             _state.update { it.copy(prerenderSupported = audioCache.enabled) }
+            viewModelScope.launch {
+                performance.profile.collect { p -> _state.update { it.copy(prerenderAllowed = p.prerender) } }
+            }
             viewModelScope.launch {
                 val pdf = repository.book(bookId)?.format == BookFormat.PDF
                 _state.update {

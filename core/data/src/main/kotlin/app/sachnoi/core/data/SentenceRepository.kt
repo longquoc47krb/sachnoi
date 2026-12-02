@@ -44,10 +44,11 @@ class SentenceRepository
     @Inject
     constructor(
         private val library: LibraryRepository,
+        performance: PerformanceSettings,
         @ApplicationScope appScope: CoroutineScope,
     ) {
         private val splitter = SentenceSplitter()
-        private val cache = LruCache<String, ChapterSentences>(CACHED_CHAPTERS)
+        private val cache = LruCache<String, ChapterSentences>(performance.current.chapterCache)
 
         init {
             // OCR or a hand edit changed a book's text: drop its split chapters.

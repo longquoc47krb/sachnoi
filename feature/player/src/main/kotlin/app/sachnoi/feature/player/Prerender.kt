@@ -18,6 +18,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.LibraryRepository
+import app.sachnoi.core.data.PerformanceSettings
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.SentenceRepository
@@ -130,6 +131,8 @@ interface PrerenderDependencies {
     fun pronunciations(): PronunciationRepository
 
     fun audioCache(): AudioCache
+
+    fun performance(): PerformanceSettings
 }
 
 class PrerenderWorker(
@@ -150,7 +153,11 @@ class PrerenderWorker(
             .onFailure { Log.i(TAG, "running without a foreground notification", it) }
 
         val tuning = Expressiveness.piperTuning(prefs.expressiveness)
-        val engines = EngineHolder({ Engines.create(applicationContext, it, tuning) }, Engines::engineIdOf)
+        val engines =
+            EngineHolder(
+                { Engines.create(applicationContext, it, tuning, deps.performance().current.threads) },
+                Engines::engineIdOf,
+            )
         try {
             return coroutineScope {
                 val audio =

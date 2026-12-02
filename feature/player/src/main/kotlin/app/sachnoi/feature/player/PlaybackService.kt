@@ -14,6 +14,7 @@ import androidx.media3.session.SessionResult
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.ListeningStats
+import app.sachnoi.core.data.PerformanceSettings
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.SentenceRepository
@@ -41,11 +42,16 @@ class PlaybackService : MediaSessionService() {
 
     @Inject lateinit var music: BackgroundMusic
 
+    @Inject lateinit var performance: PerformanceSettings
+
     private var session: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
-        val player = TtsPlayer(this, library, sentences, settings, pronunciations, audioCache, listeningStats)
+        // The audio cache gets the size of the performance level once per level (not on every start).
+        performance.consumeLevelChange()?.let { audioCache.limitBytes = it.audioCacheBytes }
+        val player =
+            TtsPlayer(this, library, sentences, settings, pronunciations, audioCache, listeningStats, performance)
         // Background music plays while reading does, and stops with it.
         player.addListener(
             object : Player.Listener {

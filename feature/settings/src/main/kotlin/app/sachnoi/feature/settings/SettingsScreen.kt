@@ -51,6 +51,7 @@ import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.designsystem.SoftCard
 import app.sachnoi.core.model.PauseType
+import app.sachnoi.core.model.PerformanceMode
 import app.sachnoi.core.model.PronunciationCategory
 import app.sachnoi.core.model.ReadingRhythm
 import app.sachnoi.feature.player.Expressiveness
@@ -67,6 +68,7 @@ fun SettingsScreen(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        PerformanceCard(state, viewModel)
         VoiceCard(state, viewModel)
         ImproveCard(state, viewModel)
         SoftCard(onClick = onOpenAi, padding = 16.dp) {
@@ -195,6 +197,68 @@ private fun languageName(tag: String?): String =
         tag.startsWith("en") -> "Tiếng Anh"
         else -> tag
     }
+
+/** Chế độ hiệu năng: how much RAM, CPU and storage the app may use. */
+@Composable
+private fun PerformanceCard(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    SoftCard(padding = 16.dp) {
+        Text("Chế độ hiệu năng", style = MaterialTheme.typography.titleMedium)
+        state.specs?.let {
+            Text(
+                "Máy của bạn: ${"%.1f".format(it.ramGb)} GB RAM, ${it.cores} nhân CPU, " +
+                    "còn trống ${"%.0f".format(it.freeStorageBytes / (1024.0 * 1024 * 1024))} GB.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        PerformanceMode.entries.forEach { mode ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = state.performanceMode == mode,
+                            onClick = { viewModel.setPerformanceMode(mode) },
+                        ),
+            ) {
+                RadioButton(selected = state.performanceMode == mode, onClick = { viewModel.setPerformanceMode(mode) })
+                Column {
+                    Text(
+                        if (mode == PerformanceMode.AUTO) {
+                            "Tự động (đang dùng: ${state.performance?.mode?.label ?: "…"})"
+                        } else {
+                            mode.label
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        mode.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        state.performance?.let {
+            Text(
+                if (it.mode == PerformanceMode.LITE) {
+                    "Chế độ Nhẹ: đọc trước ít câu hơn, biểu cảm tối đa mức 1, không ngắt nghỉ trong câu, " +
+                        "không tải trước audio, không tự quét sách và giọng; bộ nhớ đệm audio ${it.audioCacheBytes / MB} MB."
+                } else {
+                    "Chế độ ${it.mode.label}: đọc trước ${it.prefetch} câu, ${it.threads} luồng CPU, " +
+                        "bộ nhớ đệm audio ${it.audioCacheBytes / MB} MB."
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+private const val MB = 1024L * 1024
 
 /** "Cải thiện nội dung đọc": what the app does to the text before the voice reads it. */
 @Composable

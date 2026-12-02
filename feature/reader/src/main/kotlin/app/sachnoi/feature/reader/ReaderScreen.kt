@@ -752,6 +752,14 @@ private fun PrerenderOptions(
             Text("Máy cần Android 10 trở lên để lưu audio đọc trước.", style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
+        if (!state.prerenderAllowed) {
+            Text(
+                "Chế độ hiệu năng “Nhẹ” tắt tải trước audio để tiết kiệm dung lượng. " +
+                    "Muốn dùng, đổi sang “Cân bằng” hoặc “Đầy đủ” trong Cài đặt giọng đọc.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            return@Column
+        }
         Text(
             "App đọc trước và lưu lại khi điện thoại đang sạc, để lúc nghe không phải tổng hợp nữa: " +
                 "tiết kiệm pin và không bị ngắt quãng. Dùng giọng, tốc độ và từ điển phát âm hiện tại; " +

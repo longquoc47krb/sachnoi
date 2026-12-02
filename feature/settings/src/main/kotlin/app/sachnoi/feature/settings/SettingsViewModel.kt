@@ -4,12 +4,16 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.sachnoi.audio.cache.AudioCache
+import app.sachnoi.core.data.PerformanceSettings
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.Pronunciation
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.UiSettings
 import app.sachnoi.core.data.voices.VoiceLabels
+import app.sachnoi.core.model.DeviceSpecs
 import app.sachnoi.core.model.PauseType
+import app.sachnoi.core.model.PerformanceMode
+import app.sachnoi.core.model.PerformanceProfile
 import app.sachnoi.core.model.PlaybackPrefs
 import app.sachnoi.core.model.PronunciationCategory
 import app.sachnoi.core.model.ReadingRhythm
@@ -32,6 +36,10 @@ import javax.inject.Inject
 
 data class SettingsUiState(
     val prefs: PlaybackPrefs = PlaybackPrefs(),
+    val performanceMode: PerformanceMode = PerformanceMode.AUTO,
+    /** What the mode means on this phone (for AUTO: the level it picked). */
+    val performance: PerformanceProfile? = null,
+    val specs: DeviceSpecs? = null,
     val voices: List<Voice> = emptyList(),
     val loadingVoices: Boolean = true,
     val previewing: Boolean = false,
@@ -55,6 +63,7 @@ class SettingsViewModel
         private val audioCache: AudioCache,
         private val voiceLabels: VoiceLabels,
         private val ui: UiSettings,
+        private val performanceSettings: PerformanceSettings,
     ) : ViewModel() {
         private val _state = MutableStateFlow(SettingsUiState())
         val state: StateFlow<SettingsUiState> = _state.asStateFlow()
@@ -64,6 +73,17 @@ class SettingsViewModel
         private var preview: Job? = null
 
         init {
+            viewModelScope.launch {
+                performanceSettings.profile.collect { p ->
+                    _state.update {
+                        it.copy(
+                            performanceMode = performanceSettings.mode.value,
+                            performance = p,
+                            specs = performanceSettings.specs,
+                        )
+                    }
+                }
+            }
             viewModelScope.launch { settings.prefs.collect { p -> _state.update { it.copy(prefs = p) } } }
             viewModelScope.launch { settings.profiles.collect { list -> _state.update { it.copy(profiles = list) } } }
             _state.update { it.copy(cacheSupported = audioCache.enabled) }
@@ -157,8 +177,14 @@ class SettingsViewModel
 
         fun selectEnglishVoice(id: String) = viewModelScope.launch { settings.setEnglishVoice(id) }
 
-        /** Piper voice and English: Việt hoá, English sounds, or Android's English voice. */
+        /** Sets the performance mode; the audio cache takes the size of its level. */
+        fun setPerformanceMode(mode: PerformanceMode) {
+            performanceSettings.setMode(mode)
+            performanceSettings.consumeLevelChange()?.let { audioCache.limitBytes = it.audioCacheBytes }
+            _state.update { it.copy(performanceMode = mode) }
+        }
 
+        /** Piper voice and English: Việt hoá, English sounds, or Android's English voice. */
         fun setEnglishReading(
             vietnamize: Boolean,
             phonemes: Boolean,

@@ -53,6 +53,8 @@ class SpeechPipeline(
     cache: AudioCache? = null,
     /** See [SentenceAudio]: the app's inner pauses, or null for the engine's own. */
     innerPauses: () -> ((PauseKind) -> Int)? = { null },
+    /** Sentences prepared ahead of the one being heard (see [app.sachnoi.core.model.PerformanceProfile]). */
+    private val prefetch: () -> Int = { PREFETCH },
 ) {
     private val audio = SentenceAudio(engines, plan, cache, scope, { cacheTag }, innerPauses)
 
@@ -128,7 +130,7 @@ class SpeechPipeline(
         englishVoice = englishVoiceId
         job =
             scope.launch {
-                val chunks = Channel<Pair<Int, PcmAudio?>>(PREFETCH)
+                val chunks = Channel<Pair<Int, PcmAudio?>>(prefetch().coerceAtLeast(1))
                 val producer =
                     launch(Dispatchers.Default) {
                         val sequence =
