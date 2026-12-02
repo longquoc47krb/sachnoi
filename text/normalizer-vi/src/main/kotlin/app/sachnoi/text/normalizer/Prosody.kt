@@ -114,8 +114,8 @@ object ProsodyAnalyzer {
 
     fun style(label: ProsodyStyle.Label): ProsodyStyle = STYLES.getValue(label)
 
-    /** One style per sentence of a chapter (quotes can span sentences). */
-    fun analyze(sentences: List<String>): List<ProsodyStyle> {
+    /** Which sentences are speech: inside a quotation (which can span sentences) or a dialogue line. */
+    private fun dialogueFlags(sentences: List<String>): BooleanArray {
         var inQuote = false
         val dialogue = BooleanArray(sentences.size)
         for ((i, s) in sentences.withIndex()) {
@@ -136,6 +136,22 @@ object ProsodyAnalyzer {
                 dashLine ||
                 (trimmed.firstOrNull()?.let { it in OPEN_QUOTES } == true)
         }
+        return dialogue
+    }
+
+    /**
+     * Per sentence, the parts that are voiced differently inside it (see [ProsodySpans]): quotes by
+     * context, asides, ellipses, dashes and stressed words. The text of a sentence's spans, joined,
+     * is the sentence.
+     */
+    fun spans(sentences: List<String>): List<List<ProsodySpan>> {
+        val dialogue = dialogueFlags(sentences)
+        return sentences.mapIndexed { i, s -> ProsodySpans.of(s, dialogue[i]) }
+    }
+
+    /** One style per sentence of a chapter (quotes can span sentences). */
+    fun analyze(sentences: List<String>): List<ProsodyStyle> {
+        val dialogue = dialogueFlags(sentences)
         return sentences.mapIndexed { i, s ->
             // A short narration tag right after dialogue tells how it was said ("– ông quát.").
             val tag =

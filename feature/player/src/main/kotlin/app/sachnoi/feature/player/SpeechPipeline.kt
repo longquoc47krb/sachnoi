@@ -11,6 +11,7 @@ import app.sachnoi.text.normalizer.PauseKind
 import app.sachnoi.text.normalizer.PauseRules
 import app.sachnoi.text.normalizer.PronunciationDictionary
 import app.sachnoi.text.normalizer.ProsodyAnalyzer
+import app.sachnoi.text.normalizer.ProsodySpan
 import app.sachnoi.text.normalizer.ProsodyStyle
 import app.sachnoi.text.normalizer.VietnameseNormalizer
 import app.sachnoi.text.phonemizer.VietnamesePhonemizer
@@ -115,6 +116,15 @@ class SpeechPipeline(
             } else {
                 List(sentences.size) { ProsodyStyle.NEUTRAL }
             }.mapIndexed { i, style -> structure[i] ?: style }
+        // Parts of a sentence voiced on their own: quotes, asides, ellipses, dashes, stressed words.
+        val spans =
+            if (expressiveness > 0f) {
+                ProsodyAnalyzer.spans(sentences).mapIndexed { i, list ->
+                    if (i in structure) null else list.map { it.scaled(expressiveness) }.takeIf { it.size > 1 }
+                }
+            } else {
+                null
+            }
         englishVoice = englishVoiceId
         job =
             scope.launch {
@@ -128,7 +138,19 @@ class SpeechPipeline(
                                 chunks.send(i to null)
                                 continue
                             }
-                            chunks.send(i to synthesize(i, sentences[i], voices[i], speed, pitch, styles[i], volume))
+                            chunks.send(
+                                i to
+                                    synthesize(
+                                        i,
+                                        sentences[i],
+                                        voices[i],
+                                        speed,
+                                        pitch,
+                                        styles[i],
+                                        volume,
+                                        spans?.get(i),
+                                    ),
+                            )
                         }
                         chunks.close()
                     }
@@ -213,10 +235,21 @@ class SpeechPipeline(
         pitch: Float,
         style: ProsodyStyle = ProsodyStyle.NEUTRAL,
         volume: Float = 1f,
+        spans: List<ProsodySpan>? = null,
     ): PcmAudio? {
         var lastError: Throwable? = null
         repeat(ATTEMPTS) { attempt ->
             try {
+                if (spans != null) {
+                    return withTimeout(WATCHDOG_MS * spans.size) {
+                        SpanAudio.render(
+                            spans,
+                            style,
+                            speed,
+                            volume,
+                        ) { audio.engineAudio(it, voiceId, speed, pitch, englishVoice) }
+                    }
+                }
                 return withTimeout(WATCHDOG_MS) {
                     val (pcm, engineSpeed) = audio.engineAudio(text, voiceId, speed, pitch, englishVoice)
                     // Prosody is applied after the cache: one cached sentence serves every style.

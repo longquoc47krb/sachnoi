@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.sachnoi.core.data.PlaybackSettingsRepository
+import app.sachnoi.core.data.UiSettings
 import app.sachnoi.core.data.voices.DeviceProfile
 import app.sachnoi.core.data.voices.VoiceCatalog
 import app.sachnoi.core.data.voices.VoiceGender
@@ -77,6 +78,7 @@ class VoicesViewModel
         private val repository: VoiceRepository,
         private val settings: PlaybackSettingsRepository,
         private val voiceLabels: VoiceLabels,
+        private val ui: UiSettings,
     ) : ViewModel() {
         private val local = MutableStateFlow(VoicesUiState(device = repository.device))
         private var preview: Job? = null
@@ -188,7 +190,7 @@ class VoicesViewModel
                 viewModelScope.launch {
                     local.update { it.copy(previewing = voiceId, message = null) }
                     try {
-                        VoicePreview.play(context, voiceId)
+                        VoicePreview.play(context, voiceId, text = VoicePreview.greeting(ui.name.value))
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
                         local.update { it.copy(message = "Không đọc thử được: ${e.message}") }

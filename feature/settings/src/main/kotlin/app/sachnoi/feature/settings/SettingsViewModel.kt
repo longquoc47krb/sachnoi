@@ -7,6 +7,7 @@ import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.Pronunciation
 import app.sachnoi.core.data.PronunciationRepository
+import app.sachnoi.core.data.UiSettings
 import app.sachnoi.core.data.voices.VoiceLabels
 import app.sachnoi.core.model.PauseType
 import app.sachnoi.core.model.PlaybackPrefs
@@ -53,6 +54,7 @@ class SettingsViewModel
         private val pronunciations: PronunciationRepository,
         private val audioCache: AudioCache,
         private val voiceLabels: VoiceLabels,
+        private val ui: UiSettings,
     ) : ViewModel() {
         private val _state = MutableStateFlow(SettingsUiState())
         val state: StateFlow<SettingsUiState> = _state.asStateFlow()
@@ -108,7 +110,7 @@ class SettingsViewModel
 
         fun setPitch(pitch: Float) = viewModelScope.launch { settings.setPitch(pitch) }
 
-        fun previewVoice() = speak(SAMPLE)
+        fun previewVoice() = speak(VoicePreview.greeting(ui.name.value))
 
         fun setVolume(volume: Float) = viewModelScope.launch { settings.setVolume(volume) }
 
@@ -231,7 +233,6 @@ class SettingsViewModel
         }
 
         private companion object {
-            const val SAMPLE = VoicePreview.SAMPLE
             const val NO_VOICE_MESSAGE =
                 "Máy chưa có giọng tiếng Việt offline. Cài “Dịch vụ Google chuyển văn bản sang lời nói” rồi tải gói tiếng Việt trong Cài đặt › Hỗ trợ tiếp cận › Chuyển văn bản sang lời nói."
         }

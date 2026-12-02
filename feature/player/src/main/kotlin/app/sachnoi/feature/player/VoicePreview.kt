@@ -10,10 +10,12 @@ import app.sachnoi.text.normalizer.ProsodyAnalyzer
 import app.sachnoi.text.normalizer.ProsodyStyle
 import app.sachnoi.text.normalizer.SentenceSplitter
 import app.sachnoi.text.normalizer.VietnameseNormalizer
+import app.sachnoi.tts.api.PcmAudio
 import app.sachnoi.tts.api.Voice
 import app.sachnoi.tts.onnx.SherpaPiperEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
 
 /** Speaks a short sample with any voice id (Piper or Android TTS), outside the reading pipeline. */
 object VoicePreview {
@@ -25,7 +27,14 @@ object VoicePreview {
         "Trời đã tối, gió lạnh thổi qua hàng cây; con đường vắng tanh.\n" +
             "Anh dừng lại, hỏi: “Có ai ở đó không?” Không ai trả lời!\n" +
             "Chỉ có tiếng lá rơi… và bước chân của chính anh."
-    const val SAMPLE = "Xin chào anh Long. Giọng đọc này đọc vào ngày 27/11/2026 lúc 20h30."
+
+    /** "Xin chào Long, giọng đọc này đọc lúc 14 giờ 5 phút ngày 2 tháng 12 năm 2026." */
+    fun greeting(
+        name: String = "",
+        now: LocalDateTime = LocalDateTime.now(),
+    ): String =
+        "Xin chào ${name.trim().ifBlank { "bạn" }}, giọng đọc này đọc lúc " +
+            "${now.hour} giờ ${now.minute} phút ngày ${now.dayOfMonth} tháng ${now.monthValue} năm ${now.year}."
 
     /** Narration, dialogue, a question, an exclamation, emotions and a trailing-off line. */
     const val EXPRESSIVE_SAMPLE =
@@ -45,7 +54,7 @@ object VoicePreview {
         voiceId: String,
         speed: Float = 1f,
         pitch: Float = 1f,
-        text: String = SAMPLE,
+        text: String = greeting(),
         dictionary: PronunciationDictionary = PronunciationDictionary.EMPTY,
         expressiveness: Int = 0,
         vietnamizeEnglish: Boolean = false,
@@ -95,7 +104,17 @@ object VoicePreview {
                 }
             var out: PcmStreamPlayer? = null
             try {
-                sentences.forEachIndexed { i, sentence ->
+                // Parts of a sentence voiced on their own: quotes, asides, ellipses, dashes, stressed words.
+                val spans =
+                    if (intensity > 0f) {
+                        ProsodyAnalyzer.spans(sentences).mapIndexed { i, list ->
+                            if (structure[i] != null) null else list.map { it.scaled(intensity) }.takeIf { it.size > 1 }
+                        }
+                    } else {
+                        null
+                    }
+                // One piece of text to audio: the engine's own sentence or clause by clause.
+                val synthesize: suspend (String) -> PcmAudio = { sentence ->
                     val said =
                         when {
                             sounds -> englishSounds(dictionary.apply(sentence), norm = norm)
@@ -103,21 +122,24 @@ object VoicePreview {
                             else -> sentence
                         }
                     val clauses = if (pauses.innerPauses) Clauses.split(said) else emptyList()
-                    val raw =
-                        if (clauses.size < 2) {
-                            engine.synthesize(speech(said, voiceId), engineSpeed, pitch)
-                        } else {
-                            PcmJoin.join(
-                                clauses.map { engine.synthesize(speech(it.text, voiceId), engineSpeed, pitch) },
-                                List(clauses.size) { false },
-                                clauses.dropLast(1).map { c ->
-                                    (ReadingGaps.msFor(pauses, c.pause ?: PauseKind.COMMA) / engineSpeed).toInt()
-                                },
-                            )
-                        }
+                    if (clauses.size < 2) {
+                        engine.synthesize(speech(said, voiceId), engineSpeed, pitch)
+                    } else {
+                        PcmJoin.join(
+                            clauses.map { engine.synthesize(speech(it.text, voiceId), engineSpeed, pitch) },
+                            List(clauses.size) { false },
+                            clauses.dropLast(1).map { c ->
+                                (ReadingGaps.msFor(pauses, c.pause ?: PauseKind.COMMA) / engineSpeed).toInt()
+                            },
+                        )
+                    }
+                }
+                sentences.forEachIndexed { i, sentence ->
                     val pcm =
-                        TimeStretch.process(
-                            raw,
+                        spans?.get(i)?.let { parts ->
+                            SpanAudio.render(parts, styles[i], speed, volume) { synthesize(it) to engineSpeed }
+                        } ?: TimeStretch.process(
+                            synthesize(sentence),
                             tempo = speed / engineSpeed * styles[i].speed,
                             pitch = styles[i].pitch,
                             gain = styles[i].volume * volume,
