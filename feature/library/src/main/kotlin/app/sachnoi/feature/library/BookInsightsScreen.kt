@@ -1,5 +1,6 @@
 package app.sachnoi.feature.library
 
+import android.content.Context
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,8 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -43,6 +46,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.sachnoi.core.data.LibraryRepository
+import app.sachnoi.core.data.PlaybackSettingsRepository
+import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.ai.AiErrors
 import app.sachnoi.core.data.ai.BookInsights
 import app.sachnoi.core.data.ai.BookOverview
@@ -51,11 +56,15 @@ import app.sachnoi.core.data.ai.InsightCharacter
 import app.sachnoi.core.data.ai.InsightRun
 import app.sachnoi.core.data.ai.OpenRouterClient
 import app.sachnoi.core.designsystem.SoftCard
+import app.sachnoi.feature.player.VoicePreview
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -80,6 +89,9 @@ data class BookInsightsState(
     val quotaUntil: Long? = null,
     val overviewRunning: Boolean = false,
     val overviewError: String? = null,
+    /** What the voice is reading now ("overview" or "chapter/part"), or null. */
+    val speaking: String? = null,
+    val speakError: String? = null,
 ) {
     val analyzed: Int get() = chapters.count { it.insight != null }
 
@@ -95,8 +107,13 @@ class BookInsightsViewModel
         private val library: LibraryRepository,
         private val insights: BookInsights,
         private val ai: OpenRouterClient,
+        private val settings: PlaybackSettingsRepository,
+        private val pronunciations: PronunciationRepository,
+        @param:ApplicationContext private val context: Context,
         savedState: SavedStateHandle,
     ) : ViewModel() {
+        private var speech: Job? = null
+
         val bookId: String = checkNotNull(savedState["bookId"]) { "bookId missing" }
         private val _state = MutableStateFlow(BookInsightsState())
         val state: StateFlow<BookInsightsState> = _state.asStateFlow()
@@ -131,6 +148,46 @@ class BookInsightsViewModel
                     )
                 }
             }
+        }
+
+        /** Reads [text] with the voice the reader uses for books; pressing the same [key] again stops it. */
+        fun speak(
+            key: String,
+            text: String,
+        ) {
+            val wasThis = _state.value.speaking == key
+            speech?.cancel()
+            if (wasThis || text.isBlank()) {
+                _state.update { it.copy(speaking = null) }
+                return
+            }
+            speech =
+                viewModelScope.launch {
+                    _state.update { it.copy(speaking = key, speakError = null) }
+                    try {
+                        val p = settings.prefs.first()
+                        VoicePreview.play(
+                            context,
+                            p.voiceId,
+                            p.speed,
+                            p.pitch,
+                            text,
+                            pronunciations.dictionaryFor(bookId).first(),
+                            expressiveness = p.expressiveness,
+                            vietnamizeEnglish = p.vietnamizeEnglish,
+                            englishPhonemes = p.englishPhonemes,
+                            volume = p.volume,
+                            pauses = p.pauses,
+                            normalize = p.normalizeText,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _state.update { it.copy(speakError = "Không đọc được: ${e.message ?: e.javaClass.simpleName}") }
+                    } finally {
+                        _state.update { if (it.speaking == key) it.copy(speaking = null) else it }
+                    }
+                }
         }
 
         fun analyze(chapter: Int) = insights.analyzeAll(bookId, listOf(chapter))
@@ -215,6 +272,8 @@ fun BookInsightsScreen(
         items(s.chapters, key = { it.index }) { c ->
             ChapterCard(
                 c,
+                speaking = s.speaking,
+                onSpeak = viewModel::speak,
                 enabled = s.configured && !busy,
                 onAnalyze = { viewModel.analyze(c.index) },
                 running =
@@ -296,6 +355,9 @@ private fun OverviewCard(
             Chips("Chủ đề", o.themes)
             People(o.characters)
             Section("Cảm nghĩ", o.reflection)
+            SpeakButton(reading = s.speaking == "overview", label = "Nghe tổng quan") {
+                viewModel.speak("overview", InsightSpeech.overview(o, s.title))
+            }
         } else {
             Text(
                 "Tổng hợp từ tóm tắt các chương đã phân tích (1 lượt AI).",
@@ -321,6 +383,9 @@ private fun OverviewCard(
                 )
             }
         }
+        s.speakError?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
         s.overviewError?.let {
             Text(
                 it,
@@ -334,6 +399,8 @@ private fun OverviewCard(
 @Composable
 private fun ChapterCard(
     c: InsightChapter,
+    speaking: String?,
+    onSpeak: (key: String, text: String) -> Unit,
     enabled: Boolean,
     running: Boolean,
     onAnalyze: () -> Unit,
@@ -367,7 +434,7 @@ private fun ChapterCard(
             }
             if (insight != null) Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null)
         }
-        if (insight != null && open) InsightTabs(insight)
+        if (insight != null && open) InsightTabs(c, insight, speaking, onSpeak)
         if (insight == null || open || insight.stale) {
             TextButton(onClick = onAnalyze, enabled = enabled && !running) {
                 Text(if (insight == null) "Phân tích chương này" else "Phân tích lại (1 lượt AI)")
@@ -377,7 +444,12 @@ private fun ChapterCard(
 }
 
 @Composable
-private fun InsightTabs(i: ChapterInsight) {
+private fun InsightTabs(
+    c: InsightChapter,
+    i: ChapterInsight,
+    speaking: String?,
+    onSpeak: (key: String, text: String) -> Unit,
+) {
     var tab by remember { mutableIntStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
         SecondaryTabRow(selectedTabIndex = tab) {
@@ -385,6 +457,11 @@ private fun InsightTabs(i: ChapterInsight) {
                 Tab(selected = tab == n, onClick = { tab = n }, text = { Text(label) })
             }
         }
+        val part = InsightSpeech.Part.entries[tab.coerceIn(0, 2)]
+        SpeakButton(
+            reading = speaking == "${c.index}/${part.name}",
+            label = "Nghe phần này",
+        ) { onSpeak("${c.index}/${part.name}", InsightSpeech.chapter(c.title, i, part)) }
         when (tab) {
             0 -> {
                 Section(null, i.summary)
@@ -448,3 +525,16 @@ private fun People(characters: List<InsightCharacter>) {
 
 private fun date(millis: Long): String =
     if (millis <= 0) "" else DateFormat.getDateInstance(DateFormat.SHORT).format(Date(millis))
+
+/** "Nghe" while idle, "Dừng đọc" while the voice is reading this part. */
+@Composable
+private fun SpeakButton(
+    reading: Boolean,
+    label: String,
+    onClick: () -> Unit,
+) {
+    TextButton(onClick = onClick) {
+        Icon(if (reading) Icons.Filled.Stop else Icons.AutoMirrored.Filled.VolumeUp, null)
+        Text(if (reading) "Dừng đọc" else label, modifier = Modifier.padding(start = 6.dp))
+    }
+}
