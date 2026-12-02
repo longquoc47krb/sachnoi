@@ -170,3 +170,22 @@ data class FolderBookEntity(
     val bookId: String,
     val addedAtMillis: Long,
 )
+
+/** A saved quote card. No foreign key: the quote stays when its book is removed. */
+@Entity(tableName = "quotes", indices = [Index("bookId"), Index("createdAtMillis")])
+data class QuoteEntity(
+    @PrimaryKey val id: String,
+    val bookId: String,
+    val bookTitle: String,
+    val author: String,
+    val chapterIndex: Int,
+    val chapterTitle: String,
+    val sentenceIndex: Int,
+    val content: String,
+    val templateId: String,
+    /** [app.sachnoi.core.model.QuoteStyle] as JSON. */
+    val style: String,
+    val collection: String,
+    val favorite: Boolean,
+    val createdAtMillis: Long,
+)

@@ -13,6 +13,7 @@ import androidx.media3.session.SessionToken
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PlaybackSettingsRepository
+import app.sachnoi.core.data.QuoteRepository
 import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.data.SentenceRepository
 import app.sachnoi.core.data.ai.AiActivity
@@ -39,6 +40,8 @@ import app.sachnoi.feature.player.Prerender
 import app.sachnoi.feature.player.PrerenderStatus
 import app.sachnoi.feature.player.SentenceId
 import app.sachnoi.feature.player.SleepTimer
+import app.sachnoi.feature.reader.quote.QuoteDraft
+import app.sachnoi.feature.reader.quote.toQuote
 import app.sachnoi.ocr.OcrLanguageData
 import app.sachnoi.ocr.OcrModel
 import app.sachnoi.text.normalizer.Bilingual
@@ -86,6 +89,7 @@ data class SpellCheckState(
 
 data class ReaderUiState(
     val bookTitle: String = "",
+    val bookAuthor: String = "",
     val chapterTitles: List<String> = emptyList(),
     val chapterIndex: Int = 0,
     val sentences: List<String> = emptyList(),
@@ -147,6 +151,7 @@ class ReaderViewModel
     constructor(
         @param:ApplicationContext private val context: Context,
         private val repository: LibraryRepository,
+        private val quotes: QuoteRepository,
         private val sentenceRepository: SentenceRepository,
         private val settings: PlaybackSettingsRepository,
         private val readerSettings: ReaderSettingsRepository,
@@ -158,6 +163,12 @@ class ReaderViewModel
         savedState: SavedStateHandle,
     ) : ViewModel() {
         val bookId: String = checkNotNull(savedState["bookId"]) { "bookId missing" }
+
+        /** Where a saved quote sends the reader (its chapter and sentence), else null. */
+        private val requestedStart: ReadingPosition? =
+            (savedState.get<Int>("chapter") ?: -1).takeIf { it >= 0 }?.let {
+                ReadingPosition(it, savedState.get<Int>("sentence") ?: 0)
+            }
 
         private val _state = MutableStateFlow(ReaderUiState())
         val state: StateFlow<ReaderUiState> = _state.asStateFlow()
@@ -187,11 +198,12 @@ class ReaderViewModel
                     _state.update {
                         it.copy(
                             bookTitle = meta.title,
+                            bookAuthor = meta.authors.joinToString(", "),
                             chapterTitles = repository.chapterTitles(bookId),
                             toc = repository.toc(bookId),
                         )
                     }
-                    val start = restorePosition()
+                    val start = requestedStart ?: restorePosition()
                     loadChapter(start.chapterIndex, highlight = start.sentenceIndex, stopPlayback = false).join()
                     restored = true
                     controller?.let(::follow)
@@ -789,6 +801,20 @@ class ReaderViewModel
             viewModelScope.launch {
                 repository.addBookmark(bookId, ReadingPosition(s.chapterIndex, sentence), s.sentences[sentence])
             }
+        }
+
+        /** Bookmarks one chosen sentence of the chapter on screen. */
+        fun addBookmarkAt(sentence: Int) {
+            val s = _state.value
+            val text = s.sentences.getOrNull(sentence) ?: return
+            viewModelScope.launch {
+                repository.addBookmark(bookId, ReadingPosition(s.chapterIndex, sentence), text)
+            }
+        }
+
+        /** Saves (or updates) a quote card made in the editor. */
+        fun saveQuote(draft: QuoteDraft) {
+            viewModelScope.launch { quotes.save(draft.toQuote()) }
         }
 
         fun deleteBookmark(id: Long) {

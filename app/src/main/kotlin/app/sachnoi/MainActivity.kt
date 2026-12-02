@@ -51,6 +51,7 @@ import app.sachnoi.feature.reader.MiniPlayer
 import app.sachnoi.feature.reader.NowPlayingViewModel
 import app.sachnoi.feature.reader.PlayerScreen
 import app.sachnoi.feature.reader.ReaderScreen
+import app.sachnoi.feature.reader.quote.QuotesScreen
 import app.sachnoi.feature.settings.AiSettingsScreen
 import app.sachnoi.feature.settings.HistoryScreen
 import app.sachnoi.feature.settings.ProfileScreen
@@ -87,7 +88,13 @@ object ProfileRoute
 @Serializable
 data class ReaderRoute(
     val bookId: String,
+    /** A saved quote's place: open at this chapter and sentence (-1: where the book was left). */
+    val chapter: Int = -1,
+    val sentence: Int = 0,
 )
+
+@Serializable
+object QuotesRoute
 
 @Serializable
 object PlayerRoute
@@ -272,6 +279,13 @@ private fun SachNoiApp() {
                         onVoiceSettings = { nav.navigate(SettingsRoute) },
                         onVoices = { nav.navigate(VoicesRoute) },
                         onAiSettings = { nav.navigate(AiSettingsRoute) },
+                        onQuotes = { nav.navigate(QuotesRoute) },
+                    )
+                }
+                composable<QuotesRoute> {
+                    QuotesScreen(
+                        onBack = { nav.popBackStack() },
+                        onOpenInBook = { q -> nav.navigate(ReaderRoute(q.bookId, q.chapterIndex, q.sentenceIndex)) },
                     )
                 }
                 composable<ReaderRoute> {

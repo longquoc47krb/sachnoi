@@ -248,3 +248,27 @@ interface FolderDao {
         addLinks((folderIds - current).map { FolderBookEntity(it, bookId, at) })
     }
 }
+
+@Dao
+interface QuoteDao {
+    @Query("SELECT * FROM quotes ORDER BY createdAtMillis DESC")
+    fun observeAll(): Flow<List<QuoteEntity>>
+
+    @Upsert
+    suspend fun save(quote: QuoteEntity)
+
+    @Query("DELETE FROM quotes WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("UPDATE quotes SET favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(
+        id: String,
+        favorite: Boolean,
+    )
+
+    @Query("UPDATE quotes SET collection = :collection WHERE id = :id")
+    suspend fun setCollection(
+        id: String,
+        collection: String,
+    )
+}

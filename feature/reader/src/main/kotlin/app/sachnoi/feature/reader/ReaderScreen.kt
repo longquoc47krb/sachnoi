@@ -9,6 +9,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -72,6 +74,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -84,6 +87,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -123,6 +127,10 @@ import app.sachnoi.core.model.TocEntry
 import app.sachnoi.feature.player.PrerenderStatus
 import app.sachnoi.feature.player.SleepTimer
 import app.sachnoi.feature.reader.export.BookExportSheet
+import app.sachnoi.feature.reader.quote.QuoteDraft
+import app.sachnoi.feature.reader.quote.QuoteEditor
+import app.sachnoi.feature.reader.quote.QuoteSource
+import app.sachnoi.feature.reader.quote.newQuoteDraft
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -167,6 +175,43 @@ fun ReaderScreen(
     }
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    var quoteDraft by remember { mutableStateOf<QuoteDraft?>(null) }
+    // Sentences picked for a quote: a long press starts, tapping another sentence stretches the range.
+    var selectAnchor by remember { mutableStateOf<Int?>(null) }
+    var selected by remember { mutableStateOf<IntRange?>(null) }
+    LaunchedEffect(state.chapterIndex) { selected = null }
+
+    fun startSelecting(sentence: Int) {
+        if (sentence !in state.sentences.indices) return
+        selectAnchor = sentence
+        selected = sentence..sentence
+    }
+
+    fun tapSentence(sentence: Int) {
+        val anchor = selectAnchor
+        if (selected == null || anchor == null) {
+            viewModel.playFrom(sentence)
+        } else {
+            selected = minOf(anchor, sentence)..maxOf(anchor, sentence)
+        }
+    }
+
+    fun startQuote(range: IntRange) {
+        if (range.first !in state.sentences.indices || range.last !in state.sentences.indices) return
+        quoteDraft =
+            newQuoteDraft(
+                bookId = viewModel.bookId,
+                source =
+                    QuoteSource(
+                        state.bookTitle,
+                        state.bookAuthor,
+                        state.chapterTitles.getOrNull(state.chapterIndex).orEmpty(),
+                    ),
+                chapterIndex = state.chapterIndex,
+                sentences = state.sentences,
+                range = range,
+            )
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) viewModel.onLeave() }
@@ -284,6 +329,20 @@ fun ReaderScreen(
                                         },
                                     )
                                     DropdownMenuItem(
+                                        text = { Text("Tạo trích dẫn") },
+                                        enabled = state.sentences.isNotEmpty(),
+                                        onClick = {
+                                            menu = false
+                                            startSelecting(
+                                                if (state.currentSentence >= 0) {
+                                                    state.currentSentence
+                                                } else {
+                                                    state.paragraphStarts.getOrNull(state.viewedParagraph) ?: 0
+                                                },
+                                            )
+                                        },
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("Xuất sách (EPUB, Word)") },
                                         onClick = {
                                             menu = false
@@ -333,7 +392,24 @@ fun ReaderScreen(
             }
         },
         bottomBar = {
-            AnimatedVisibility(chrome, enter = expandVertically(), exit = shrinkVertically()) {
+            val range = selected
+            if (range != null) {
+                SelectionBar(
+                    count = range.last - range.first + 1,
+                    colors = colors,
+                    onQuote = {
+                        startQuote(range)
+                        selected = null
+                    },
+                    onBookmark = {
+                        viewModel.addBookmarkAt(range.first)
+                        scope.launch { snackbar.showSnackbar("Đã đánh dấu câu đầu của đoạn chọn") }
+                        selected = null
+                    },
+                    onCancel = { selected = null },
+                )
+            }
+            AnimatedVisibility(chrome && range == null, enter = expandVertically(), exit = shrinkVertically()) {
                 PlayerBar(state, viewModel, colors, onBookmark = {
                     viewModel.addBookmark()
                     scope.launch { snackbar.showSnackbar("Đã đánh dấu câu đang đọc") }
@@ -381,7 +457,9 @@ fun ReaderScreen(
             ChapterText(
                 state,
                 colors,
-                onTapSentence = viewModel::playFrom,
+                selection = selected,
+                onTapSentence = ::tapSentence,
+                onLongPressSentence = ::startSelecting,
                 onViewedParagraph = viewModel::onViewedParagraph,
             )
         }
@@ -444,6 +522,13 @@ fun ReaderScreen(
         Sheet.NONE -> Unit
     }
     if (editing) EditChapterDialog(state, viewModel, onClose = { editing = false })
+    quoteDraft?.let { draft ->
+        QuoteEditor(
+            initial = draft,
+            onSave = viewModel::saveQuote,
+            onClose = { quoteDraft = null },
+        )
+    }
 }
 
 /** The sentence being read stays between this margin from the top and this fraction of the screen. */
@@ -716,11 +801,14 @@ private val MAX_COLUMN_WIDTH = 680.dp
 private fun ChapterText(
     state: ReaderUiState,
     colors: ReaderColors,
+    selection: IntRange?,
     onTapSentence: (Int) -> Unit,
+    onLongPressSentence: (Int) -> Unit,
     onViewedParagraph: (Int) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val layout = pageLayout(maxWidth)
+        val latestTap by rememberUpdatedState(onTapSentence)
         val listState = rememberLazyListState()
         val prefs = state.readerPrefs
         val starts = state.paragraphStarts
@@ -811,9 +899,10 @@ private fun ChapterText(
             itemsIndexed(starts, key = { p, _ -> "${state.chapterIndex}/$p" }) { p, start ->
                 val end = starts.getOrNull(p + 1) ?: state.sentences.size
                 val highlighted = state.currentSentence.takeIf { it in start until end }
+                val picked = selection?.takeIf { it.first < end && it.last >= start }
                 val paragraph =
-                    remember(state.sentences, start, end, highlighted, colors) {
-                        paragraphText(state.sentences, start, end, highlighted, colors, onTapSentence)
+                    remember(state.sentences, start, end, highlighted, colors, picked) {
+                        paragraphText(state.sentences, start, end, highlighted, picked, colors) { latestTap(it) }
                     }
                 val isHeading = p == 0 && heading?.fromContent == true
                 // A topic heading inside the chapter: bold, with a little air above it.
@@ -844,7 +933,23 @@ private fun ChapterText(
                                 isTopic -> bodyStyle.copy(fontWeight = FontWeight.Bold, textAlign = TextAlign.Start)
                                 else -> bodyStyle
                             },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier =
+                            Modifier.fillMaxWidth().pointerInput(start, end, state.sentences) {
+                                // Long press picks the sentence under the finger (quote, bookmark).
+                                detectTapGestures(onLongPress = { at ->
+                                    val layout = layouts[p] ?: return@detectTapGestures
+                                    val offset = layout.getOffsetForPosition(at)
+                                    var from = 0
+                                    for (i in start until end) {
+                                        val to = from + state.sentences[i].length
+                                        if (offset <= to || i == end - 1) {
+                                            onLongPressSentence(i)
+                                            return@detectTapGestures
+                                        }
+                                        from = to + 1
+                                    }
+                                })
+                            },
                     )
                     if (isHeading) Ornament(colors.text)
                 }
@@ -854,6 +959,7 @@ private fun ChapterText(
 }
 
 private const val SKIPPED_ALPHA = 0.45f
+private const val SELECTED_ALPHA = 0.2f
 private const val SCROLL_HIDE_PX = 6f
 
 /** "──── ❦ ────" under a chapter title. */
@@ -912,6 +1018,7 @@ private fun paragraphText(
     start: Int,
     end: Int,
     highlighted: Int?,
+    selected: IntRange?,
     colors: ReaderColors,
     onTap: (Int) -> Unit,
 ): AnnotatedString =
@@ -920,7 +1027,9 @@ private fun paragraphText(
         for (i in start until end) {
             if (i > start) append(' ')
             withLink(LinkAnnotation.Clickable(tag = "s$i", styles = plain) { onTap(i) }) {
-                if (i == highlighted) {
+                if (selected != null && i in selected) {
+                    withStyle(SpanStyle(background = colors.text.copy(alpha = SELECTED_ALPHA))) { append(sentences[i]) }
+                } else if (i == highlighted) {
                     withStyle(SpanStyle(background = colors.highlight)) { append(sentences[i]) }
                 } else {
                     append(sentences[i])
@@ -1304,6 +1413,50 @@ private fun <T> ChipRow(
             options.forEach { (value, text) ->
                 FilterChip(selected = value == selected, onClick = { onSelect(value) }, label = { Text(text) })
             }
+        }
+    }
+}
+
+/** Shown while sentences are picked for a quote: how many, and what to do with them. */
+@Composable
+private fun SelectionBar(
+    count: Int,
+    colors: ReaderColors,
+    onQuote: () -> Unit,
+    onBookmark: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.background)
+            .navigationBarsPadding()
+            .padding(12.dp),
+    ) {
+        Text(
+            "Đã chọn $count câu. Chạm vào câu khác để chọn thêm hoặc bớt.",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.text,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                Button(onClick = { menu = true }) {
+                    Text("Trích dẫn")
+                    Icon(Icons.Filled.ArrowDropDown, null)
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Tạo trích dẫn") }, onClick = {
+                        menu = false
+                        onQuote()
+                    })
+                    DropdownMenuItem(text = { Text("Đánh dấu") }, onClick = {
+                        menu = false
+                        onBookmark()
+                    })
+                }
+            }
+            TextButton(onClick = onCancel) { Text("Huỷ") }
         }
     }
 }

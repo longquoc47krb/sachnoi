@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
@@ -231,6 +232,7 @@ fun ProfileScreen(
     onVoiceSettings: () -> Unit,
     onVoices: () -> Unit,
     onAiSettings: () -> Unit,
+    onQuotes: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
@@ -283,6 +285,7 @@ fun ProfileScreen(
         SoftCard(padding = 4.dp) {
             MenuRow(Icons.Outlined.History, "Lịch sử đọc và nghe", onClick = onHistory)
             MenuRow(Icons.Outlined.FavoriteBorder, "Sách yêu thích", onClick = onFavorites)
+            MenuRow(Icons.Outlined.FormatQuote, "Trích dẫn", onClick = onQuotes)
             MenuRow(Icons.Outlined.BarChart, "Thống kê", onClick = onStats)
             MenuRow(Icons.Outlined.Backup, "Sao lưu và khôi phục") { dialog = ProfileDialog.BACKUP }
             MenuRow(Icons.Outlined.Palette, "Giao diện", value = s.themeMode.label) { dialog = ProfileDialog.THEME }

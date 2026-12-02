@@ -24,8 +24,9 @@ import javax.inject.Singleton
         BookPronunciationEntity::class,
         FolderEntity::class,
         FolderBookEntity::class,
+        QuoteEntity::class,
     ],
-    version = 9,
+    version = 10,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -36,6 +37,8 @@ import javax.inject.Singleton
         AutoMigration(from = 7, to = 8),
         // Thư mục sách: two new tables.
         AutoMigration(from = 8, to = 9),
+        // Trích dẫn: one new table.
+        AutoMigration(from = 9, to = 10),
     ],
     exportSchema = true,
 )
@@ -47,6 +50,8 @@ abstract class SachNoiDatabase : RoomDatabase() {
     abstract fun pronunciationDao(): PronunciationDao
 
     abstract fun folderDao(): FolderDao
+
+    abstract fun quoteDao(): QuoteDao
 }
 
 @Module
@@ -69,4 +74,7 @@ object DatabaseModule {
 
     @Provides
     fun folderDao(db: SachNoiDatabase): FolderDao = db.folderDao()
+
+    @Provides
+    fun quoteDao(db: SachNoiDatabase): QuoteDao = db.quoteDao()
 }
