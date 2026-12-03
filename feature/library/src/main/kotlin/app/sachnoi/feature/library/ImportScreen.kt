@@ -111,6 +111,7 @@ fun ImportScreen(
                 }
             }
             state.importResults.forEach { ResultRow(it, onOpenBook) }
+            WifiTransferSection(onOpenBook)
             ScanSection(onOpenBook)
             InfoBox()
         }
