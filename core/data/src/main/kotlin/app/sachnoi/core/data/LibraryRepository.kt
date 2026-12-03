@@ -542,9 +542,18 @@ class LibraryRepository
             uri: Uri,
         ): Boolean =
             withContext(io) {
-                val book = bookDao.get(id)?.book ?: return@withContext false
                 val bytes =
                     context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext false
+                setCustomCoverBytes(id, bytes)
+            }
+
+        /** Uses the image in [bytes] (a downloaded cover) as the book's cover. False if it is not a readable image. */
+        suspend fun setCustomCoverBytes(
+            id: String,
+            bytes: ByteArray,
+        ): Boolean =
+            withContext(io) {
+                val book = bookDao.get(id)?.book ?: return@withContext false
                 // A new name each time, so the cover shown refreshes (images are cached by path).
                 val target = File(coversDir, "$id-custom-${System.currentTimeMillis()}.jpg")
                 if (!covers.saveImage(bytes, target)) return@withContext false

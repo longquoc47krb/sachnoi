@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.sachnoi.core.data.BookMatch
+import app.sachnoi.core.data.BookMetadataLookup
 import app.sachnoi.core.data.FolderNames
 import app.sachnoi.core.data.FolderRepository
 import app.sachnoi.core.data.ImportResult
@@ -16,6 +18,7 @@ import app.sachnoi.core.model.LibraryBook
 import app.sachnoi.core.model.LibrarySort
 import app.sachnoi.core.model.ReadingStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -72,6 +75,8 @@ data class LibraryUiState(
     /** Book being edited (title, authors, cover). */
     val editing: LibraryBook? = null,
     val editMessage: String? = null,
+    /** The online look-up in "Sửa thông tin sách". */
+    val lookup: BookLookupState = BookLookupState(),
     val grid: Boolean = true,
     val importing: Boolean = false,
     /** One-shot summary of the last import, shown in a snackbar. */
@@ -104,12 +109,20 @@ data class LibraryUiState(
     val folderMessage: String? = null,
 )
 
+/** The online look-up of a book's details: running, the matches, or why it failed. */
+data class BookLookupState(
+    val busy: Boolean = false,
+    val results: List<BookMatch>? = null,
+    val error: String? = null,
+)
+
 @HiltViewModel
 class LibraryViewModel
     @Inject
     constructor(
         private val repository: LibraryRepository,
         private val folderRepository: FolderRepository,
+        private val metadata: BookMetadataLookup,
         private val savedState: SavedStateHandle,
     ) : ViewModel() {
         private val ui =
@@ -198,7 +211,77 @@ class LibraryViewModel
 
         fun showActions(book: LibraryBook?) = ui.update { it.copy(actionsFor = book) }
 
-        fun edit(book: LibraryBook?) = ui.update { it.copy(editing = book, actionsFor = null, editMessage = null) }
+        fun edit(book: LibraryBook?) =
+            ui.update { it.copy(editing = book, actionsFor = null, editMessage = null, lookup = BookLookupState()) }
+
+        /** Looks the book up on Open Library and Google Books (only now: the title goes to them). */
+        fun lookUp(
+            title: String,
+            authors: String,
+        ) {
+            viewModelScope.launch {
+                ui.update { it.copy(lookup = BookLookupState(busy = true)) }
+                val state =
+                    try {
+                        val found = metadata.search(title, authors.split(',', ';').firstOrNull())
+                        BookLookupState(results = found)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        BookLookupState(error = e.message ?: "Không tìm được thông tin sách.")
+                    }
+                ui.update { it.copy(lookup = state) }
+            }
+        }
+
+        /**
+         * Fills the book from [match]: the author, the cover, the title, each only if asked; what is not asked
+         * stays as typed ([title], [authors]). The sheet closes when it is done.
+         */
+        fun applyMatch(
+            book: LibraryBook,
+            match: BookMatch,
+            fillAuthors: Boolean,
+            fillCover: Boolean,
+            fillTitle: Boolean,
+            title: String,
+            authors: String,
+        ) {
+            viewModelScope.launch {
+                ui.update { it.copy(lookup = it.lookup.copy(busy = true)) }
+                val newTitle = if (fillTitle) match.title else title
+                val newAuthors =
+                    if (fillAuthors &&
+                        match.authors.isNotEmpty()
+                    ) {
+                        match.authors
+                    } else {
+                        authors.split(',', ';', '\n')
+                    }
+                repository.updateBookInfo(book.id, newTitle, newAuthors)
+                var message: String? = null
+                if (fillCover) {
+                    val bytes = match.coverUrl?.let { metadata.cover(it) }
+                    if (bytes == null || !repository.setCustomCoverBytes(book.id, bytes)) {
+                        message = "Đã điền thông tin nhưng không tải được ảnh bìa."
+                    }
+                }
+                ui.update {
+                    it.copy(
+                        editing =
+                            if (message ==
+                                null
+                            ) {
+                                null
+                            } else {
+                                it.editing
+                            },
+                        editMessage = message,
+                        lookup = BookLookupState(),
+                    )
+                }
+            }
+        }
 
         fun saveInfo(
             book: LibraryBook,

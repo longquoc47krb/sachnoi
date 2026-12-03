@@ -208,6 +208,11 @@ fun LibraryScreen(
                 EditBookSheet(
                     book,
                     onSave = { title, authors -> viewModel.saveInfo(book, title, authors) },
+                    lookup = state.lookup,
+                    onLookUp = viewModel::lookUp,
+                    onApplyMatch = { m, a, c, t, title, authors ->
+                        viewModel.applyMatch(book, m, a, c, t, title, authors)
+                    },
                     onCover = { viewModel.setCover(book, it) },
                     onPickCover = { viewModel.pickCover(book, it) },
                     onClose = { viewModel.edit(null) },

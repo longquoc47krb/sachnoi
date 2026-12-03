@@ -24,8 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.sachnoi.core.data.BookMatch
 import app.sachnoi.core.designsystem.BookCover
 import app.sachnoi.core.designsystem.SachNoiColors
 import app.sachnoi.core.model.CoverChoice
@@ -52,6 +56,16 @@ import app.sachnoi.core.model.LibraryBook
 @Composable
 fun EditBookSheet(
     book: LibraryBook,
+    lookup: BookLookupState,
+    onLookUp: (title: String, authors: String) -> Unit,
+    onApplyMatch: (
+        match: BookMatch,
+        fillAuthors: Boolean,
+        fillCover: Boolean,
+        fillTitle: Boolean,
+        title: String,
+        authors: String,
+    ) -> Unit,
     onSave: (title: String, authors: List<String>) -> Unit,
     onCover: (CoverChoice) -> Unit,
     onPickCover: (Uri) -> Unit,
@@ -81,6 +95,7 @@ fun EditBookSheet(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        OnlineLookup(book, title, authors, lookup, onLookUp, onApplyMatch)
         Text("Ảnh bìa", style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CoverOption(
@@ -192,5 +207,110 @@ private fun CoverOption(
             color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(96.dp).height(32.dp),
         )
+    }
+}
+
+/** "Tìm thông tin trên mạng": fills a missing author or cover from Open Library / Google Books. */
+@Composable
+private fun OnlineLookup(
+    book: LibraryBook,
+    title: String,
+    authors: String,
+    lookup: BookLookupState,
+    onLookUp: (String, String) -> Unit,
+    onApply: (BookMatch, Boolean, Boolean, Boolean, String, String) -> Unit,
+) {
+    val noAuthor = authors.isBlank()
+    val noCover = book.ownCoverPath == null
+    // What to fill: the author and the cover when the book lacks them, the title only if asked.
+    var fillAuthors by rememberSaveable(book.id) { mutableStateOf(noAuthor) }
+    var fillCover by rememberSaveable(book.id) { mutableStateOf(noCover) }
+    var fillTitle by rememberSaveable(book.id) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Thông tin từ mạng", style = MaterialTheme.typography.titleSmall)
+        Text(
+            buildString {
+                if (noAuthor || noCover) {
+                    append("Sách này chưa có ")
+                    append(
+                        listOfNotNull(
+                            "tác giả".takeIf { noAuthor },
+                            "ảnh bìa riêng".takeIf { noCover },
+                        ).joinToString(" và "),
+                    )
+                    append(". ")
+                }
+                append("Bấm tìm thì tên sách được gửi tới Open Library và Google Books; lúc khác app không gửi gì.")
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (lookup.busy) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else {
+            OutlinedButton(onClick = { onLookUp(title, authors) }, enabled = title.isNotBlank()) {
+                Text("Tìm thông tin sách")
+            }
+        }
+        lookup.error?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        lookup.results?.let { results ->
+            if (results.isEmpty()) {
+                Text(
+                    "Không thấy sách nào khớp. Thử sửa tên sách cho ngắn gọn hơn.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CheckChip("Tác giả", fillAuthors) { fillAuthors = it }
+                    CheckChip("Ảnh bìa", fillCover) { fillCover = it }
+                    CheckChip("Tên sách", fillTitle) { fillTitle = it }
+                }
+                Text("Chạm vào một kết quả để điền:", style = MaterialTheme.typography.labelMedium)
+                results.forEach { m ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
+                            .clickable(enabled = !lookup.busy) {
+                                onApply(m, fillAuthors, fillCover, fillTitle, title, authors)
+                            }.padding(10.dp),
+                    ) {
+                        Text(m.title, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            listOfNotNull(
+                                m.authors.joinToString(", ").takeIf { it.isNotBlank() },
+                                m.year,
+                                "có ảnh bìa".takeIf { m.coverUrl != null },
+                                m.source,
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CheckChip(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.clip(RoundedCornerShape(8.dp)).clickable { onChange(!checked) }.padding(end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onChange)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
