@@ -41,7 +41,7 @@ class VietnamesePhonemizer private constructor(
         text: String,
         out: MutableList<String>,
     ) {
-        for (part in CLAUSE.split(Normalizer.normalize(text, Normalizer.Form.NFC))) {
+        for (part in CLAUSE.split(fixLookalikes(Normalizer.normalize(text, Normalizer.Form.NFC)))) {
             if (part.length == 1 && part[0] in PUNCTUATION) {
                 if (out.isNotEmpty()) out[out.lastIndex] = out.last() + part
                 continue
@@ -68,18 +68,51 @@ class VietnamesePhonemizer private constructor(
 
     /** True when every word of [text] is a known Vietnamese syllable (no letter-by-letter fallback). */
     fun isFullyKnown(text: String): Boolean =
-        WORD.findAll(Normalizer.normalize(text, Normalizer.Form.NFC).lowercase()).all { lookup(it.value) != null }
+        WORD
+            .findAll(fixLookalikes(Normalizer.normalize(text, Normalizer.Form.NFC)).lowercase())
+            .all { lookup(it.value) != null }
 
     private fun syllable(word: String): List<String> {
         lookup(word)?.let { return listOf(it) }
-        // Not Vietnamese (a foreign name, a typo): read it letter by letter.
-        return word
-            .mapNotNull { ch ->
-                LETTER_NAMES[ch]?.let { name -> name.split(' ').mapNotNull(::lookup).joinToString(" ") }
-            }.filter { it.isNotEmpty() }
+        // Not Vietnamese (a foreign name, a typo): read it letter by letter, each letter a word of its own
+        // (run together the letters were one long unpronounceable sound).
+        val spelled =
+            word
+                .mapNotNull { ch ->
+                    LETTER_NAMES[ch]?.let { name -> name.split(' ').mapNotNull(::lookup).joinToString(" ") }
+                }.filter { it.isNotEmpty() }
+                .joinToString(" ")
+        return if (spelled.isEmpty()) emptyList() else listOf(spelled)
     }
 
-    private fun lookup(word: String): String? = table[word] ?: table[toOtherToneStyle(word)]
+    private fun lookup(word: String): String? = table[word] ?: table[toOtherToneStyle(word)] ?: byAnalogy(word)
+
+    private fun listed(word: String): String? = table[word] ?: table[toOtherToneStyle(word)]
+
+    /**
+     * A syllable the table lacks (it holds what espeak-ng was asked for, and some real syllables such as
+     * "hoạch" or "soóc" were not) said like the close one it does hold:
+     *  - a doubled o of loanwords ("soóc", "boong") is said as one o: "sóc", "bong";
+     *  - the glide of "oa", "oă", "oe" after an onset ("hoạch", "khoách") is a "w" added to the same
+     *    syllable without the o ("hạch", "khách").
+     */
+    private fun byAnalogy(word: String): String? {
+        DOUBLED_O.find(word)?.let { m ->
+            listed(word.removeRange(m.range.first, m.range.first + 1))?.let { return it }
+        }
+        val onset = ONSET.find(word)?.value.orEmpty()
+        val rest = word.substring(onset.length)
+        if (rest.length > 1 && rest[0] == 'o' && baseLetter(rest[1]) in GLIDE_VOWELS) {
+            val phonemes = listed(onset + rest.substring(1)) ?: return null
+            val stress = phonemes.indexOf('ˈ')
+            if (stress >= 0 && !phonemes.startsWith("w", stress)) {
+                return phonemes.substring(0, stress) + "w" + phonemes.substring(stress)
+            }
+        }
+        return null
+    }
+
+    private fun baseLetter(ch: Char): Char = Normalizer.normalize(ch.toString(), Normalizer.Form.NFD)[0]
 
     companion object {
         /** Phonemes given as they are: `⟦məʃˈiːn⟧`. */
@@ -93,6 +126,15 @@ class VietnamesePhonemizer private constructor(
         private val WORD = Regex("""\p{L}+""")
         private val HYPHENATED = Regex("""\p{L}+(?:-\p{L}+)*""")
         private val CAMEL_BOUNDARY = Regex("""(?<=\p{Ll})(?=\p{Lu})""")
+        private val DOUBLED_O = Regex("o(?=[oóòỏõọ])")
+        private val ONSET = Regex("^(?:ngh|ng|nh|ch|gh|gi|kh|ph|th|tr|[bcdđghklmnprstvx])")
+        private val GLIDE_VOWELS = setOf('a', 'ă', 'e')
+
+        /**
+         * Some books write capital Đ as the Latin "Ð" (U+00D0), which looks the same: without this
+         * "Vũ Ðại" lost its first sound ("Vũ i").
+         */
+        fun fixLookalikes(text: String): String = text.replace('Ð', 'Đ').replace('ð', 'đ').replace('Ɖ', 'Đ')
 
         /** Letter names used when a word is not a Vietnamese syllable. */
         private val LETTER_NAMES: Map<Char, String> =

@@ -12,6 +12,9 @@ object UnicodeNormalizer {
     fun normalize(text: String): String =
         Normalizer
             .normalize(text, Normalizer.Form.NFC)
+            // Capital Đ written as the look-alike Latin Ð (U+00D0): same shape, a different letter.
+            .replace('Ð', 'Đ')
+            .replace('ð', 'đ')
             .replace(whitespace, " ")
             .trim()
 }

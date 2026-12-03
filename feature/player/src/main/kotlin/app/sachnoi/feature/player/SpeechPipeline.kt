@@ -4,7 +4,6 @@ import android.util.Log
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.text.english.EnglishIpa
 import app.sachnoi.text.english.EnglishToVietnamese
-import app.sachnoi.text.normalizer.Clauses
 import app.sachnoi.text.normalizer.LanguageGuesser
 import app.sachnoi.text.normalizer.MixedLanguage
 import app.sachnoi.text.normalizer.PauseKind
@@ -321,17 +320,16 @@ class SentenceAudio(
         pitch: Float,
         englishVoiceId: String? = null,
     ): Pair<PcmAudio, Float> {
-        val pauses = innerPauses()
-        val clauses = if (pauses != null) Clauses.split(text) else emptyList()
-        if (pauses == null || clauses.size < 2) {
+        val cut = SentencePieces.of(text, innerPauses())
+        if (cut.size < 2) {
             val parts = plan(text, voiceId, englishVoiceId)
             val engineSpeed = engineSpeed(parts, speed)
             return audioOf(parts, engineSpeed, pitch) to engineSpeed
         }
-        val plans = clauses.map { plan(it.text, voiceId, englishVoiceId) }
+        val plans = cut.map { plan(it.text, voiceId, englishVoiceId) }
         val engineSpeed = engineSpeed(plans.flatten(), speed)
         val pieces = plans.map { audioOf(it, engineSpeed, pitch) }
-        val gaps = clauses.dropLast(1).map { (pauses(it.pause ?: PauseKind.COMMA) / engineSpeed).toInt() }
+        val gaps = cut.dropLast(1).map { (it.gapMs / engineSpeed).toInt() }
         return PcmJoin.join(pieces, List(pieces.size) { false }, gaps) to engineSpeed
     }
 
@@ -357,12 +355,12 @@ class SentenceAudio(
         englishVoiceId: String? = null,
     ): Boolean {
         val c = cache?.takeIf { it.enabled } ?: return false
-        val clauses = if (innerPauses() != null) Clauses.split(text).map { it.text } else emptyList()
+        val cut = SentencePieces.of(text, innerPauses())
         val plans =
-            if (clauses.size < 2) {
+            if (cut.size < 2) {
                 listOf(plan(text, voiceId, englishVoiceId))
             } else {
-                clauses.map { plan(it, voiceId, englishVoiceId) }
+                cut.map { plan(it.text, voiceId, englishVoiceId) }
             }
         val engineSpeed = engineSpeed(plans.flatten(), speed)
         var made = false
