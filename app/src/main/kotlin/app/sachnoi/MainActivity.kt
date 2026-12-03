@@ -57,6 +57,7 @@ import app.sachnoi.feature.settings.HistoryScreen
 import app.sachnoi.feature.settings.ProfileScreen
 import app.sachnoi.feature.settings.SettingsScreen
 import app.sachnoi.feature.settings.StatsScreen
+import app.sachnoi.feature.settings.StorageScreen
 import app.sachnoi.feature.settings.SubScreen
 import app.sachnoi.feature.voices.VoiceLabScreen
 import app.sachnoi.feature.voices.VoicesScreen
@@ -95,6 +96,9 @@ data class ReaderRoute(
 
 @Serializable
 object QuotesRoute
+
+@Serializable
+object StorageRoute
 
 @Serializable
 object PlayerRoute
@@ -280,7 +284,11 @@ private fun SachNoiApp() {
                         onVoices = { nav.navigate(VoicesRoute) },
                         onAiSettings = { nav.navigate(AiSettingsRoute) },
                         onQuotes = { nav.navigate(QuotesRoute) },
+                        onStorage = { nav.navigate(StorageRoute) },
                     )
+                }
+                composable<StorageRoute> {
+                    SubScreen("Dọn dung lượng", onBack = { nav.popBackStack() }) { StorageScreen(it) }
                 }
                 composable<QuotesRoute> {
                     QuotesScreen(

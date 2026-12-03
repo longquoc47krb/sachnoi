@@ -24,12 +24,14 @@ import app.sachnoi.core.data.PerformanceSettings
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.SentenceRepository
+import app.sachnoi.core.data.voices.VoiceUsage
 import app.sachnoi.core.model.CheckpointReason
 import app.sachnoi.core.model.PlaybackPrefs
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.text.normalizer.PauseKind
 import app.sachnoi.text.normalizer.PronunciationDictionary
 import app.sachnoi.text.normalizer.RepeatedHeadings
+import app.sachnoi.tts.onnx.SherpaPiperEngine
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -62,6 +64,8 @@ class TtsPlayer(
     private val stats: ListeningStats? = null,
     /** How hard the app works on this phone: look-ahead, threads, inner pauses, expressiveness. */
     private val performance: PerformanceSettings? = null,
+    /** Remembers when each voice was used (for "Dọn dung lượng"). */
+    private val voiceUsage: VoiceUsage? = null,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     /** When the time listened was last counted; null while not playing. */
     private var listenMark: Long? = null
@@ -421,6 +425,9 @@ class TtsPlayer(
             }
         // The sentence the listener chose is always read, even a repeated heading or the other language.
         val skip = headings + bilingual.skip - index
+        if (prefs.voiceId.startsWith(SherpaPiperEngine.VOICE_PREFIX)) {
+            voiceUsage?.touch(SherpaPiperEngine.dirOf(prefs.voiceId))
+        }
         pipeline.start(
             texts,
             index,

@@ -18,6 +18,7 @@ import app.sachnoi.core.data.PerformanceSettings
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.PronunciationRepository
 import app.sachnoi.core.data.SentenceRepository
+import app.sachnoi.core.data.voices.VoiceUsage
 import app.sachnoi.feature.player.music.BackgroundMusic
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -44,6 +45,8 @@ class PlaybackService : MediaSessionService() {
 
     @Inject lateinit var performance: PerformanceSettings
 
+    @Inject lateinit var voiceUsage: VoiceUsage
+
     private var session: MediaSession? = null
 
     override fun onCreate() {
@@ -51,7 +54,17 @@ class PlaybackService : MediaSessionService() {
         // The audio cache gets the size of the performance level once per level (not on every start).
         performance.consumeLevelChange()?.let { audioCache.limitBytes = it.audioCacheBytes }
         val player =
-            TtsPlayer(this, library, sentences, settings, pronunciations, audioCache, listeningStats, performance)
+            TtsPlayer(
+                this,
+                library,
+                sentences,
+                settings,
+                pronunciations,
+                audioCache,
+                listeningStats,
+                performance,
+                voiceUsage,
+            )
         // Background music plays while reading does, and stops with it.
         player.addListener(
             object : Player.Listener {

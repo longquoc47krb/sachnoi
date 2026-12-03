@@ -233,6 +233,7 @@ fun ProfileScreen(
     onVoices: () -> Unit,
     onAiSettings: () -> Unit,
     onQuotes: () -> Unit,
+    onStorage: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
@@ -388,7 +389,15 @@ fun ProfileScreen(
                         enabled = s.cacheBytes > 0,
                     ) { Text("Xoá bộ nhớ đệm") }
                 },
-                dismissButton = { TextButton(onClick = { dialog = ProfileDialog.NONE }) { Text("Đóng") } },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            dialog = ProfileDialog.NONE
+                            onStorage()
+                        }) { Text("Dọn dung lượng…") }
+                        TextButton(onClick = { dialog = ProfileDialog.NONE }) { Text("Đóng") }
+                    }
+                },
             )
         ProfileDialog.ABOUT ->
             AlertDialog(
