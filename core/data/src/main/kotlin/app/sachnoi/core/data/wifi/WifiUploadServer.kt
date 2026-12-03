@@ -22,10 +22,17 @@ class WifiUploadServer(
     private val tempDir: File,
     private val extensions: Set<String>,
     private val maxBytes: Long = MAX_BYTES,
+    /** How long a connection may stay silent before its request starts (browsers open spare ones). */
+    private val headTimeoutMs: Int = HEAD_TIMEOUT_MS,
     private val onFile: (name: String, file: File) -> String,
 ) : Closeable {
     private var server: ServerSocket? = null
     private val pool = Executors.newCachedThreadPool()
+
+    /** Connections being served, closed with the server so none outlives it. */
+    private val open =
+        java.util.concurrent.ConcurrentHashMap
+            .newKeySet<Socket>()
 
     @Volatile private var closed = false
 
@@ -49,6 +56,7 @@ class WifiUploadServer(
     override fun close() {
         closed = true
         runCatching { server?.close() }
+        open.forEach { runCatching { it.close() } }
         pool.shutdownNow()
         tempDir.listFiles()?.forEach { it.delete() }
     }
@@ -56,16 +64,35 @@ class WifiUploadServer(
     private fun acceptLoop(s: ServerSocket) {
         while (!closed) {
             val socket = runCatching { s.accept() }.getOrNull() ?: break
-            runCatching { pool.execute { socket.use(::handle) } }.onFailure { runCatching { socket.close() } }
+            open += socket
+            runCatching { pool.execute { serve(socket) } }.onFailure {
+                open -= socket
+                runCatching { socket.close() }
+            }
+        }
+    }
+
+    /**
+     * Serves one connection. Whatever goes wrong on it (a spare connection a browser never used, a reset,
+     * a timeout) ends that connection only: an error here must never reach the app.
+     */
+    private fun serve(socket: Socket) {
+        try {
+            socket.use(::handle)
+        } catch (e: Exception) {
+            // A broken or silent connection: nothing to tell anyone.
+        } finally {
+            open -= socket
         }
     }
 
     private fun handle(socket: Socket) {
-        socket.soTimeout = READ_TIMEOUT_MS
+        socket.soTimeout = headTimeoutMs
         val input = BufferedInputStream(socket.getInputStream())
         val out = socket.getOutputStream()
         val head = readHead(input) ?: return respond(out, 400, "Yêu cầu không hợp lệ")
         val request = parseRequest(head) ?: return respond(out, 400, "Yêu cầu không hợp lệ")
+        socket.soTimeout = READ_TIMEOUT_MS // the file itself may take a while
         if (request.query["k"] != token) return respond(out, 403, "Thiếu hoặc sai mã trong địa chỉ")
         when {
             request.method == "GET" && request.path == "/" -> respond(out, 200, PAGE, "text/html; charset=utf-8")
@@ -157,6 +184,7 @@ class WifiUploadServer(
         private const val BUFFER = 64 * 1024
         private const val MAX_HEAD = 16 * 1024
         private const val READ_TIMEOUT_MS = 60_000
+        private const val HEAD_TIMEOUT_MS = 15_000
         private val REASONS =
             mapOf(
                 200 to "OK",

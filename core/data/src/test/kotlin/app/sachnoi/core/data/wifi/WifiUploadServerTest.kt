@@ -83,6 +83,31 @@ class WifiUploadServerTest {
     }
 
     @Test
+    fun `a silent connection ends quietly and the server keeps working`() {
+        val crashes = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> crashes += e }
+        try {
+            val quick = WifiUploadServer("123456", dir, setOf("epub"), headTimeoutMs = 150) { _, _ -> "ok" }
+            val quickPort = quick.start(18800..18820)
+            // A spare connection opened and never used, like a browser does.
+            val idle = java.net.Socket("127.0.0.1", quickPort)
+            Thread.sleep(600)
+            idle.close()
+            val c = URL("http://127.0.0.1:$quickPort/?k=123456").openConnection() as HttpURLConnection
+            assertEquals(200, c.responseCode)
+            // Closing the server also ends a connection that is still waiting.
+            val waiting = java.net.Socket("127.0.0.1", quickPort)
+            quick.close()
+            Thread.sleep(300)
+            waiting.close()
+            assertTrue("uncaught: $crashes", crashes.isEmpty())
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(previous)
+        }
+    }
+
+    @Test
     fun `a name cannot leave its folder`() {
         assertEquals("passwd.epub", WifiUploadServer.safeName("../../etc/passwd.epub"))
         assertEquals("a_b.pdf", WifiUploadServer.safeName("a:b.pdf"))
