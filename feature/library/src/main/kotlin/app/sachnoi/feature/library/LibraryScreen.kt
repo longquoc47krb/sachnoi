@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.FindInPage
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.AlertDialog
@@ -96,6 +97,7 @@ fun LibraryScreen(
     onListen: (bookId: String) -> Unit,
     onImport: () -> Unit,
     onOpenFolder: (folderId: Long) -> Unit,
+    onSearchContent: (query: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -124,6 +126,9 @@ fun LibraryScreen(
                                 viewModel::setFolderSort,
                             )
                         } else {
+                            IconButton(onClick = { onSearchContent(state.query) }) {
+                                Icon(Icons.Outlined.FindInPage, "Tìm trong nội dung mọi sách")
+                            }
                             SortMenu(state.sort, viewModel::setSort)
                         }
                     },

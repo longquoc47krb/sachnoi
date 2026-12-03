@@ -99,3 +99,53 @@ class BookSearcher
             const val MAX_HITS = 200
         }
     }
+
+/** The matches found in one book of the library. */
+data class BookHits(
+    val bookId: String,
+    val title: String,
+    val hits: List<SearchHit>,
+)
+
+/**
+ * "Tìm trong cả thư viện": the in-book search ([BookSearcher]) over every book, the books read most
+ * recently first. A book shows at most [perBook] matches and the whole search stops at [total], so a
+ * common word does not bury everything else. Books are read on the phone only; nothing is sent.
+ */
+@Singleton
+class LibrarySearcher
+    @Inject
+    constructor(
+        private val books: BookSearcher,
+    ) {
+        /** [onProgress] gets (books done, books in all); [onBook] each book that has matches, as it is found. */
+        suspend fun search(
+            library: List<app.sachnoi.core.model.LibraryBook>,
+            query: String,
+            matchAccents: Boolean,
+            perBook: Int = PER_BOOK,
+            total: Int = TOTAL,
+            onProgress: (done: Int, of: Int) -> Unit = { _, _ -> },
+            onBook: (BookHits) -> Unit,
+        ) {
+            if (query.isBlank()) return
+            val ordered = library.sortedByDescending { it.lastOpenedAtMillis ?: it.addedAtMillis }
+            var found = 0
+            for ((i, book) in ordered.withIndex()) {
+                coroutineContext.ensureActive()
+                val hits = mutableListOf<SearchHit>()
+                books.search(book.id, book.chapterCount, query, matchAccents, limit = perBook) { hits += it }
+                if (hits.isNotEmpty()) {
+                    onBook(BookHits(book.id, book.title, hits))
+                    found += hits.size
+                }
+                onProgress(i + 1, ordered.size)
+                if (found >= total) return
+            }
+        }
+
+        companion object {
+            const val PER_BOOK = 15
+            const val TOTAL = 300
+        }
+    }

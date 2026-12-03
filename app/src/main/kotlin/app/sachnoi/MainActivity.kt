@@ -45,6 +45,7 @@ import app.sachnoi.feature.library.FolderScreen
 import app.sachnoi.feature.library.HomeScreen
 import app.sachnoi.feature.library.ImportScreen
 import app.sachnoi.feature.library.LibraryScreen
+import app.sachnoi.feature.library.LibrarySearchScreen
 import app.sachnoi.feature.library.Shelf
 import app.sachnoi.feature.reader.BookDictionaryScreen
 import app.sachnoi.feature.reader.MiniPlayer
@@ -99,6 +100,12 @@ object QuotesRoute
 
 @Serializable
 object StorageRoute
+
+/** `query` lands in the search screen's SavedStateHandle (the words typed in the library's search field). */
+@Serializable
+data class LibrarySearchRoute(
+    val query: String = "",
+)
 
 @Serializable
 object PlayerRoute
@@ -250,6 +257,7 @@ private fun SachNoiApp() {
                         onListen = listen,
                         onImport = { nav.navigate(ImportRoute) },
                         onOpenFolder = { nav.navigate(FolderRoute(it)) },
+                        onSearchContent = { nav.navigate(LibrarySearchRoute(it)) },
                     )
                 }
                 composable<FolderRoute> {
@@ -286,6 +294,20 @@ private fun SachNoiApp() {
                         onQuotes = { nav.navigate(QuotesRoute) },
                         onStorage = { nav.navigate(StorageRoute) },
                     )
+                }
+                composable<LibrarySearchRoute> {
+                    SubScreen("Tìm trong mọi sách", onBack = { nav.popBackStack() }) {
+                        LibrarySearchScreen(
+                            onOpen = {
+                                bookId,
+                                chapter,
+                                sentence,
+                                ->
+                                nav.navigate(ReaderRoute(bookId, chapter, sentence))
+                            },
+                            modifier = it,
+                        )
+                    }
                 }
                 composable<StorageRoute> {
                     SubScreen("Dọn dung lượng", onBack = { nav.popBackStack() }) { StorageScreen(it) }

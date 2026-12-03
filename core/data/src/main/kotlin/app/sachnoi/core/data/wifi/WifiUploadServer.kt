@@ -101,7 +101,10 @@ class WifiUploadServer(
                     left -= n
                 }
             }
-            respond(out, 200, onFile(name, file))
+            val message = onFile(name, file)
+            // The temporary copy goes before the answer, so nothing is left behind once the computer sees "done".
+            dir.deleteRecursively()
+            respond(out, 200, message)
         } catch (e: java.io.IOException) {
             runCatching { respond(out, 500, "Lỗi khi nhận file: ${e.message}") }
         } finally {
