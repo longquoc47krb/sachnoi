@@ -83,4 +83,26 @@ class SentenceSplitterTest {
     fun `punctuation only segments are dropped`() {
         assertEquals(listOf("Hết chương."), texts("Hết chương.\n* * *\n—"))
     }
+
+    @Test
+    fun `numbered list items stay with their own number`() {
+        assertEquals(
+            listOf("1. Rửa sạch rau.", "2. Luộc trứng trong 10 phút.", "3. Bày ra đĩa và dùng nóng."),
+            texts("1. Rửa sạch rau. 2. Luộc trứng trong 10 phút. 3. Bày ra đĩa và dùng nóng."),
+        )
+    }
+
+    @Test
+    fun `numbered list one item per line is not split after the number`() {
+        assertEquals(
+            listOf("1. Rửa sạch rau.", "2) Luộc trứng.", "10. Dọn bếp."),
+            texts("1. Rửa sạch rau.\n2) Luộc trứng.\n10. Dọn bếp."),
+        )
+    }
+
+    @Test
+    fun `a number ending a sentence still ends it`() {
+        assertEquals(listOf("Anh sinh năm 1990.", "Em sinh năm 1992."), texts("Anh sinh năm 1990. Em sinh năm 1992."))
+        assertEquals(listOf("Tôi chọn số 7.", "Còn bạn?"), texts("Tôi chọn số 7. Còn bạn?"))
+    }
 }

@@ -81,11 +81,15 @@ class PiperBenchmarkTest {
         for (dir in voices!!.sortedBy { it.name }.filter { onlyVoice == null || it.name == onlyVoice }) {
             val threadOptions =
                 onlyThreads?.let { listOf(it) } ?: if (dir.name.contains("vais1000")) listOf(1, 2, 4) else listOf(2)
-            for (threads in threadOptions) {
-                val line = runCatching { benchmark(root, dir.name, threads, sentences, writeWav = threads == 2) }
-                val text = line.getOrElse { "%-40s %3d ERROR %s".format(dir.name.take(40), threads, it.message) }
-                out.appendLine(text)
-                File(reports, "piper-rows.txt").appendText(text + System.lineSeparator())
+            val speakerCount = if (args.getString("speakers") == "all") maxOf(1, SherpaPiperEngine.speakers(dir).size) else 1
+            for (sid in 0 until speakerCount) {
+                val voiceId = if (speakerCount > 1) "${dir.name}#$sid" else dir.name
+                for (threads in threadOptions) {
+                    val line = runCatching { benchmark(root, voiceId, threads, sentences, writeWav = threads == 2) }
+                    val text = line.getOrElse { "%-40s %3d ERROR %s".format(voiceId.take(40), threads, it.message) }
+                    out.appendLine(text)
+                    File(reports, "piper-rows.txt").appendText(text + System.lineSeparator())
+                }
             }
         }
         out.appendLine()
@@ -127,7 +131,7 @@ class PiperBenchmarkTest {
             }
             val rssMb = (rssKb() - rssBefore) / 1024.0
             engine.release()
-            if (writeWav && clips.isNotEmpty()) writeWav(File(reports, "piper-wav/$voiceId.wav"), clips)
+            if (writeWav && clips.isNotEmpty()) writeWav(File(reports, "piper-wav/${voiceId.replace('#', '_')}.wav"), clips, sentences)
             val p95 = rtfs.sorted().let { it[((it.size - 1) * 0.95).roundToInt()] }
             "%-40s %3d %7d %7.0f %6d %6d %8d %8d %6.3f %6.3f".format(
                 voiceId.take(40),
@@ -165,7 +169,8 @@ class PiperBenchmarkTest {
     }
 
     private fun sampleSentences(): List<String> {
-        val file = File(context.getExternalFilesDir(null), "tts-sample-vi.txt")
+        val name = InstrumentationRegistry.getArguments().getString("sample") ?: "tts-sample-vi.txt"
+        val file = File(context.getExternalFilesDir(null), name)
         val text = if (file.exists()) file.readText() else "Chương XIV.\nTối ngày 27/11/2026, đúng 20h30, tàu rời ga."
         val splitter = SentenceSplitter()
         return text
@@ -181,8 +186,17 @@ class PiperBenchmarkTest {
     private fun writeWav(
         file: File,
         clips: List<PcmAudio>,
+        sentences: List<String>,
     ) {
         file.parentFile?.mkdirs()
+        var at = 0.0
+        File(file.path.removeSuffix(".wav") + ".txt").writeText(
+            clips.mapIndexed { i, c ->
+                "%.2f\t%.2f\t%s".format(at, c.samples.size / c.sampleRate.toDouble(), sentences[i]).also {
+                    at += c.samples.size / c.sampleRate.toDouble() + 0.25
+                }
+            }.joinToString("\n"),
+        )
         val rate = clips.first().sampleRate
         val gap = rate / 4
         val totalSamples = clips.sumOf { it.samples.size } + gap * clips.size

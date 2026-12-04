@@ -57,9 +57,13 @@ class SentenceSplitter(
             end = iterator.next()
         }
 
+        // 1b. A list number ("2.") that BreakIterator left at the end of the previous item
+        //     belongs to the next item.
+        val moved = moveListMarkers(text, ranges)
+
         // 2. Merge wrong breaks.
         val merged = mutableListOf<IntRange>()
-        for (range in ranges) {
+        for (range in moved) {
             val previous = merged.lastOrNull()
             if (previous != null && shouldMerge(text.substring(previous), text.substring(range))) {
                 merged[merged.lastIndex] = previous.first..range.last
@@ -75,10 +79,35 @@ class SentenceSplitter(
         }
     }
 
+    /** Moves a trailing "<n>." / "<n>)" from a range to the start of the next one when it follows a sentence end. */
+    private fun moveListMarkers(
+        text: String,
+        ranges: List<IntRange>,
+    ): List<IntRange> {
+        val result = mutableListOf<IntRange>()
+        var carryFrom = -1
+        for ((i, range) in ranges.withIndex()) {
+            val current = if (carryFrom >= 0) carryFrom..range.last else range
+            carryFrom = -1
+            val body = text.substring(current).trimEnd()
+            val marker = TRAILING_LIST_MARKER.find(body)
+            if (marker != null && i < ranges.lastIndex) {
+                val markerStart = current.first + marker.groups[1]!!.range.first
+                result += current.first until markerStart
+                carryFrom = markerStart
+            } else {
+                result += current
+            }
+        }
+        return result
+    }
+
     private fun shouldMerge(
         previous: String,
         next: String,
     ): Boolean {
+        // "1." alone is a list number: it goes with its item.
+        if (LIST_MARKER.matches(previous.trim())) return true
         val firstLetter = next.firstOrNull { it.isLetterOrDigit() } ?: return true
         if (firstLetter.isLowerCase()) return true
         val lastToken =
@@ -128,6 +157,12 @@ class SentenceSplitter(
         val VIETNAMESE: Locale = Locale.forLanguageTag("vi-VN")
         val OPENING_PUNCTUATION = charArrayOf('"', '“', '‘', '\'', '(', '[', '«')
         val CUT_PRIORITY = listOf(setOf(';', ':'), setOf(','), setOf('—', '–'))
+
+        /** "1." "2)" — a list number standing alone. */
+        val LIST_MARKER = Regex("""^\d{1,3}[.)]$""")
+
+        /** A sentence end followed by a short list number: "… rau. 2." (group 1 is the number). */
+        val TRAILING_LIST_MARKER = Regex("""[\p{L}\p{N}"”')\]][.!?…]["”')\]]*\s+(\d{1,2}[.)])$""")
 
         /** "A." "B." — initials in names. */
         val INITIAL = Regex("""^\p{L}\.$""")
