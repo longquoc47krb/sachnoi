@@ -293,6 +293,27 @@ data class VoiceProfile(
 
 enum class ReaderTheme { SYSTEM, LIGHT, DARK, SEPIA }
 
+/**
+ * How a book is shown on the reading screen. Only the display changes: the text, the sentences,
+ * the reading position and playback are the same in both modes.
+ */
+enum class ReadingMode(
+    val label: String,
+) {
+    /** Text only, laid out for listening; images are hidden (not removed). */
+    AUDIO("Sách nói"),
+
+    /** Text and images where the book has them. */
+    STANDARD("Đọc bình thường"),
+    ;
+
+    companion object {
+        val DEFAULT = STANDARD
+
+        fun of(name: String?): ReadingMode? = entries.firstOrNull { it.name == name }
+    }
+}
+
 /** How chapter text is displayed on the reading screen. */
 data class ReaderPrefs(
     val fontSizeSp: Int = 18,
@@ -304,6 +325,8 @@ data class ReaderPrefs(
     val paragraphSpacing: Float = 0.75f,
     /** Justified text (both edges straight) or left-aligned (ragged right). */
     val justify: Boolean = true,
+    /** Page-turn animation and sound when the chapter changes (normal reading mode only). */
+    val pageTurn: Boolean = true,
 )
 
 /** A folder of the reader's library; [bookIds] newest-added first. */

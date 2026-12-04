@@ -23,7 +23,29 @@ interface ParsedBook : Closeable {
 
     /** Encoded cover image (JPEG/PNG/…) declared by the book itself, or null. */
     suspend fun coverImage(): ByteArray? = null
+
+    /** Images inside one chapter, in reading order, with where each sits among the paragraphs. */
+    suspend fun chapterImages(chapterIndex: Int): List<ChapterImage> = emptyList()
+
+    /** Encoded bytes of [ChapterImage.id], or null. */
+    suspend fun imageBytes(id: String): ByteArray? = null
 }
+
+/**
+ * An image of a chapter. It is anchored to the paragraphs of [ParsedBook.chapterText]: it comes after
+ * the first [afterParagraph] of them. The text of the last of those paragraphs is kept in [afterText]
+ * because the app later cleans and re-lays out the text, so a count alone can drift.
+ */
+class ChapterImage(
+    /** Stable id inside the book (an entry name), for [ParsedBook.imageBytes]. */
+    val id: String,
+    /** File extension of the encoded image, lower case ("jpg", "png"…). */
+    val extension: String,
+    val afterParagraph: Int,
+    /** Text of paragraph [afterParagraph] − 1, or null when the image opens the chapter. */
+    val afterText: String?,
+    val alt: String = "",
+)
 
 /**
  * A book made of pages (PDF). Lets the app replace the text of single pages, e.g. with OCR

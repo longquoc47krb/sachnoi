@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.sachnoi.core.model.ReaderPrefs
 import app.sachnoi.core.model.ReaderTheme
+import app.sachnoi.core.model.ReadingMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,8 +44,28 @@ class ReaderSettingsRepository
                                 MAX_PARAGRAPH,
                             ),
                         justify = p[JUSTIFY] ?: defaults.justify,
+                        pageTurn = p[PAGE_TURN] ?: defaults.pageTurn,
                     )
                 }.distinctUntilChanged()
+
+        /** Reading mode the user chose for each book (a book without a choice is not listed). */
+        val readingModes: Flow<Map<String, ReadingMode>> =
+            context.readerStore.data
+                .map { p ->
+                    p
+                        .asMap()
+                        .mapNotNull { (k, v) ->
+                            if (!k.name.startsWith(MODE_PREFIX)) return@mapNotNull null
+                            ReadingMode.of(v as? String)?.let { k.name.removePrefix(MODE_PREFIX) to it }
+                        }.toMap()
+                }.distinctUntilChanged()
+
+        suspend fun setReadingMode(
+            bookId: String,
+            mode: ReadingMode,
+        ) {
+            context.readerStore.edit { it[stringPreferencesKey(MODE_PREFIX + bookId)] = mode.name }
+        }
 
         suspend fun update(transform: (ReaderPrefs) -> ReaderPrefs) {
             context.readerStore.edit { p ->
@@ -58,6 +79,7 @@ class ReaderSettingsRepository
                                 ?: ReaderPrefs().theme,
                         paragraphSpacing = p[PARAGRAPH_SPACING] ?: ReaderPrefs().paragraphSpacing,
                         justify = p[JUSTIFY] ?: ReaderPrefs().justify,
+                        pageTurn = p[PAGE_TURN] ?: ReaderPrefs().pageTurn,
                     )
                 val next = transform(current)
                 p[FONT_SIZE] = next.fontSizeSp.coerceIn(MIN_FONT_SP, MAX_FONT_SP)
@@ -66,6 +88,7 @@ class ReaderSettingsRepository
                 p[THEME] = next.theme.name
                 p[PARAGRAPH_SPACING] = next.paragraphSpacing.coerceIn(0f, MAX_PARAGRAPH)
                 p[JUSTIFY] = next.justify
+                p[PAGE_TURN] = next.pageTurn
             }
         }
 
@@ -80,6 +103,8 @@ class ReaderSettingsRepository
             private val THEME = stringPreferencesKey("theme")
             private val PARAGRAPH_SPACING = floatPreferencesKey("paragraph_spacing")
             private val JUSTIFY = booleanPreferencesKey("justify")
+            private val PAGE_TURN = booleanPreferencesKey("page_turn")
             const val MAX_PARAGRAPH = 2f
+            private const val MODE_PREFIX = "book_mode:"
         }
     }

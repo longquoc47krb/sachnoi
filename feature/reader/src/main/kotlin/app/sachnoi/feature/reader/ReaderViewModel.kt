@@ -11,12 +11,14 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.sachnoi.audio.cache.AudioCache
+import app.sachnoi.core.data.ImageAnchors
 import app.sachnoi.core.data.LibraryRepository
 import app.sachnoi.core.data.PerformanceSettings
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.QuoteRepository
 import app.sachnoi.core.data.ReaderSettingsRepository
 import app.sachnoi.core.data.SentenceRepository
+import app.sachnoi.core.data.StoredImage
 import app.sachnoi.core.data.ai.AiActivity
 import app.sachnoi.core.data.ai.AiErrors
 import app.sachnoi.core.data.ai.AiTask
@@ -36,6 +38,7 @@ import app.sachnoi.core.model.Bookmark
 import app.sachnoi.core.model.CheckpointReason
 import app.sachnoi.core.model.ReaderPrefs
 import app.sachnoi.core.model.ReadingCheckpoint
+import app.sachnoi.core.model.ReadingMode
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.core.model.TocEntry
 import app.sachnoi.feature.player.BilingualPlan
@@ -130,6 +133,13 @@ data class ReaderUiState(
     /** Chapter heading to display, or null when the book gives none (never invented). */
     val heading: ChapterHeading? = null,
     val readerPrefs: ReaderPrefs = ReaderPrefs(),
+    /** How this book is shown. Only the display differs: sentences, position and playback are shared. */
+    val readingMode: ReadingMode = ReadingMode.DEFAULT,
+    /**
+     * Images of the current chapter by the paragraph they follow (-1: before the first). Empty in the
+     * audio mode and for books without images; the images themselves stay on disk either way.
+     */
+    val images: Map<Int, List<StoredImage>> = emptyMap(),
     val currentSentence: Int = -1,
     val isPlaying: Boolean = false,
     val speed: Float = 1f,
@@ -142,6 +152,8 @@ data class ReaderUiState(
     /** Paragraphs the player skips (the other language), dimmed on screen. */
     val skippedParagraphs: Set<Int> = emptySet(),
     val loading: Boolean = true,
+    /** The chapter has no text to read (an image page, a scanned PDF not yet read by OCR). */
+    val noText: Boolean = false,
     val message: String? = null,
     /** The book's own table of contents (may be nested); falls back to chapter titles when empty. */
     val toc: List<TocEntry> = emptyList(),
@@ -259,6 +271,14 @@ class ReaderViewModel
                 }
             }
             viewModelScope.launch { readerSettings.prefs.collect { p -> _state.update { it.copy(readerPrefs = p) } } }
+            viewModelScope.launch {
+                readerSettings.readingModes.collect { modes ->
+                    val mode = modes[bookId] ?: ReadingMode.DEFAULT
+                    if (mode == _state.value.readingMode && restored) return@collect
+                    _state.update { it.copy(readingMode = mode) }
+                    refreshImages()
+                }
+            }
             viewModelScope.launch {
                 repository.observeBookmarks(bookId).collect { b ->
                     _state.update { it.copy(bookmarks = b) }
@@ -804,10 +824,12 @@ class ReaderViewModel
                                 sentences = sentences,
                                 paragraphStarts = chapter?.paragraphStarts.orEmpty(),
                                 topicHeadings = chapter?.headings.orEmpty(),
+                                images = emptyMap(),
                                 heading = chapter?.let { c -> headingOf(index, c.sentences, c.paragraphStarts) },
                                 currentSentence = current,
                                 loading = false,
-                                message = if (sentences.isEmpty() && !it.scanned) NO_TEXT_MESSAGE else null,
+                                noText = sentences.isEmpty() && !it.scanned,
+                                message = null,
                                 chapterEdited = repository.hasEdit(bookId, index),
                             ),
                         )
@@ -816,7 +838,40 @@ class ReaderViewModel
                         val sentence = current.coerceAtLeast(0)
                         repository.savePosition(bookId, ReadingPosition(index, sentence), chapterFraction(sentence))
                     }
+                    refreshImages()
                 }.also { loadJob = it }
+        }
+
+        private var imagesJob: Job? = null
+
+        /**
+         * Puts the current chapter's images among its paragraphs, or none in the audio mode. Runs apart
+         * from the text so a chapter shows at once; the sentences, position and playback are untouched.
+         */
+        private fun refreshImages() {
+            imagesJob?.cancel()
+            val s = _state.value
+            if (s.readingMode != ReadingMode.STANDARD || s.loading) {
+                if (s.images.isNotEmpty()) _state.update { it.copy(images = emptyMap()) }
+                return
+            }
+            val chapter = s.chapterIndex
+            imagesJob =
+                viewModelScope.launch {
+                    val stored = repository.chapterImages(bookId, chapter)
+                    val paragraphs =
+                        s.paragraphStarts.mapIndexed { p, start ->
+                            val end = s.paragraphStarts.getOrNull(p + 1) ?: s.sentences.size
+                            s.sentences.subList(start, end).joinToString(" ")
+                        }
+                    val placed = ImageAnchors.resolve(stored, paragraphs)
+                    _state.update { if (it.chapterIndex == chapter) it.copy(images = placed) else it }
+                }
+        }
+
+        /** Switches between the audio and the standard view of this book; playback is not touched. */
+        fun setReadingMode(mode: ReadingMode) {
+            viewModelScope.launch { readerSettings.setReadingMode(bookId, mode) }
         }
 
         private fun headingOf(
@@ -1001,6 +1056,5 @@ class ReaderViewModel
             const val EPSILON = 0.01f
             val QUICK_SPEEDS = listOf(0.8f, 1f, 1.2f, 1.5f, 2f, 2.5f, 3f)
             const val CONTROLLER_WAIT_MS = 2_000L
-            const val NO_TEXT_MESSAGE = "Chương này không có chữ để đọc (có thể là trang ảnh hoặc PDF scan)."
         }
     }

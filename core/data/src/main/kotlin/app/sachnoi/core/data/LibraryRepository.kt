@@ -118,6 +118,8 @@ class LibraryRepository
 
         private val scanned = HashMap<String, Boolean>()
 
+        private val imageStore = ChapterImageStore(context.filesDir)
+
         private val booksDir get() = File(context.filesDir, "books").apply { mkdirs() }
         private val coversDir get() = File(context.filesDir, "covers").apply { mkdirs() }
 
@@ -246,6 +248,31 @@ class LibraryRepository
                     }
                 // The title on a line of its own: shown as the heading, read with a pause after it.
                 BaseText(ChapterTitles.separate(text, title), edited = false)
+            }
+
+        /**
+         * Images of one chapter, extracted from the book the first time and kept on disk apart from
+         * the text. Books without images (or formats that have none) give an empty list.
+         */
+        suspend fun chapterImages(
+            bookId: String,
+            chapter: Int,
+        ): List<StoredImage> =
+            withContext(io) {
+                imageStore.read(bookId, chapter)?.let { return@withContext it }
+                runCatching {
+                    val extracted =
+                        sessionMutex.withLock {
+                            val book = session(bookId)
+                            book.chapterImages(chapter).mapNotNull { image ->
+                                book.imageBytes(image.id)?.let { bytes -> image to bytes }
+                            }
+                        }
+                    imageStore.write(bookId, chapter, extracted)
+                }.getOrElse {
+                    android.util.Log.w("LibraryRepository", "images of $bookId/$chapter failed", it)
+                    emptyList()
+                }
             }
 
         /** Extracts every chapter in the background (slow formats such as PDF); progress in [preparation]. */
@@ -493,6 +520,7 @@ class LibraryRepository
                 sessionMutex.withLock { sessions.remove(id)?.close() }
                 bookDao.delete(id)
                 textStore.delete(id)
+                imageStore.delete(id)
                 overrides.delete(id)
                 File(booksDir, book.fileName).delete()
                 book.coverFileName?.let { File(coversDir, it).delete() }

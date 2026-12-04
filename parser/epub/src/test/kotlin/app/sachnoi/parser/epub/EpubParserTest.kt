@@ -126,4 +126,57 @@ class EpubParserTest {
         assertEquals("a.html", EpubBook.resolve("OEBPS/toc.ncx", "../a.html"))
         assertEquals("x.html", EpubBook.resolve("content.opf", "./x.html"))
     }
+
+    @Test
+    fun `chapter images keep their place among the paragraphs`() =
+        runBlocking {
+            val big = "x".repeat(3000)
+            val file =
+                epub(
+                    mapOf(
+                        "META-INF/container.xml" to container,
+                        "OEBPS/content.opf" to
+                            """<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                       <dc:title>Có hình</dc:title></metadata>
+                       <manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>
+                       <spine><itemref idref="c1"/></spine></package>""",
+                        "OEBPS/c1.xhtml" to
+                            xhtml(
+                                """<svg><image xlink:href="img/plate.jpg"/></svg>
+                           <p>Đoạn một.</p><p><img src="img/a.png" alt="Hình A"/></p>
+                           <p>Đoạn hai <img src="img/icon.png" width="16"/> có biểu tượng.</p>
+                           <img src="img/tiny.png"/><img src="img/gone.png"/><img src="http://x/y.png"/>
+                           <img src="img/vec.svg"/><p>Đoạn ba.</p><img src="img/b.png"/>""",
+                            ),
+                        "OEBPS/img/plate.jpg" to big,
+                        "OEBPS/img/a.png" to big,
+                        "OEBPS/img/icon.png" to big,
+                        "OEBPS/img/tiny.png" to "tiny",
+                        "OEBPS/img/vec.svg" to big,
+                        "OEBPS/img/b.png" to big,
+                    ),
+                )
+            EpubParser().open(file).use { book ->
+                // The text is the same as for a book without images.
+                assertEquals(listOf("Đoạn một.", "Đoạn hai có biểu tượng.", "Đoạn ba."), book.chapterText(0).lines())
+                val images = book.chapterImages(0)
+                assertEquals(
+                    listOf("OEBPS/img/plate.jpg", "OEBPS/img/a.png", "OEBPS/img/b.png"),
+                    images.map { it.id },
+                )
+                assertEquals(listOf(0, 1, 3), images.map { it.afterParagraph })
+                assertEquals(listOf(null, "Đoạn một.", "Đoạn ba."), images.map { it.afterText })
+                assertEquals("Hình A", images[1].alt)
+                assertEquals(big, book.imageBytes("OEBPS/img/a.png")?.decodeToString())
+            }
+        }
+
+    @Test
+    fun `table cells are not glued together`() {
+        val doc =
+            org.jsoup.Jsoup.parse(
+                "<table><tr><th>Tên</th><th>Tuổi</th></tr><tr><td>An</td><td>7</td></tr></table><p>Hết.</p>",
+            )
+        assertEquals(listOf("Tên; Tuổi", "An; 7", "Hết."), HtmlText.extract(doc).lines())
+    }
 }

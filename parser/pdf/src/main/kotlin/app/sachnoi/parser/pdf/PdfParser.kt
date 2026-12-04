@@ -5,15 +5,20 @@ import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.BookMetadata
 import app.sachnoi.core.model.TocEntry
 import app.sachnoi.parser.api.BookParser
+import app.sachnoi.parser.api.ChapterImage
 import app.sachnoi.parser.api.PagedBook
 import app.sachnoi.parser.api.ParsedBook
 import app.sachnoi.parser.api.UnsupportedBookException
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineNode
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 
@@ -137,6 +142,99 @@ private class PdfBook(
         return PdfLayout.text(page, bodySize.takeIf { it > 0 } ?: PdfLayout.bodySize(page.lines))
     }
 
+    /**
+     * Pictures embedded in the chapter's pages. A picture is anchored to the last text line before it
+     * on its page, or after the page's text when its place on the page is unknown (the picture goes
+     * after the page's text, never before it). Skipped: pictures repeated on many pages (logos,
+     * backgrounds) and full-page pictures (a scanned page is the text itself, OCR reads it).
+     */
+    override suspend fun chapterImages(chapterIndex: Int): List<ChapterImage> {
+        val range = ranges[chapterIndex]
+        val perPage = range.associateWith { embedded(it) }
+        if (perPage.values.all { it.isEmpty() }) return emptyList()
+        val seen = perPage.values.flatMap { it.values }.groupingBy { keyOf(it) }.eachCount()
+        val decoration = seen.filterValues { it > maxOf(2, range.count() / 2) }.keys
+        val result = mutableListOf<ChapterImage>()
+        var lines = 0
+        var lastLine: String? = null
+        for (page in range) {
+            val text = pageText(page).lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+            lines += text.size
+            text.lastOrNull()?.let { lastLine = it }
+            val box = synchronized(document) { document.getPage(page).mediaBox }
+            for ((path, image) in perPage.getValue(page)) {
+                if (keyOf(image) in decoration) continue
+                if (image.width < MIN_PICTURE_PX || image.height < MIN_PICTURE_PX) continue
+                if (image.width.toLong() * image.height > MAX_PICTURE_PIXELS) continue
+                if (isFullPage(image, box.width, box.height)) continue
+                result += ChapterImage("$page:$path", if (isJpeg(image)) "jpg" else "png", lines, lastLine)
+            }
+        }
+        return result
+    }
+
+    override suspend fun imageBytes(id: String): ByteArray? {
+        val page = id.substringBefore(':').toIntOrNull() ?: return null
+        val image = embedded(page)[id.substringAfter(':')] ?: return null
+        return synchronized(document) {
+            if (isJpeg(image)) {
+                // Already a JPEG: copy the bytes, no decoding.
+                image.createInputStream(listOf("DCTDecode")).use { it.readBytes() }
+            } else {
+                val bitmap = image.image
+                val scale = minOf(1f, MAX_EXPORT_WIDTH.toFloat() / bitmap.width)
+                val out = ByteArrayOutputStream()
+                val sized =
+                    if (scale < 1f) {
+                        android.graphics.Bitmap.createScaledBitmap(bitmap, MAX_EXPORT_WIDTH, (bitmap.height * scale).toInt(), true)
+                    } else {
+                        bitmap
+                    }
+                sized.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                out.toByteArray()
+            }
+        }
+    }
+
+    /** Raster pictures of a page by path ("Im1", or "Fm1/Im2" inside a form), in drawing order. */
+    private fun embedded(pageIndex: Int): Map<String, PDImageXObject> =
+        synchronized(document) {
+            val out = LinkedHashMap<String, PDImageXObject>()
+
+            fun walk(
+                resources: PDResources?,
+                prefix: String,
+                depth: Int,
+            ) {
+                if (resources == null) return
+                for (name in resources.xObjectNames) {
+                    when (val x = runCatching { resources.getXObject(name) }.getOrNull()) {
+                        is PDImageXObject -> out[prefix + name.name] = x
+                        is PDFormXObject -> if (depth < MAX_FORM_DEPTH) walk(x.resources, prefix + name.name + "/", depth + 1)
+                        else -> Unit
+                    }
+                }
+            }
+            runCatching { walk(document.getPage(pageIndex).resources, "", 0) }
+            out
+        }
+
+    private fun keyOf(image: PDImageXObject) = "${image.width}x${image.height}:${image.stream.length}"
+
+    private fun isJpeg(image: PDImageXObject) = image.suffix == "jpg"
+
+    /** A picture the size and shape of the page: a scan of it. */
+    private fun isFullPage(
+        image: PDImageXObject,
+        pageWidth: Float,
+        pageHeight: Float,
+    ): Boolean {
+        if (image.width < SCAN_MIN_PX) return false
+        val picture = image.width.toFloat() / image.height
+        val page = pageWidth / pageHeight
+        return kotlin.math.abs(picture - page) / page < SCAN_ASPECT_TOLERANCE
+    }
+
     override fun close() = document.close()
 
     private data class OutlineEntry(
@@ -169,5 +267,11 @@ private class PdfBook(
         const val MIN_PAGES_FOR_HEADERS = 6
         const val CONTEXT_PAGES = 3
         const val BODY_SAMPLE_PAGES = 12
+        const val MAX_FORM_DEPTH = 2
+        const val MIN_PICTURE_PX = 120
+        const val MAX_PICTURE_PIXELS = 16_000_000L
+        const val MAX_EXPORT_WIDTH = 1600
+        const val SCAN_MIN_PX = 1000
+        const val SCAN_ASPECT_TOLERANCE = 0.04f
     }
 }

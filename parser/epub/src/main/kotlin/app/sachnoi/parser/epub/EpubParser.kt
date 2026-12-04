@@ -4,6 +4,7 @@ import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.BookMetadata
 import app.sachnoi.core.model.TocEntry
 import app.sachnoi.parser.api.BookParser
+import app.sachnoi.parser.api.ChapterImage
 import app.sachnoi.parser.api.ParsedBook
 import app.sachnoi.parser.api.UnsupportedBookException
 import org.jsoup.Jsoup
@@ -55,6 +56,23 @@ internal class EpubBook private constructor(
         return HtmlText.extract(doc)
     }
 
+    override suspend fun chapterImages(chapterIndex: Int): List<ChapterImage> {
+        val path = chapterPaths[chapterIndex]
+        val doc = Jsoup.parse(zip.readText(path), "")
+        return HtmlText.imagesOf(doc).mapNotNull { ref ->
+            if (ref.src.startsWith("data:") || "://" in ref.src) return@mapNotNull null
+            val entryPath = resolve(path, ref.src)
+            val extension = entryPath.substringAfterLast('.', "").lowercase()
+            if (extension !in IMAGE_EXTENSIONS) return@mapNotNull null
+            val entry = zip.getEntry(entryPath) ?: return@mapNotNull null
+            if (entry.size in 0 until MIN_IMAGE_BYTES) return@mapNotNull null
+            ChapterImage(entryPath, extension, ref.afterParagraph, ref.afterText, ref.alt)
+        }
+    }
+
+    override suspend fun imageBytes(id: String): ByteArray? =
+        zip.getEntry(id)?.let { entry -> zip.getInputStream(entry).use { it.readBytes() } }
+
     override suspend fun coverImage(): ByteArray? =
         coverPath?.let { path -> zip.getEntry(path)?.let { entry -> zip.getInputStream(entry).use { it.readBytes() } } }
 
@@ -62,6 +80,12 @@ internal class EpubBook private constructor(
 
     companion object {
         private const val OPF_MEDIA_TYPE_XHTML = "application/xhtml+xml"
+
+        /** Formats Android can decode (SVG cannot). */
+        private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp")
+
+        /** Smaller files are icons or ornaments, not illustrations. */
+        private const val MIN_IMAGE_BYTES = 2_000
 
         fun read(
             zip: ZipFile,
@@ -265,6 +289,51 @@ object HtmlText {
     private val SKIP_TAGS = setOf("script", "style", "head", "rt", "rp", "svg", "math")
     private val SPACES = Regex("[ \\t\\u00A0\\u200B\\r]+")
 
+    /** An image found in a chapter, with its place among the text paragraphs. */
+    class ImageRef(
+        val src: String,
+        val alt: String,
+        /** Number of text paragraphs before the image. */
+        val afterParagraph: Int,
+        /** Text of the paragraph just before it, or null at the start. */
+        val afterText: String?,
+    )
+
+    private val IMAGE_MARK: Char = 0xFFFC.toChar()
+    private const val NL = '\n'
+    private const val CELL_GAP = "; "
+    private const val ICON_PX = 32
+
+    /**
+     * Images of [doc] in reading order. Paragraphs are counted exactly as [extract] counts its lines,
+     * so [ImageRef.afterParagraph] indexes the lines of the chapter text.
+     */
+    fun imagesOf(doc: Document): List<ImageRef> {
+        val found = mutableListOf<Pair<String, String>>()
+        val sb = StringBuilder()
+        appendNode(doc.body(), sb, found)
+        val result = mutableListOf<ImageRef>()
+        var paragraphs = 0
+        var last: String? = null
+        for (line in lines(sb)) {
+            if (line.startsWith(IMAGE_MARK)) {
+                val (src, alt) = found[line.substring(1).toInt()]
+                result += ImageRef(src, alt, paragraphs, last)
+            } else {
+                paragraphs++
+                last = line
+            }
+        }
+        return result
+    }
+
+    private fun lines(sb: CharSequence): List<String> =
+        sb
+            .lineSequence()
+            .map { it.replace(SPACES, " ").trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+
     fun extract(doc: Document): String {
         val sb = StringBuilder()
         appendNode(doc.body(), sb)
@@ -278,6 +347,7 @@ object HtmlText {
     private fun appendNode(
         element: Element,
         sb: StringBuilder,
+        images: MutableList<Pair<String, String>>? = null,
     ) {
         for (node in element.childNodes()) {
             when (node) {
@@ -285,18 +355,48 @@ object HtmlText {
                 is Element -> {
                     val tag = node.normalName()
                     when {
+                        // A page that is one SVG wrapping an <image> (common for covers and plates).
+                        tag == "svg" && images != null -> {
+                            val image: Element? = node.selectFirst("image")
+                            if (image != null) {
+                                val href = image.attr("xlink:href").ifEmpty { image.attr("href") }
+                                markImage(sb, images, href, "")
+                            }
+                        }
                         tag in SKIP_TAGS -> Unit
+                        // Table cells: a pause between them, so "Tên" and "Tuổi" are not read as "TênTuổi".
+                        tag == "td" || tag == "th" -> {
+                            if (node.previousElementSibling() != null) sb.append(CELL_GAP)
+                            appendNode(node, sb, images)
+                        }
                         tag == "br" -> sb.append('\n')
-                        tag == "img" -> Unit
+                        tag == "img" ->
+                            if (images != null && !isIcon(node)) markImage(sb, images, node.attr("src"), node.attr("alt"))
                         tag in BLOCK_TAGS -> {
                             sb.append('\n')
-                            appendNode(node, sb)
+                            appendNode(node, sb, images)
                             sb.append('\n')
                         }
-                        else -> appendNode(node, sb)
+                        else -> appendNode(node, sb, images)
                     }
                 }
             }
         }
+    }
+
+    private fun isIcon(img: Element): Boolean {
+        fun px(name: String) = img.attr(name).trim().removeSuffix("px").toIntOrNull()
+        return (px("width") ?: Int.MAX_VALUE) <= ICON_PX || (px("height") ?: Int.MAX_VALUE) <= ICON_PX
+    }
+
+    private fun markImage(
+        sb: StringBuilder,
+        images: MutableList<Pair<String, String>>,
+        src: String,
+        alt: String,
+    ) {
+        if (src.isBlank()) return
+        images += src.substringBefore('#') to alt
+        sb.append(NL).append(IMAGE_MARK).append(images.lastIndex).append(NL)
     }
 }

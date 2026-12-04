@@ -1,5 +1,22 @@
 package app.sachnoi.feature.reader
 
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,6 +40,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -33,7 +51,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -90,6 +110,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -122,7 +143,9 @@ import app.sachnoi.core.designsystem.BookSerif
 import app.sachnoi.core.designsystem.SachNoiColors
 import app.sachnoi.core.model.BilingualMode
 import app.sachnoi.core.model.CheckpointReason
+import app.sachnoi.core.data.StoredImage
 import app.sachnoi.core.model.ReaderPrefs
+import app.sachnoi.core.model.ReadingMode
 import app.sachnoi.core.model.ReaderTheme
 import app.sachnoi.core.model.ReadingPosition
 import app.sachnoi.core.model.TocEntry
@@ -274,6 +297,18 @@ fun ReaderScreen(
                             },
                             enabled = state.sentences.isNotEmpty(),
                         ) { Icon(Icons.Outlined.BookmarkBorder, "Đánh dấu") }
+                        val otherMode =
+                            if (state.readingMode == ReadingMode.AUDIO) ReadingMode.STANDARD else ReadingMode.AUDIO
+                        IconButton(onClick = { viewModel.setReadingMode(otherMode) }) {
+                            Icon(
+                                if (state.readingMode == ReadingMode.AUDIO) {
+                                    Icons.Filled.Headphones
+                                } else {
+                                    Icons.AutoMirrored.Filled.MenuBook
+                                },
+                                "Đang ở chế độ ${state.readingMode.label}. Chuyển sang ${otherMode.label}",
+                            )
+                        }
                         TextButton(onClick = { sheet = Sheet.DISPLAY }) {
                             Text("Aa", style = MaterialTheme.typography.titleMedium, color = colors.text)
                         }
@@ -461,6 +496,10 @@ fun ReaderScreen(
             state.message?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
             }
+            // In normal reading a chapter of pictures is fine as it is: the notice is for listening.
+            if (state.noText && state.readingMode == ReadingMode.AUDIO) {
+                Text(NO_TEXT_NOTICE, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+            }
             ChapterText(
                 state,
                 colors,
@@ -475,7 +514,7 @@ fun ReaderScreen(
     when (sheet) {
         Sheet.DISPLAY ->
             ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
-                DisplaySettings(state.readerPrefs, viewModel::updateReaderPrefs)
+                DisplaySettings(state.readerPrefs, state.readingMode, viewModel::setReadingMode, viewModel::updateReaderPrefs)
             }
         Sheet.CHAPTERS ->
             ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }) {
@@ -867,11 +906,34 @@ private fun ChapterText(
         val layout = pageLayout(maxWidth)
         val latestTap by rememberUpdatedState(onTapSentence)
         val listState = rememberLazyListState()
-        val prefs = state.readerPrefs
+        val audio = state.readingMode == ReadingMode.AUDIO
+        val prefs = if (audio) audioPrefs(state.readerPrefs) else state.readerPrefs
+        // Page turn when the chapter changes: the new page swings in around its binding, with a paper sound.
+        val flip = remember { Animatable(0f) }
+        var shownChapter by remember { mutableIntStateOf(state.chapterIndex) }
+        var forward by remember { mutableStateOf(true) }
+        val context = LocalContext.current
+        val turnSound = remember { PageTurnSound(context) }
+        DisposableEffect(Unit) { onDispose { turnSound.release() } }
+        LaunchedEffect(state.chapterIndex) {
+            if (state.chapterIndex == shownChapter) return@LaunchedEffect
+            forward = state.chapterIndex > shownChapter
+            shownChapter = state.chapterIndex
+            if (audio || !prefs.pageTurn) return@LaunchedEffect
+            turnSound.play()
+            flip.snapTo(1f)
+            flip.animateTo(0f, tween(PAGE_TURN_MS, easing = FastOutSlowInEasing))
+        }
+        // The picture opened full screen (tap on an illustration).
+        var viewing by remember { mutableStateOf<StoredImage?>(null) }
+        viewing?.let { ImageViewer(it) { viewing = null } }
         val starts = state.paragraphStarts
         val heading = state.heading
-        // A TOC-only heading is an extra item above paragraph 0.
-        val itemOffset = if (heading != null && !heading.fromContent) 1 else 0
+        // Images before the first paragraph form one item of their own (never in the audio mode).
+        val leadImages = if (audio) emptyList() else state.images[IMAGES_FIRST].orEmpty()
+        // A TOC-only heading and the leading images are extra items above paragraph 0.
+        val tocHeadingItems = if (heading != null && !heading.fromContent) 1 else 0
+        val itemOffset = tocHeadingItems + if (leadImages.isNotEmpty()) 1 else 0
         val currentParagraph =
             remember(state.currentSentence, starts) {
                 if (state.currentSentence < 0) -1 else starts.indexOfLast { it <= state.currentSentence }
@@ -943,13 +1005,27 @@ private fun ChapterText(
                     top = 8.dp,
                     bottom = 48.dp,
                 ),
-            modifier = Modifier.fillMaxSize(),
+            modifier =
+                Modifier.fillMaxSize().graphicsLayer {
+                    // Going forward the page is hinged on the left, going back on the right.
+                    cameraDistance = PAGE_TURN_CAMERA * this.density
+                    transformOrigin = TransformOrigin(if (forward) 0f else 1f, 0.5f)
+                    rotationY = (if (forward) 1f else -1f) * PAGE_TURN_DEGREES * flip.value
+                    alpha = 1f - PAGE_TURN_FADE * flip.value
+                },
         ) {
             if (heading != null && !heading.fromContent) {
                 item(key = "${state.chapterIndex}/toc-heading") {
                     Column(Modifier.fillMaxWidth().padding(top = headingTop, bottom = headingBottom)) {
                         Text(heading.text, style = headingStyle, modifier = Modifier.fillMaxWidth())
                         Ornament(colors.text)
+                    }
+                }
+            }
+            if (leadImages.isNotEmpty()) {
+                item(key = "${state.chapterIndex}/lead-images") {
+                    Column(Modifier.fillMaxWidth()) {
+                        leadImages.forEach { img -> ChapterImageView(img, colors) { viewing = img } }
                     }
                 }
             }
@@ -1009,10 +1085,137 @@ private fun ChapterText(
                             },
                     )
                     if (isHeading) Ornament(colors.text)
+                    // Images that follow this paragraph live in its item, so item indexes stay paragraph indexes.
+                    if (!audio) state.images[p]?.forEach { img -> ChapterImageView(img, colors) { viewing = img } }
                 }
             }
         }
     }
+}
+
+/** Key of the images that come before the first paragraph. */
+private const val IMAGES_FIRST = -1
+
+/**
+ * The audio mode lays the text out for listening whatever the reader chose for normal reading:
+ * a readable minimum size, open line and paragraph spacing, ragged right edge.
+ */
+private fun audioPrefs(prefs: ReaderPrefs) =
+    prefs.copy(
+        fontSizeSp = maxOf(prefs.fontSizeSp, AUDIO_MIN_FONT_SP),
+        lineSpacing = maxOf(prefs.lineSpacing, AUDIO_MIN_LINE_SPACING),
+        paragraphSpacing = maxOf(prefs.paragraphSpacing, AUDIO_MIN_PARAGRAPH_SPACING),
+        justify = false,
+    )
+
+private const val AUDIO_MIN_FONT_SP = 20
+private const val AUDIO_MIN_LINE_SPACING = 1.7f
+private const val AUDIO_MIN_PARAGRAPH_SPACING = 1.0f
+private const val IMAGE_PLACEHOLDER_DP = 180
+
+/** An illustration at the width of the page, decoded at about that size (never the full file). */
+@Composable
+private fun ChapterImageView(
+    image: StoredImage,
+    colors: ReaderColors,
+    onOpen: () -> Unit,
+) {
+    val widthPx = LocalContext.current.resources.displayMetrics.widthPixels
+    val density = LocalDensity.current
+    val bitmap by produceState<android.graphics.Bitmap?>(null, image.file) {
+        value = withContext(Dispatchers.IO) { decodeScaled(image.file, widthPx) }
+    }
+    val loaded = bitmap
+    Box(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp).clickable(onClick = onOpen),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loaded == null) {
+            Box(Modifier.fillMaxWidth().height(IMAGE_PLACEHOLDER_DP.dp).background(colors.text.copy(alpha = 0.06f)))
+        } else {
+            // Small pictures are not stretched past their own size.
+            val natural = with(density) { loaded.width.toDp() }
+            Image(
+                bitmap = loaded.asImageBitmap(),
+                contentDescription = image.alt.ifBlank { null },
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.widthIn(max = natural).fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/** The picture full screen: pinch to zoom, drag when zoomed, double tap to reset, tap outside to close. */
+@Composable
+private fun ImageViewer(
+    image: StoredImage,
+    onClose: () -> Unit,
+) {
+    val widthPx = LocalContext.current.resources.displayMetrics.widthPixels
+    val bitmap by produceState<android.graphics.Bitmap?>(null, image.file) {
+        value = withContext(Dispatchers.IO) { decodeScaled(image.file, widthPx * 2) }
+    }
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        scale = (scale * zoom).coerceIn(1f, MAX_IMAGE_ZOOM)
+                        offset = if (scale > 1f) offset + pan else Offset.Zero
+                    }
+                }.pointerInput(Unit) {
+                    detectTapGestures(
+                        onDoubleTap = {
+                            scale = 1f
+                            offset = Offset.Zero
+                        },
+                        onTap = { if (scale == 1f) onClose() },
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            bitmap?.let {
+                Image(
+                    bitmap = it.asImageBitmap(),
+                    contentDescription = image.alt.ifBlank { null },
+                    contentScale = ContentScale.Fit,
+                    modifier =
+                        Modifier.fillMaxSize().graphicsLayer(
+                            scaleX = scale,
+                            scaleY = scale,
+                            translationX = offset.x,
+                            translationY = offset.y,
+                        ),
+                )
+            }
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding()) {
+                Icon(Icons.Filled.Close, "Đóng", tint = Color.White)
+            }
+        }
+    }
+}
+
+private const val PAGE_TURN_MS = 420
+private const val PAGE_TURN_DEGREES = 70f
+private const val PAGE_TURN_CAMERA = 14f
+private const val PAGE_TURN_FADE = 0.55f
+private const val MAX_IMAGE_ZOOM = 5f
+private const val NO_TEXT_NOTICE = "Chương này không có chữ để đọc (có thể là trang ảnh hoặc PDF scan)."
+
+private fun decodeScaled(
+    file: java.io.File,
+    targetWidthPx: Int,
+): android.graphics.Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, bounds)
+    if (bounds.outWidth <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= targetWidthPx) sample *= 2
+    return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
 }
 
 private const val SKIPPED_ALPHA = 0.45f
@@ -1440,6 +1643,8 @@ private fun BookmarkList(
 @Composable
 private fun DisplaySettings(
     prefs: ReaderPrefs,
+    mode: ReadingMode,
+    onMode: (ReadingMode) -> Unit,
     update: ((ReaderPrefs) -> ReaderPrefs) -> Unit,
 ) {
     Column(
@@ -1451,6 +1656,26 @@ private fun DisplaySettings(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Hiển thị", style = MaterialTheme.typography.titleMedium)
+        ChipRow(
+            "Chế độ đọc",
+            listOf(ReadingMode.AUDIO to "Sách nói", ReadingMode.STANDARD to "Đọc bình thường"),
+            mode,
+            onMode,
+        )
+        if (mode == ReadingMode.STANDARD) {
+            ChipRow("Lật trang", listOf(true to "Bật (có tiếng)", false to "Tắt"), prefs.pageTurn) { v ->
+                update { it.copy(pageTurn = v) }
+            }
+        }
+        Text(
+            if (mode == ReadingMode.AUDIO) {
+                "Chỉ hiện chữ, cỡ chữ và giãn dòng tối thiểu dễ nhìn khi nghe. Hình ảnh được ẩn, không bị xoá."
+            } else {
+                "Hiện chữ và hình ảnh của sách ở đúng vị trí. Vẫn nghe được như bình thường."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Cỡ chữ", modifier = Modifier.weight(1f))
             OutlinedButton(
