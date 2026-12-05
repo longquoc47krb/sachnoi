@@ -318,6 +318,35 @@ class LibraryRepository
         suspend fun pageCount(bookId: String): Int? =
             withContext(io) { sessionMutex.withLock { (session(bookId) as? PagedBook)?.pageCount } }
 
+        /**
+         * The pages of a PDF chapter and the sentence each starts at, for the page view to follow the
+         * narration. Null for other formats. Reads the pages' text (about 75 ms each), so call it apart
+         * from showing the chapter.
+         */
+        suspend fun pdfChapterPages(
+            bookId: String,
+            chapter: Int,
+            sentences: List<String>,
+            paragraphStarts: List<Int>,
+        ): PdfChapterPages? =
+            withContext(io) {
+                sessionMutex.withLock {
+                    val book = session(bookId) as? PagedBook ?: return@withLock null
+                    val range = book.pagesOf(chapter)
+                    val firstLines =
+                        range.map { page ->
+                            val text = overrides.ocrPage(bookId, page)?.let(OcrRunningHeads::strip) ?: book.pageText(page)
+                            text
+                                .lineSequence()
+                                .map { it.trim() }
+                                .filter { it.isNotEmpty() }
+                                .take(FIRST_LINES)
+                                .toList()
+                        }
+                    PdfChapterPages(range.first, PdfPageMap.starts(firstLines, sentences, paragraphStarts))
+                }
+            }
+
         /** Letters in the text layer of one page (0 for a scanned page). */
         suspend fun layerLetters(
             bookId: String,
@@ -845,6 +874,7 @@ class LibraryRepository
             const val MAX_CHECKPOINTS = 60
             const val HISTORY_LIMIT = 200
             const val MAX_OPEN_BOOKS = 2
+            const val FIRST_LINES = 3
             const val SCAN_SAMPLE_PAGES = 8
             const val MIN_LAYER_LETTERS = 20
             val LINE_BREAK: String = Char(10).toString()

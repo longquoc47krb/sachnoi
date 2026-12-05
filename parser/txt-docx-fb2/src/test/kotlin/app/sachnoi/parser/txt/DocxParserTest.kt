@@ -87,4 +87,41 @@ class DocxParserTest {
         val e = runCatching { runBlocking { DocxParser().open(f) } }.exceptionOrNull()
         assertTrue(e is UnsupportedBookException)
     }
+
+    @Test
+    fun `a scanned book's running heads are cut and a paragraph split by a page break is joined`() =
+        runBlocking {
+            val head = listOf("12 ! CHẾT VÌ CHỨNG KHOÁN", "14 ¡ CHẾT VÌ CHỦNG KHOÁN", "16 l CHẾT VÌ CHỨNG KHOÁN")
+            val body =
+                (0 until 10).joinToString("") { i ->
+                    p("Đoạn $i kết thúc dở dang và") + p("${head[i % 3]} tiếp tục sang trang sau.") + p("Câu mới của đoạn $i.")
+                }
+            val text = DocxParser().open(docx(body)).chapterText(0)
+            assertFalse("CHẾT VÌ" in text)
+            assertTrue("Đoạn 0 kết thúc dở dang và tiếp tục sang trang sau." in text.lines())
+            assertTrue("Câu mới của đoạn 9." in text.lines())
+        }
+
+    @Test
+    fun `an all-capitals line that occurs a few times is not taken for a running head`() =
+        runBlocking {
+            val body = (0 until 3).joinToString("") { p("5 ! GIÁ CỔ PHIẾU TĂNG VỌT. Chuyện kể $it.") }
+            assertEquals(3, DocxParser().open(docx(body)).chapterText(0).lines().size)
+        }
+
+    @Test
+    fun `a book whose only headings are a title and a first heading is not one huge chapter`() =
+        runBlocking {
+            val styles =
+                """<w:style w:styleId="Title"><w:name w:val="Title"/></w:style>""" +
+                    """<w:style w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>"""
+            val long = (0 until 40).joinToString("") { p("Đoạn văn số $it của cuốn sách rất dài, nói về chứng khoán.") }
+            val body = p("Tên sách", "Title") + p("Lời nói đầu", "Heading1") + long
+            val book = DocxParser(chunkChars = 300, maxChapterChars = 1_000).open(docx(body, styles))
+            assertTrue("expected several chapters, got ${book.chapterCount}", book.chapterCount > 3)
+            assertTrue(book.toc.any { it.title.startsWith("Lời nói đầu · phần") })
+            // Nothing lost, nothing repeated.
+            val all = buildString { for (i in 0 until book.chapterCount) appendLine(book.chapterText(i)) }
+            assertEquals(40, Regex("Đoạn văn số").findAll(all).count())
+        }
 }

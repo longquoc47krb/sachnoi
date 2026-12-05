@@ -13,6 +13,7 @@ import androidx.media3.session.SessionToken
 import app.sachnoi.audio.cache.AudioCache
 import app.sachnoi.core.data.ImageAnchors
 import app.sachnoi.core.data.LibraryRepository
+import app.sachnoi.core.data.PdfChapterPages
 import app.sachnoi.core.data.PerformanceSettings
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.QuoteRepository
@@ -140,6 +141,10 @@ data class ReaderUiState(
      * audio mode and for books without images; the images themselves stay on disk either way.
      */
     val images: Map<Int, List<StoredImage>> = emptyMap(),
+    /** The PDF file, for the page view of normal reading. */
+    val pdfFile: java.io.File? = null,
+    /** The current PDF chapter's pages and the sentence each starts at; null until known (and in the audio mode). */
+    val pdfPages: PdfChapterPages? = null,
     val currentSentence: Int = -1,
     val isPlaying: Boolean = false,
     val speed: Float = 1f,
@@ -277,6 +282,7 @@ class ReaderViewModel
                     if (mode == _state.value.readingMode && restored) return@collect
                     _state.update { it.copy(readingMode = mode) }
                     refreshImages()
+                    refreshPdfPages()
                 }
             }
             viewModelScope.launch {
@@ -300,11 +306,14 @@ class ReaderViewModel
                 _state.update {
                     it.copy(
                         isPdf = pdf,
+                        pdfFile = if (pdf) repository.bookFile(bookId) else null,
                         ocrPages = repository.ocrPageCount(bookId),
                         ocrAccurateInstalled = ocrData.isInstalled(OcrModel.ACCURATE),
                     )
                 }
                 if (!pdf) return@launch
+                // The chapter may have loaded before we knew this is a PDF.
+                refreshPdfPages()
                 launch { Ocr.observe(context, bookId).collect { o -> _state.update { it.copy(ocr = o) } } }
                 val scanned = runCatching { repository.isScanned(bookId) }.getOrDefault(false)
                 _state.update { it.copy(scanned = scanned) }
@@ -825,6 +834,7 @@ class ReaderViewModel
                                 paragraphStarts = chapter?.paragraphStarts.orEmpty(),
                                 topicHeadings = chapter?.headings.orEmpty(),
                                 images = emptyMap(),
+                                pdfPages = null,
                                 heading = chapter?.let { c -> headingOf(index, c.sentences, c.paragraphStarts) },
                                 currentSentence = current,
                                 loading = false,
@@ -839,6 +849,7 @@ class ReaderViewModel
                         repository.savePosition(bookId, ReadingPosition(index, sentence), chapterFraction(sentence))
                     }
                     refreshImages()
+                    refreshPdfPages()
                 }.also { loadJob = it }
         }
 
@@ -867,6 +878,38 @@ class ReaderViewModel
                     val placed = ImageAnchors.resolve(stored, paragraphs)
                     _state.update { if (it.chapterIndex == chapter) it.copy(images = placed) else it }
                 }
+        }
+
+        private var pdfJob: Job? = null
+
+        /**
+         * For a PDF read normally: which pages the chapter covers and where each starts in the sentences,
+         * so the page view can follow the narration. Apart from the text, like the images.
+         */
+        private fun refreshPdfPages() {
+            pdfJob?.cancel()
+            val s = _state.value
+            if (!s.isPdf || s.readingMode != ReadingMode.STANDARD || s.loading) {
+                if (s.pdfPages != null) _state.update { it.copy(pdfPages = null) }
+                return
+            }
+            val chapter = s.chapterIndex
+            pdfJob =
+                viewModelScope.launch {
+                    val pages =
+                        runCatching { repository.pdfChapterPages(bookId, chapter, s.sentences, s.paragraphStarts) }
+                            .onFailure { Log.w(TAG, "pdf pages of chapter $chapter failed", it) }
+                            .getOrNull()
+                    _state.update { if (it.chapterIndex == chapter) it.copy(pdfPages = pages) else it }
+                }
+        }
+
+        /** The page view was scrolled by hand to [sentence] (the first of the page at the top). */
+        fun onViewedSentence(sentence: Int) {
+            if (!restored || playingThisBook()) return
+            val paragraph = _state.value.paragraphStarts.indexOfLast { it <= sentence }.coerceAtLeast(0)
+            viewedSentence = sentence
+            if (_state.value.viewedParagraph != paragraph) _state.update { it.copy(viewedParagraph = paragraph) }
         }
 
         /** Switches between the audio and the standard view of this book; playback is not touched. */

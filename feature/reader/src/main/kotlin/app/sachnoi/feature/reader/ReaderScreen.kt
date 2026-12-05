@@ -1,11 +1,7 @@
 package app.sachnoi.feature.reader
 
 import android.graphics.BitmapFactory
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.graphics.graphicsLayer
@@ -500,14 +496,35 @@ fun ReaderScreen(
             if (state.noText && state.readingMode == ReadingMode.AUDIO) {
                 Text(NO_TEXT_NOTICE, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
             }
-            ChapterText(
-                state,
-                colors,
-                selection = selected,
-                onTapSentence = ::tapSentence,
-                onLongPressSentence = ::startSelecting,
-                onViewedParagraph = viewModel::onViewedParagraph,
-            )
+            val pdfFile = state.pdfFile
+            val pdfPages = state.pdfPages
+            if (state.readingMode == ReadingMode.STANDARD && pdfFile != null && pdfPages != null && pdfPages.pageCount > 0) {
+                // A PDF read normally keeps its pages as printed; the narration follows them.
+                PdfPagesView(
+                    file = pdfFile,
+                    pages = pdfPages,
+                    chapterIndex = state.chapterIndex,
+                    focusSentence =
+                        state.currentSentence.takeIf { it >= 0 }
+                            ?: state.paragraphStarts.getOrNull(state.viewedParagraph)
+                            ?: 0,
+                    currentSentence = state.currentSentence,
+                    isPlaying = state.isPlaying,
+                    accent = MaterialTheme.colorScheme.primary,
+                    pageTurn = state.readerPrefs.pageTurn,
+                    onViewedSentence = viewModel::onViewedSentence,
+                    onPlayFrom = viewModel::playFrom,
+                )
+            } else {
+                ChapterText(
+                    state,
+                    colors,
+                    selection = selected,
+                    onTapSentence = ::tapSentence,
+                    onLongPressSentence = ::startSelecting,
+                    onViewedParagraph = viewModel::onViewedParagraph,
+                )
+            }
         }
     }
 
@@ -908,25 +925,14 @@ private fun ChapterText(
         val listState = rememberLazyListState()
         val audio = state.readingMode == ReadingMode.AUDIO
         val prefs = if (audio) audioPrefs(state.readerPrefs) else state.readerPrefs
-        // Page turn when the chapter changes: the new page swings in around its binding, with a paper sound.
-        val flip = remember { Animatable(0f) }
-        var shownChapter by remember { mutableIntStateOf(state.chapterIndex) }
-        var forward by remember { mutableStateOf(true) }
-        val context = LocalContext.current
-        val turnSound = remember { PageTurnSound(context) }
-        DisposableEffect(Unit) { onDispose { turnSound.release() } }
-        LaunchedEffect(state.chapterIndex) {
-            if (state.chapterIndex == shownChapter) return@LaunchedEffect
-            forward = state.chapterIndex > shownChapter
-            shownChapter = state.chapterIndex
-            if (audio || !prefs.pageTurn) return@LaunchedEffect
-            turnSound.play()
-            flip.snapTo(1f)
-            flip.animateTo(0f, tween(PAGE_TURN_MS, easing = FastOutSlowInEasing))
-        }
+        val turn = rememberPageTurn(state.chapterIndex, !audio && prefs.pageTurn)
         // The picture opened full screen (tap on an illustration).
         var viewing by remember { mutableStateOf<StoredImage?>(null) }
-        viewing?.let { ImageViewer(it) { viewing = null } }
+        viewing?.let { img ->
+            ImageViewer(img.alt, img.file, { viewing = null }) { width ->
+                withContext(Dispatchers.IO) { decodeScaled(img.file, width) }
+            }
+        }
         val starts = state.paragraphStarts
         val heading = state.heading
         // Images before the first paragraph form one item of their own (never in the audio mode).
@@ -1006,13 +1012,7 @@ private fun ChapterText(
                     bottom = 48.dp,
                 ),
             modifier =
-                Modifier.fillMaxSize().graphicsLayer {
-                    // Going forward the page is hinged on the left, going back on the right.
-                    cameraDistance = PAGE_TURN_CAMERA * this.density
-                    transformOrigin = TransformOrigin(if (forward) 0f else 1f, 0.5f)
-                    rotationY = (if (forward) 1f else -1f) * PAGE_TURN_DEGREES * flip.value
-                    alpha = 1f - PAGE_TURN_FADE * flip.value
-                },
+                Modifier.fillMaxSize().then(turn),
         ) {
             if (heading != null && !heading.fromContent) {
                 item(key = "${state.chapterIndex}/toc-heading") {
@@ -1147,14 +1147,15 @@ private fun ChapterImageView(
 
 /** The picture full screen: pinch to zoom, drag when zoomed, double tap to reset, tap outside to close. */
 @Composable
-private fun ImageViewer(
-    image: StoredImage,
+internal fun ImageViewer(
+    alt: String,
+    key: Any,
     onClose: () -> Unit,
+    /** Decodes the picture at about the given width in pixels. */
+    load: suspend (widthPx: Int) -> android.graphics.Bitmap?,
 ) {
     val widthPx = LocalContext.current.resources.displayMetrics.widthPixels
-    val bitmap by produceState<android.graphics.Bitmap?>(null, image.file) {
-        value = withContext(Dispatchers.IO) { decodeScaled(image.file, widthPx * 2) }
-    }
+    val bitmap by produceState<android.graphics.Bitmap?>(null, key) { value = load(widthPx * 2) }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -1181,7 +1182,7 @@ private fun ImageViewer(
             bitmap?.let {
                 Image(
                     bitmap = it.asImageBitmap(),
-                    contentDescription = image.alt.ifBlank { null },
+                    contentDescription = alt.ifBlank { null },
                     contentScale = ContentScale.Fit,
                     modifier =
                         Modifier.fillMaxSize().graphicsLayer(
@@ -1199,10 +1200,6 @@ private fun ImageViewer(
     }
 }
 
-private const val PAGE_TURN_MS = 420
-private const val PAGE_TURN_DEGREES = 70f
-private const val PAGE_TURN_CAMERA = 14f
-private const val PAGE_TURN_FADE = 0.55f
 private const val MAX_IMAGE_ZOOM = 5f
 private const val NO_TEXT_NOTICE = "Chương này không có chữ để đọc (có thể là trang ảnh hoặc PDF scan)."
 

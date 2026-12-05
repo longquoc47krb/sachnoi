@@ -23,6 +23,8 @@ import java.util.zip.ZipFile
 class DocxParser(
     private val maxXmlBytes: Long = 60L * 1024 * 1024,
     private val chunkChars: Int = 20_000,
+    /** A chapter longer than this is cut again: a whole book in one chapter is slow and cannot be navigated. */
+    private val maxChapterChars: Int = 100_000,
 ) : BookParser {
     override val supportedFormats = setOf(BookFormat.DOCX)
 
@@ -38,7 +40,7 @@ class DocxParser(
             if (entry.size > maxXmlBytes) throw UnsupportedBookException("File DOCX quá lớn")
             val headingStyles = headingStyles(z.text("word/styles.xml"))
             val document = xml(z.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) })
-            val paragraphs = paragraphs(document, headingStyles)
+            val paragraphs = RunningHeads.strip(paragraphs(document, headingStyles))
             if (paragraphs.none { it.text.isNotBlank() }) throw UnsupportedBookException("File DOCX không có chữ")
             val core = z.text("docProps/core.xml")?.let(::xml)
             val title =
@@ -123,7 +125,20 @@ class DocxParser(
         return sb.toString().replace(SPACES, " ").trim()
     }
 
-    internal fun chapters(paragraphs: List<Paragraph>): List<TxtChapter> {
+    internal fun chapters(paragraphs: List<Paragraph>): List<TxtChapter> = structure(paragraphs).flatMap(::splitLong)
+
+    /** A chapter that is too long (a scanned book whose chapters were not marked as headings) in parts. */
+    private fun splitLong(chapter: TxtChapter): List<TxtChapter> {
+        if (chapter.paragraphs.sumOf { it.length } <= maxChapterChars) return listOf(chapter)
+        val parts = TxtStructure.chapters(chapter.paragraphs, chunkChars)
+        if (parts.size < 2) return listOf(chapter)
+        // "Phần 3" alone says nothing in a list of several chapters: keep the chapter's own title with it.
+        return parts.map { part ->
+            if (part.title.startsWith("Phần ")) TxtChapter("${chapter.title} · ${part.title.lowercase()}", part.paragraphs) else part
+        }
+    }
+
+    private fun structure(paragraphs: List<Paragraph>): List<TxtChapter> {
         // The top heading level that occurs at least twice starts the chapters.
         val level = (1 until MAX_OUTLINE).firstOrNull { l -> paragraphs.count { it.level == l } >= 2 }
         if (level == null) return TxtStructure.chapters(paragraphs.map { it.text }, chunkChars)

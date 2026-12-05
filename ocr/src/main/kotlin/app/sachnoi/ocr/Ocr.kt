@@ -179,9 +179,32 @@ class PdfPageRenderer(
             }
         }
 
+    /** Width and height of a page in PDF points (1/72 inch). */
+    fun pageSize(pageIndex: Int): Pair<Int, Int> =
+        synchronized(renderer) { renderer.openPage(pageIndex).use { it.width to it.height } }
+
+    /** A page for the screen: [widthPx] wide, the height following the page's own shape. */
+    fun renderToWidth(
+        pageIndex: Int,
+        widthPx: Int,
+    ): Bitmap =
+        synchronized(renderer) {
+            renderer.openPage(pageIndex).use { page ->
+                val scale = widthPx.toFloat() / page.width
+                val h = (page.height * scale).toInt().coerceAtLeast(1)
+                val bitmap = Bitmap.createBitmap(widthPx, h, Bitmap.Config.ARGB_8888)
+                bitmap.eraseColor(Color.WHITE)
+                page.render(bitmap, null, Matrix().apply { setScale(scale, scale) }, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                bitmap
+            }
+        }
+
     override fun close() {
-        renderer.close()
-        fd.close()
+        // Not while a page is being drawn on another thread.
+        synchronized(renderer) {
+            renderer.close()
+            fd.close()
+        }
     }
 
     companion object {
