@@ -75,6 +75,7 @@ fun VoicesScreen(
     val pickImport = {
         pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
     }
+    var showInstalled by remember { mutableStateOf(false) }
     var showAvailable by remember { mutableStateOf(false) }
     var showAdvanced by remember { mutableStateOf(false) }
     val visible = state.voices.filter { state.matches(state.labelOf(it.voice.voiceId, it.voice.displayName)) }
@@ -99,8 +100,12 @@ fun VoicesScreen(
             )
         }
         VoiceFilters(state, viewModel)
-        SectionHeader("Đã cài (${installed.size + userShown.size + 1})", expanded = true, onToggle = null)
-        VoiceRow(
+        SectionHeader(
+            "Đã cài (${installed.size + userShown.size + 1})",
+            expanded = showInstalled,
+            onToggle = { showInstalled = !showInstalled },
+        )
+        if (showInstalled || systemInUse) VoiceRow(
             title = "Giọng hệ thống (Android TTS)",
             subtitle = "Có sẵn trên máy, chạy mọi cấu hình",
             selected = systemInUse,
@@ -117,7 +122,7 @@ fun VoicesScreen(
             val voice = status.voice
             val label = state.labelOf(voice.voiceId, voice.displayName)
             val inUse = state.currentVoiceId == voice.voiceId
-            VoiceRow(
+            if (showInstalled || inUse) VoiceRow(
                 title = label.name.orEmpty(),
                 subtitle = tagsOf(label),
                 selected = inUse,
@@ -138,7 +143,7 @@ fun VoicesScreen(
         }
         userShown.forEach { (id, name, label) ->
             val inUse = state.currentVoiceId == id
-            VoiceRow(
+            if (showInstalled || inUse) VoiceRow(
                 title = label.name.orEmpty(),
                 subtitle = tagsOf(label),
                 selected = inUse,
