@@ -1,5 +1,9 @@
 package app.sachnoi.core.data.voices
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
 /** One file of a downloadable voice, pinned by size and SHA-256. */
 data class RemoteFile(
     val name: String,
@@ -26,8 +30,9 @@ data class VoicePackage(
 }
 
 /**
- * Voices offered for download. Only voices that work with the app's own phonemizer
- * (no espeak-ng) and whose licence allows distribution are listed.
+ * Voices offered for download: the one built into the app, plus the voice packs of the online catalog
+ * ([VoiceCatalogSync]) once it has been read; the last catalog read is kept on the phone, so packs stay
+ * listed without a network. Only voices that work with the app's own phonemizer (no espeak-ng) are listed.
  */
 object VoiceCatalog {
     private const val HF = "https://huggingface.co/csukuangfj/vits-piper-vi_VN-vais1000-medium/resolve/main"
@@ -61,7 +66,21 @@ object VoiceCatalog {
             commercialUse = true,
         )
 
-    val all: List<VoicePackage> = listOf(VAIS1000_MEDIUM)
+    /** What the app lists when no catalog was ever downloaded. */
+    val builtIn: List<VoicePackage> = listOf(VAIS1000_MEDIUM)
+
+    private val _packs = MutableStateFlow(builtIn)
+
+    /** Every voice that can be downloaded; changes when the online catalog is read. */
+    val packs: StateFlow<List<VoicePackage>> = _packs.asStateFlow()
+
+    val all: List<VoicePackage> get() = _packs.value
 
     fun byId(voiceId: String): VoicePackage? = all.firstOrNull { it.voiceId == voiceId }
+
+    /** Uses the voices of an online catalog: they win over a built-in voice of the same id. */
+    internal fun use(remote: List<VoicePackage>) {
+        val ids = remote.map { it.voiceId }.toSet()
+        _packs.value = builtIn.filter { it.voiceId !in ids } + remote
+    }
 }

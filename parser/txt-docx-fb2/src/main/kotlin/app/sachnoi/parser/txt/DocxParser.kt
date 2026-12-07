@@ -40,7 +40,9 @@ class DocxParser(
             if (entry.size > maxXmlBytes) throw UnsupportedBookException("File DOCX quá lớn")
             val headingStyles = headingStyles(z.text("word/styles.xml"))
             val document = xml(z.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) })
-            val paragraphs = RunningHeads.strip(paragraphs(document, headingStyles))
+            val raw = paragraphs(document, headingStyles)
+            val titleKeys = RunningHeads.chapterHeadKeys(raw)
+            val paragraphs = RunningHeads.strip(raw)
             if (paragraphs.none { it.text.isNotBlank() }) throw UnsupportedBookException("File DOCX không có chữ")
             val core = z.text("docProps/core.xml")?.let(::xml)
             val title =
@@ -58,7 +60,7 @@ class DocxParser(
                     ?.takeIf { it.isNotEmpty() }
             DocxBook(
                 BookMetadata(title, listOfNotNull(author), core?.selectFirst("dc|language")?.text()),
-                chapters(paragraphs),
+                chapters(paragraphs, titleKeys),
             )
         }
     }
@@ -125,10 +127,25 @@ class DocxParser(
         return sb.toString().replace(SPACES, " ").trim()
     }
 
-    internal fun chapters(paragraphs: List<Paragraph>): List<TxtChapter> = structure(paragraphs).flatMap(::splitLong)
+    internal fun chapters(
+        paragraphs: List<Paragraph>,
+        titleKeys: Set<String> = emptySet(),
+    ): List<TxtChapter> = structure(paragraphs).flatMap { splitLong(it, titleKeys) }
 
-    /** A chapter that is too long (a scanned book whose chapters were not marked as headings) in parts. */
-    private fun splitLong(chapter: TxtChapter): List<TxtChapter> {
+    /**
+     * A chapter that is too long (a scanned book whose chapters were not marked as headings) in parts:
+     * first at the chapter titles found in its text, else evenly.
+     */
+    private fun splitLong(
+        chapter: TxtChapter,
+        titleKeys: Set<String>,
+    ): List<TxtChapter> {
+        if (chapter.paragraphs.sumOf { it.length } <= maxChapterChars) return listOf(chapter)
+        val titled = splitAtTitles(chapter, titleKeys)
+        return titled.flatMap { evenly(it) }
+    }
+
+    private fun evenly(chapter: TxtChapter): List<TxtChapter> {
         if (chapter.paragraphs.sumOf { it.length } <= maxChapterChars) return listOf(chapter)
         val parts = TxtStructure.chapters(chapter.paragraphs, chunkChars)
         if (parts.size < 2) return listOf(chapter)
@@ -137,6 +154,56 @@ class DocxParser(
             if (part.title.startsWith("Phần ")) TxtChapter("${chapter.title} · ${part.title.lowercase()}", part.paragraphs) else part
         }
     }
+
+    /**
+     * Chapter titles inside a long chapter, from what OCR leaves of them: a line like "* Chương 4 *" (its
+     * letters are often misread, hence only the marks around the number are trusted), followed by the title or
+     * not; or a short line whose words are the head printed on the chapter's pages. Fewer than two found: the
+     * chapter is left as it is.
+     */
+    private fun splitAtTitles(
+        chapter: TxtChapter,
+        titleKeys: Set<String>,
+    ): List<TxtChapter> {
+        val lines = chapter.paragraphs
+        val starts = mutableListOf<Pair<Int, String>>() // line index, title
+        val usedKeys = mutableSetOf<String>()
+        var i = 0
+        while (i < lines.size) {
+            val line = lines[i]
+            val marker = MARKER.matchEntire(line)
+            if (marker != null) {
+                val number = marker.groupValues[1]
+                val rest = marker.groupValues[2].trim()
+                val next = lines.getOrNull(i + 1)
+                val title =
+                    when {
+                        rest.isNotEmpty() && rest.length <= MAX_TITLE -> rest
+                        rest.isEmpty() && next != null && isTitleLike(next) -> next
+                        else -> "Chương $number"
+                    }
+                starts += i to title
+                titleKeys.firstOrNull { RunningHeads.sameHead(it, RunningHeads.keyOf(title)) }?.let { usedKeys += it }
+                i += if (rest.isEmpty() && next != null && isTitleLike(next)) 2 else 1
+                continue
+            }
+            if (isTitleLike(line)) {
+                val head = titleKeys.firstOrNull { RunningHeads.sameHead(it, RunningHeads.keyOf(line)) }
+                if (head != null && usedKeys.add(head)) starts += i to line
+            }
+            i++
+        }
+        if (starts.size < 2) return listOf(chapter)
+        val out = mutableListOf<TxtChapter>()
+        if (starts.first().first > 0) out += TxtChapter(chapter.title, lines.subList(0, starts.first().first))
+        for ((k, start) in starts.withIndex()) {
+            val end = starts.getOrNull(k + 1)?.first ?: lines.size
+            out += TxtChapter(start.second, lines.subList(start.first, end))
+        }
+        return out
+    }
+
+    private fun isTitleLike(line: String) = line.length in 3..MAX_TITLE && !line.last().let { it == '.' || it == ',' || it == ';' || it == ':' }
 
     private fun structure(paragraphs: List<Paragraph>): List<TxtChapter> {
         // The top heading level that occurs at least twice starts the chapters.
@@ -168,6 +235,10 @@ class DocxParser(
         val HEADING_NAME = Regex("""heading [1-9]""")
         val SPACES = Regex("""[ \t ]+""")
         const val MAX_OUTLINE = 9
+        const val MAX_TITLE = 80
+
+        /** "* Chương 4 *", "# Cbhiương 4 *", "* Cbrơng 7 * Hoàn thiện lý thuyết": marks, a word, a number, marks, maybe the title. */
+        val MARKER = Regex("""^[*#+]{1,2}\s*\p{L}{3,8}\s+(\d{1,2})\s*[*#+]{1,2}\s*(.*)$""")
         const val MIN_FRONT_CHARS = 200
     }
 }

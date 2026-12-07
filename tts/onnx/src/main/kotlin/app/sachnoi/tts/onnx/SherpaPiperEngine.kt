@@ -119,7 +119,8 @@ class SherpaPiperEngine(
         withContext(Dispatchers.Default) {
             mutex.withLock {
                 val engine = checkNotNull(tts) { "init() not called" }
-                val codepoints = usable(phonemizer.codepoints(text))
+                val phonemes = usable(phonemizer.codepoints(text))
+                val codepoints = if (endsMarksBadly(loadedDir)) dropTrailingMarks(phonemes) else phonemes
                 if (codepoints.isEmpty()) return@withLock PcmAudio(FloatArray(0), engine.sampleRate())
                 val context = currentCoroutineContext()
                 // Must be a real class, not a lambda: the JNI side looks up the exact method
@@ -139,6 +140,9 @@ class SherpaPiperEngine(
                 PcmAudio(audio.samples, audio.sampleRate)
             }
         }
+
+    /** Voices that must not be given the mark that ends a text (see [BAD_ENDING_VOICES]). */
+    private fun endsMarksBadly(dir: File?): Boolean = dir != null && BAD_ENDING_VOICES.any { it in dir.name }
 
     /** Installed voices this engine can speak correctly. */
     override suspend fun availableVoices(): List<Voice> =
@@ -247,5 +251,21 @@ class SherpaPiperEngine(
             lines.map { it.substringBeforeLast(' ') }.containsAll(listOf("2", "4", "5", "6"))
 
         private const val MAX_MODEL_SPEED = 2f
+
+        /**
+         * Voice folders whose model turns the `, . ! ? : ;` that ends a text into a low throaty sound
+         * (heard on "nhat-chat-luong-cao": at the end of each sentence or piece). They get the text
+         * without that closing mark; the pause after it is the player's, not the model's.
+         */
+        private val BAD_ENDING_VOICES = listOf("nhat-chat-luong-cao")
+
+        private val MARKS = ",.!?:;".map { it.code }.toSet()
+
+        /** [phonemes] without the clause marks (and spaces) at their end. */
+        fun dropTrailingMarks(phonemes: IntArray): IntArray {
+            var end = phonemes.size
+            while (end > 0 && (phonemes[end - 1] in MARKS || phonemes[end - 1] == ' '.code)) end--
+            return phonemes.copyOf(end)
+        }
     }
 }

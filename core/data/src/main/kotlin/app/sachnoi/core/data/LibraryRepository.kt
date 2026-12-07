@@ -569,6 +569,21 @@ class LibraryRepository
             bookDao.updateInfo(id, clean, authors.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n"))
         }
 
+        /** Sets the genres of [id] (see [BookGenres]); none clears them. */
+        suspend fun setGenres(
+            id: String,
+            genres: List<String>,
+        ) = bookDao.setGenre(id, BookGenres.store(genres))
+
+        /** Adds [genres] to the ones [id] has. */
+        suspend fun addGenres(
+            id: String,
+            genres: List<String>,
+        ) {
+            val current = BookGenres.parse(bookDao.genreOf(id))
+            bookDao.setGenre(id, BookGenres.store(BookGenres.union(current, genres)))
+        }
+
         /** Shows the book's own cover, the app's default one, or the picked image (if there is one). */
         suspend fun setCoverChoice(
             id: String,
@@ -867,6 +882,7 @@ class LibraryRepository
                     },
                 scanned = book.scanned == true,
                 favorite = book.favorite,
+                genres = BookGenres.parse(book.genre),
             )
 
         private companion object {

@@ -23,3 +23,6 @@ __pycache__/
 hs_err_pid*.log
 replay_pid*.log
 debug.log
+
+# voice packs built by tools/voice-packs (uploaded to a release, not committed)
+dist/

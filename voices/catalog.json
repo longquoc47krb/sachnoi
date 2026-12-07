@@ -1,0 +1,1009 @@
+{
+  "version": 1,
+  "voices": [
+    {
+      "dir": "user-nhat-chat-luong-cao-nam",
+      "name": "Nhật - chất lượng cao (nam)",
+      "description": "Giọng neural chạy hoàn toàn trên máy. Bản chất lượng cao, nặng: máy yếu có thể đọc chậm hơn tốc độ nghe.",
+      "minRamGb": 6,
+      "cores": 8,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__speakers.txt",
+          "size": 37,
+          "sha256": "950bc6702588e77439729dc0589ef1267cf39d15d61e77b9f5437ebbabb962e6"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nhat-chat-luong-cao-high.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__vi_VN-nhat-chat-luong-cao-high.onnx",
+          "size": 114204154,
+          "sha256": "4c2687b7a1f5d2655ad651f7bec3c6b046d946ca71440b88557f3f45c3e35b2d"
+        }
+      ]
+    },
+    {
+      "dir": "user-bo-5-giong-csa-4-nu-1-nam",
+      "name": "CSA · Bộ 5 giọng (4 nữ, 1 nam)",
+      "description": "Giọng neural chạy hoàn toàn trên máy. Một mô hình, năm giọng: Ngọc Lan, Minh Anh, Quang Huy, Thu Hà, Yến Nhi.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-bo-5-giong-csa-4-nu-1-nam__speakers.txt",
+          "size": 120,
+          "sha256": "ec1baa7ccf130ad8a9f9ca3ead9432d3ace02770160073689426dc9e9e51b6d6"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-csa-voice-piper-v3-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-bo-5-giong-csa-4-nu-1-nam__vi_VN-csa-voice-piper-v3-medium.onnx",
+          "size": 77101122,
+          "sha256": "9f9a5e43541c9504bb15eda2c74986618cb19885a661e6cb306de4b3e9da21c2"
+        }
+      ]
+    },
+    {
+      "dir": "user-vi-vn-csa-voice-piper-v3-medium",
+      "name": "CSA · Giọng đơn (v3 medium)",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-bo-5-giong-csa-4-nu-1-nam__speakers.txt",
+          "size": 120,
+          "sha256": "ec1baa7ccf130ad8a9f9ca3ead9432d3ace02770160073689426dc9e9e51b6d6"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-csa-voice-piper-v3-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-bo-5-giong-csa-4-nu-1-nam__vi_VN-csa-voice-piper-v3-medium.onnx",
+          "size": 77101122,
+          "sha256": "9f9a5e43541c9504bb15eda2c74986618cb19885a661e6cb306de4b3e9da21c2"
+        }
+      ]
+    },
+    {
+      "dir": "user-vi-vn-ban-mai-medium",
+      "name": "Ban Mai (nữ) · medium",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-ban_mai-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-vi-vn-ban-mai-medium__vi_VN-ban_mai-medium.onnx",
+          "size": 63516181,
+          "sha256": "d46f4cfd7ecc3037f8f3a0826bdb2b37f750dbb9787680c2e8e0f45180559172"
+        }
+      ]
+    },
+    {
+      "dir": "user-vi-vn-ngoc-ngan-medium",
+      "name": "Ngọc Ngân · medium",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-ngoc_ngan-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-vi-vn-ngoc-ngan-medium__vi_VN-ngoc_ngan-medium.onnx",
+          "size": 63516181,
+          "sha256": "a793c15bc4babf2bdffb47d407c39e20ff1d4e05b23c98145fc3ff8e5d3cddd0"
+        }
+      ]
+    },
+    {
+      "dir": "user-ban-mai",
+      "name": "Ban Mai (nữ) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-ban-mai.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-vi-vn-ban-mai-medium__vi_VN-ban_mai-medium.onnx",
+          "size": 63516181,
+          "sha256": "d46f4cfd7ecc3037f8f3a0826bdb2b37f750dbb9787680c2e8e0f45180559172"
+        }
+      ]
+    },
+    {
+      "dir": "user-chieu-thanh",
+      "name": "Chiều Thanh (nữ) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-chieu-thanh.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-chieu-thanh__vi_VN-nghitts-chieu-thanh.onnx",
+          "size": 63516192,
+          "sha256": "af41b8679fd59cf731b2b101a2ef1d68bd1b83d6e26d2ea8d52166db39ddd0b7"
+        }
+      ]
+    },
+    {
+      "dir": "user-duy-onyx-moi",
+      "name": "Duy Onyx mới (nam) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-duy-onyx-moi.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-duy-onyx-moi__vi_VN-nghitts-duy-onyx-moi.onnx",
+          "size": 63516181,
+          "sha256": "aaecceb4d8cdb365798ee6a3f7b7641eaf12df4ef04e361456a5fd494c8e9d44"
+        }
+      ]
+    },
+    {
+      "dir": "user-duy-oryx",
+      "name": "Duy Oryx (nam) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-duy-oryx.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-duy-oryx__vi_VN-nghitts-duy-oryx.onnx",
+          "size": 63516181,
+          "sha256": "0bd9b08900c59423dedbe062ebabd0a76f9b83301ec5c88d851e221dcacb5486"
+        }
+      ]
+    },
+    {
+      "dir": "user-lac-phi",
+      "name": "Lạc Phi (nữ) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-lac-phi.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-lac-phi__vi_VN-nghitts-lac-phi.onnx",
+          "size": 63516181,
+          "sha256": "38330bb64663f914e32e34e4e2a9d514da1a6db989537564529deb2ed6eaa4b4"
+        }
+      ]
+    },
+    {
+      "dir": "user-mai-phuong",
+      "name": "Mai Phương (nữ) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-mai-phuong.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-mai-phuong__vi_VN-nghitts-mai-phuong.onnx",
+          "size": 63516181,
+          "sha256": "e4a879916be29ef3f2ec5693d9e47a8ddc95695702f55d49d6925ff5a47e20b9"
+        }
+      ]
+    },
+    {
+      "dir": "user-manh-dung",
+      "name": "Mạnh Dũng (nam) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-manh-dung.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-manh-dung__vi_VN-nghitts-manh-dung.onnx",
+          "size": 63516181,
+          "sha256": "4d8007940fa301c313f5354b8aceffc86f8f8e0e31cc57df85ae9bd43a93c307"
+        }
+      ]
+    },
+    {
+      "dir": "user-minh-khang",
+      "name": "Minh Khang (nam) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-minh-khang.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-minh-khang__vi_VN-nghitts-minh-khang.onnx",
+          "size": 63516181,
+          "sha256": "6427bf0f1c3adc22a66282261b7dc64afe1afb909e85f4fdf790632989630163"
+        }
+      ]
+    },
+    {
+      "dir": "user-minh-quang",
+      "name": "Minh Quang (nam) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-minh-quang.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-minh-quang__vi_VN-nghitts-minh-quang.onnx",
+          "size": 63516181,
+          "sha256": "00c803f7295527825cd0a2049ced27a38d9876213f3d48dbfe681736d76b1f05"
+        }
+      ]
+    },
+    {
+      "dir": "user-my-tam",
+      "name": "Mỹ Tâm (nữ) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-my-tam.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-my-tam__vi_VN-nghitts-my-tam.onnx",
+          "size": 63516181,
+          "sha256": "4eaa80199c01ba9442f5a0e26eecd8db4870ed15a4e9aad73cbbf7073472f34c"
+        }
+      ]
+    },
+    {
+      "dir": "user-my-tam-real",
+      "name": "Mỹ Tâm thật (nữ) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-my-tam-real.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-my-tam-real__vi_VN-nghitts-my-tam-real.onnx",
+          "size": 63516192,
+          "sha256": "185c6c14768e822ea33e745e19256d921fbf297db5d0118650223110dba24234"
+        }
+      ]
+    },
+    {
+      "dir": "user-ngoc-huyen-moi",
+      "name": "Ngọc Huyền mới (nữ) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-ngoc-huyen-moi.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-ngoc-huyen-moi__vi_VN-nghitts-ngoc-huyen-moi.onnx",
+          "size": 63516181,
+          "sha256": "5a168be8641c8f4a53b802585cade818c64ab3d0080cc4f4c5ea367c5ad64161"
+        }
+      ]
+    },
+    {
+      "dir": "user-ngoc-ngan",
+      "name": "Ngọc Ngân · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-ngoc-ngan.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-vi-vn-ngoc-ngan-medium__vi_VN-ngoc_ngan-medium.onnx",
+          "size": 63516181,
+          "sha256": "a793c15bc4babf2bdffb47d407c39e20ff1d4e05b23c98145fc3ff8e5d3cddd0"
+        }
+      ]
+    },
+    {
+      "dir": "user-phuong-trang",
+      "name": "Phương Trang (nữ) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-phuong-trang.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-phuong-trang__vi_VN-nghitts-phuong-trang.onnx",
+          "size": 63516181,
+          "sha256": "4d9885e2854c673442e436e72a6dd8fea820f49780944454c21b4d45f495d556"
+        }
+      ]
+    },
+    {
+      "dir": "user-tai-an",
+      "name": "Tài An (nam) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-tai-an.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-tai-an__vi_VN-nghitts-tai-an.onnx",
+          "size": 63516181,
+          "sha256": "d8fb223489df92cd68cf12a10e94525c3e77d4d009eaf2008429b7613d265953"
+        }
+      ]
+    },
+    {
+      "dir": "user-thanh-phuong-viettel",
+      "name": "Thanh Phương Viettel (nữ) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-thanh-phuong-viettel.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-thanh-phuong-viettel__vi_VN-nghitts-thanh-phuong-viettel.onnx",
+          "size": 63516181,
+          "sha256": "ba28b15a772dba1bc19983d983e4035230ae2d08f01678a08e127c6bc2c81ce3"
+        }
+      ]
+    },
+    {
+      "dir": "user-thien-tam",
+      "name": "Thiện Tâm · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-thien-tam.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-thien-tam__vi_VN-nghitts-thien-tam.onnx",
+          "size": 63516192,
+          "sha256": "1305e4299060a3c50cc7002d32155074bca5379b8ca608350e241dd95e0c5e33"
+        }
+      ]
+    },
+    {
+      "dir": "user-tran-thanh",
+      "name": "Trấn Thành (nam) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-tran-thanh.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-tran-thanh__vi_VN-nghitts-tran-thanh.onnx",
+          "size": 63516181,
+          "sha256": "d204902f92d241365e00eef88cabdda99f756339a52d53443ee8e3259cf1f7df"
+        }
+      ]
+    },
+    {
+      "dir": "user-viet-thao",
+      "name": "Việt Thảo (nam) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-viet-thao.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-viet-thao__vi_VN-nghitts-viet-thao.onnx",
+          "size": 63516181,
+          "sha256": "6ebb82f20c4b6b2c853279162c9c4b23afd4d706a141485ff5b7995a2b78f43a"
+        }
+      ]
+    },
+    {
+      "dir": "user-adam",
+      "name": "Adam (nam) · NghiTTS",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-nghitts-adam.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-adam__vi_VN-nghitts-adam.onnx",
+          "size": 63531510,
+          "sha256": "e76a27eaa75f639dd3d0fd505a2cac6cc86007768ad8d76cdb3073edb1a627d8"
+        }
+      ]
+    },
+    {
+      "dir": "user-bao-han-nu",
+      "name": "Bảo Hân (nữ)",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-bao-han-nu__speakers.txt",
+          "size": 20,
+          "sha256": "d6aec96acc5b538903a64238e94d0a5503655495ff514af3236a2277e35ae3a4"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-bao-han-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-bao-han-nu__vi_VN-bao-han-medium.onnx",
+          "size": 63516181,
+          "sha256": "9c66de6e3901f97f8d77581ba251cb193b10c290590a8b5f8bc47334c871cbaa"
+        }
+      ]
+    },
+    {
+      "dir": "user-duy-oryx-nam",
+      "name": "Duy Oryx (nam) · medium",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-duy-oryx-nam__speakers.txt",
+          "size": 17,
+          "sha256": "e700ab9f810b69d25063042625659003ce4cc20d51c5ce352f3280428bd1392a"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-duy-oryx-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-duy-oryx__vi_VN-nghitts-duy-oryx.onnx",
+          "size": 63516181,
+          "sha256": "0bd9b08900c59423dedbe062ebabd0a76f9b83301ec5c88d851e221dcacb5486"
+        }
+      ]
+    },
+    {
+      "dir": "user-gia-hieu-nam",
+      "name": "Gia Hiếu (nam)",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-gia-hieu-nam__speakers.txt",
+          "size": 19,
+          "sha256": "417d398f0a754d0088d1ba64ad29008dab2169e48d57829af87a139f2fd0c606"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-gia-hieu-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-gia-hieu-nam__vi_VN-gia-hieu-medium.onnx",
+          "size": 63516181,
+          "sha256": "d49f53ac705775342c0b3b8e2b613bb8436ebda78fb6a683ea77984ca83326d9"
+        }
+      ]
+    },
+    {
+      "dir": "user-lac-phi-nu",
+      "name": "Lạc Phi (nữ) · medium",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-lac-phi-nu__speakers.txt",
+          "size": 19,
+          "sha256": "c55b7bb115c763b2f05e1365d094e4a29e1b64022eb4b7fb36754fe80ed1e60b"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-lac-phi-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-lac-phi__vi_VN-nghitts-lac-phi.onnx",
+          "size": 63516181,
+          "sha256": "38330bb64663f914e32e34e4e2a9d514da1a6db989537564529deb2ed6eaa4b4"
+        }
+      ]
+    },
+    {
+      "dir": "user-lo-lem-nu",
+      "name": "Lọ Lem (nữ)",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-lo-lem-nu__speakers.txt",
+          "size": 18,
+          "sha256": "c5953afd6631d79538939317cb1f91818f9f3386c42656943285f9ac9fb30599"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-lo-lem-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-lo-lem-nu__vi_VN-lo-lem-medium.onnx",
+          "size": 63516181,
+          "sha256": "ca355c41cb9e2bcf35a8a24da6a82ca35f4d07fecb655ac8f30b1d4b7c1934ea"
+        }
+      ]
+    },
+    {
+      "dir": "user-mai-linh-nu",
+      "name": "Mai Linh (nữ)",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-mai-linh-nu__speakers.txt",
+          "size": 18,
+          "sha256": "43c81532ebcaf9dc86fb5168ac679292e79f2e2d52aa3edcecb551cc38bf6908"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-mai-linh-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-mai-linh-nu__vi_VN-mai-linh-medium.onnx",
+          "size": 63516181,
+          "sha256": "6815bbf92e8b6ed385cfc47155abafe08e4e2c2506d6440bcaebd87742ac8c8b"
+        }
+      ]
+    },
+    {
+      "dir": "user-manh-dung-nam",
+      "name": "Mạnh Dũng (nam) · medium",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-manh-dung-nam__speakers.txt",
+          "size": 21,
+          "sha256": "999e1df390d964199f048c0bf04b375d1278b3c598c92d591b1dd712ea0c8801"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-manh-dung-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-manh-dung__vi_VN-nghitts-manh-dung.onnx",
+          "size": 63516181,
+          "sha256": "4d8007940fa301c313f5354b8aceffc86f8f8e0e31cc57df85ae9bd43a93c307"
+        }
+      ]
+    },
+    {
+      "dir": "user-minh-khang-nam",
+      "name": "Minh Khang (nam) · medium",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-minh-khang-nam__speakers.txt",
+          "size": 19,
+          "sha256": "487b835697a061ba2f60dcb75f03a72359962a87812a799b16f5ec4a672e9e19"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-minh-khang-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-minh-khang__vi_VN-nghitts-minh-khang.onnx",
+          "size": 63516181,
+          "sha256": "6427bf0f1c3adc22a66282261b7dc64afe1afb909e85f4fdf790632989630163"
+        }
+      ]
+    },
+    {
+      "dir": "user-minh-quang-nam",
+      "name": "Minh Quang (nam) · medium",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-minh-quang-nam__speakers.txt",
+          "size": 19,
+          "sha256": "daac6fee4a9a0c34bef37e14cf4fc3d9abe8fae324c25ed44155be6db82a2666"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-minh-quang-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-minh-quang__vi_VN-nghitts-minh-quang.onnx",
+          "size": 63516181,
+          "sha256": "00c803f7295527825cd0a2049ced27a38d9876213f3d48dbfe681736d76b1f05"
+        }
+      ]
+    },
+    {
+      "dir": "user-ngoc-ngan-nam",
+      "name": "Ngọc Ngân (nam) · medium",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-ngoc-ngan-nam__speakers.txt",
+          "size": 22,
+          "sha256": "ae9682d9c3b61e10dd7e40db6afe2417c58434d3672add8748e2c5084296ac90"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-ngoc-ngan-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-vi-vn-ngoc-ngan-medium__vi_VN-ngoc_ngan-medium.onnx",
+          "size": 63516181,
+          "sha256": "a793c15bc4babf2bdffb47d407c39e20ff1d4e05b23c98145fc3ff8e5d3cddd0"
+        }
+      ]
+    },
+    {
+      "dir": "user-viet-thao-nam",
+      "name": "Việt Thảo (nam) · medium",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "speakers.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-viet-thao-nam__speakers.txt",
+          "size": 22,
+          "sha256": "d7fd313b680ba74fd70103b0be2fe32db57b7c5ae5b1013108422286ba2bd648"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-viet-thao-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-viet-thao__vi_VN-nghitts-viet-thao.onnx",
+          "size": 63516181,
+          "sha256": "6ebb82f20c4b6b2c853279162c9c4b23afd4d706a141485ff5b7995a2b78f43a"
+        }
+      ]
+    },
+    {
+      "dir": "user-quoc-khanh",
+      "name": "Quốc Khánh (nam)",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-quoc-khanh-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-quoc-khanh__vi_VN-quoc-khanh-medium.onnx",
+          "size": 63516181,
+          "sha256": "6ecbc459b87f85e721bc1d85133ea36f09bc24a6144404e7662f487dc61e0aac"
+        }
+      ]
+    },
+    {
+      "dir": "user-quynh-trang",
+      "name": "Quỳnh Trang (nữ)",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-quynh-trang-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-quynh-trang__vi_VN-quynh-trang-medium.onnx",
+          "size": 63516181,
+          "sha256": "2f12a29c03cea708d1864011909831bc054601da7bf65b13841bbd268a04deae"
+        }
+      ]
+    },
+    {
+      "dir": "user-tuong-vy",
+      "name": "Tường Vy (nữ)",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-tuong-vy-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-tuong-vy__vi_VN-tuong-vy-medium.onnx",
+          "size": 63516181,
+          "sha256": "ab160d898e7a826ead14b132d88bf160fe7ceb857e26e5ef347a803a75cddcfd"
+        }
+      ]
+    },
+    {
+      "dir": "user-yen-nhi",
+      "name": "Yến Nhi (nữ)",
+      "description": "Giọng neural chạy hoàn toàn trên máy.",
+      "minRamGb": 4,
+      "cores": 6,
+      "license": "Chưa rõ giấy phép: giọng do người dùng cung cấp, chỉ dùng cho mục đích cá nhân",
+      "commercial": false,
+      "files": [
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-nhat-chat-luong-cao-nam__tokens.txt",
+          "size": 968,
+          "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd"
+        },
+        {
+          "name": "vi_VN-yen-nhi-medium.onnx",
+          "url": "https://github.com/longquoc47krb/sachnoi/releases/download/voices-v1/user-yen-nhi__vi_VN-yen-nhi-medium.onnx",
+          "size": 63516181,
+          "sha256": "fa9266296ae09d6b971454d082853e50818e34963055ff1db271379a90e208f7"
+        }
+      ]
+    }
+  ]
+}

@@ -26,7 +26,7 @@ import javax.inject.Singleton
         FolderBookEntity::class,
         QuoteEntity::class,
     ],
-    version = 10,
+    version = 11,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -39,6 +39,8 @@ import javax.inject.Singleton
         AutoMigration(from = 8, to = 9),
         // Trích dẫn: one new table.
         AutoMigration(from = 9, to = 10),
+        // Thể loại của sách: one new column.
+        AutoMigration(from = 10, to = 11),
     ],
     exportSchema = true,
 )

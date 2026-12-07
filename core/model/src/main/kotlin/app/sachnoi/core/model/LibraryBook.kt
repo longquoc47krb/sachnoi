@@ -27,6 +27,8 @@ data class LibraryBook(
     val ownCoverPath: String? = null,
     /** The image the reader picked, if any. */
     val customCoverPath: String? = null,
+    /** Genres ("Văn học", "Tài chính"…): a book can have several; empty when it is not classified. */
+    val genres: List<String> = emptyList(),
 ) {
     /** Never opened, being read, or read to the end. */
     val status: ReadingStatus
@@ -308,7 +310,8 @@ enum class ReadingMode(
     ;
 
     companion object {
-        val DEFAULT = STANDARD
+        /** The app is an audiobook player first: a book opens as one until the reader picks otherwise. */
+        val DEFAULT = AUDIO
 
         fun of(name: String?): ReadingMode? = entries.firstOrNull { it.name == name }
     }

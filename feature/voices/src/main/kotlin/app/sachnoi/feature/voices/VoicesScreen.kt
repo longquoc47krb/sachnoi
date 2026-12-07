@@ -8,6 +8,11 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -67,24 +72,148 @@ fun VoicesScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(viewModel::importVoice)
         }
+    val pickImport = {
+        pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+    }
+    var showAvailable by remember { mutableStateOf(false) }
+    var showAdvanced by remember { mutableStateOf(false) }
+    val visible = state.voices.filter { state.matches(state.labelOf(it.voice.voiceId, it.voice.displayName)) }
+    val installed = visible.filter { it.state == VoiceState.INSTALLED }
+    val available = visible.filter { it.state != VoiceState.INSTALLED }
+    val userShown =
+        state.userVoices
+            .map { (id, name) -> Triple(id, name, state.labelOf(id, name)) }
+            .filter { (_, _, label) -> state.matches(label) }
+    val busy = available.any { it.state == VoiceState.DOWNLOADING || it.state == VoiceState.WAITING }
+    val systemInUse =
+        state.currentVoiceId == PlaybackSettingsRepository.DEFAULT_VOICE || !state.currentVoiceId.startsWith("piper:")
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         state.device?.let {
-            Text("Máy của bạn: ${it.ramGb} GB RAM, ${it.cores} nhân CPU", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Máy của bạn: ${it.ramGb} GB RAM, ${it.cores} nhân CPU",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         VoiceFilters(state, viewModel)
-        state.voices
-            .filter { state.matches(state.labelOf(it.voice.voiceId, it.voice.displayName)) }
-            .forEach { status -> NeuralVoiceCard(status, state, viewModel, onEdit = { editing = it }) }
-        SystemVoiceCard(state, viewModel)
-        UserVoices(state, viewModel, onEdit = { editing = it }, onImport = {
-            pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
-        })
-        DownloadFolderVoices(viewModel)
+        SectionHeader("Đã cài (${installed.size + userShown.size + 1})", expanded = true, onToggle = null)
+        VoiceRow(
+            title = "Giọng hệ thống (Android TTS)",
+            subtitle = "Có sẵn trên máy, chạy mọi cấu hình",
+            selected = systemInUse,
+            trailing = {
+                if (systemInUse) UsingMark() else TextButton(onClick = { viewModel.use(PlaybackSettingsRepository.DEFAULT_VOICE) }) { Text("Dùng") }
+            },
+        ) {
+            OutlinedButton(
+                onClick = { viewModel.preview(PlaybackSettingsRepository.DEFAULT_VOICE) },
+                enabled = state.previewing == null,
+            ) { Text(if (state.previewing == PlaybackSettingsRepository.DEFAULT_VOICE) "Đang đọc…" else "Nghe thử") }
+        }
+        installed.forEach { status ->
+            val voice = status.voice
+            val label = state.labelOf(voice.voiceId, voice.displayName)
+            val inUse = state.currentVoiceId == voice.voiceId
+            VoiceRow(
+                title = label.name.orEmpty(),
+                subtitle = tagsOf(label),
+                selected = inUse,
+                trailing = {
+                    if (inUse) UsingMark() else TextButton(onClick = { viewModel.use(voice.voiceId) }) { Text("Dùng") }
+                },
+            ) {
+                PackDetails(status, state.device)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { viewModel.preview(voice.voiceId) },
+                        enabled = state.previewing == null,
+                    ) { Text(if (state.previewing == voice.voiceId) "Đang đọc…" else "Nghe thử") }
+                    TextButton(onClick = { editing = voice.voiceId to voice.displayName }) { Text("Sửa") }
+                    TextButton(onClick = { viewModel.askDelete(voice) }) { Text("Xoá") }
+                }
+            }
+        }
+        userShown.forEach { (id, name, label) ->
+            val inUse = state.currentVoiceId == id
+            VoiceRow(
+                title = label.name.orEmpty(),
+                subtitle = tagsOf(label),
+                selected = inUse,
+                trailing = {
+                    if (inUse) UsingMark() else TextButton(onClick = { viewModel.use(id) }) { Text("Dùng") }
+                },
+            ) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { viewModel.preview(id) },
+                        enabled = state.previewing == null,
+                    ) { Text(if (state.previewing == id) "Đang đọc…" else "Nghe thử") }
+                    TextButton(onClick = { editing = id to name }) { Text("Sửa") }
+                    TextButton(onClick = { viewModel.deleteUserVoice(id) }) { Text("Xoá") }
+                }
+            }
+        }
+        if (available.isNotEmpty()) {
+            SectionHeader(
+                "Tải thêm giọng (${available.size})",
+                expanded = showAvailable || busy,
+                onToggle = { showAvailable = !showAvailable },
+            )
+            if (showAvailable || busy) {
+                available.forEach { status ->
+                    val voice = status.voice
+                    val label = state.labelOf(voice.voiceId, voice.displayName)
+                    VoiceRow(
+                        title = label.name.orEmpty(),
+                        subtitle = tagsOf(label),
+                        selected = false,
+                        trailing = {
+                            when (status.state) {
+                                VoiceState.DOWNLOADING, VoiceState.WAITING ->
+                                    TextButton(onClick = { viewModel.cancel(voice) }) {
+                                        Text("${(status.progress * 100).toInt()}% · Dừng")
+                                    }
+                                else ->
+                                    TextButton(onClick = { viewModel.download(voice) }) {
+                                        Text(
+                                            (if (status.state == VoiceState.FAILED) "Tải lại" else "Tải") +
+                                                " · ${mb(voice.totalBytes)}",
+                                        )
+                                    }
+                            }
+                        },
+                    ) {
+                        PackDetails(status, state.device)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { editing = voice.voiceId to voice.displayName }) { Text("Sửa tên, phân loại") }
+                        }
+                    }
+                }
+            }
+        }
+        if (state.userVoices.isNotEmpty() && userShown.isEmpty() && installed.isEmpty() && available.isEmpty()) {
+            Text("Không có giọng nào khớp bộ lọc.", style = MaterialTheme.typography.bodySmall)
+        }
+        SectionHeader("Thêm giọng riêng, công cụ", expanded = showAdvanced, onToggle = { showAdvanced = !showAdvanced })
+        if (showAdvanced) {
+            Text(
+                "Giọng Piper tự train, đóng gói .zip gồm file .onnx (xuất cho sherpa-onnx) và tokens.txt. " +
+                    "Giọng phải dùng âm vị espeak tiếng Việt có số thanh điệu (như vi_VN-vais1000) thì mới đọc đúng thanh điệu.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (state.importing) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text("Đang kiểm tra và cài giọng…", style = MaterialTheme.typography.bodySmall)
+            } else {
+                OutlinedButton(onClick = pickImport) { Text("Thêm giọng từ file (.zip)") }
+            }
+            DownloadFolderVoices(viewModel)
+            TextButton(onClick = onOpenLab) { Text("Công cụ đo hiệu năng giọng (thử nghiệm)") }
+        }
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        TextButton(onClick = onOpenLab) { Text("Công cụ đo hiệu năng giọng (thử nghiệm)") }
     }
 
     editing?.let { (id, defaultName) ->
@@ -109,200 +238,103 @@ fun VoicesScreen(
     }
 }
 
-@Composable
-private fun NeuralVoiceCard(
-    status: VoiceStatus,
-    state: VoicesUiState,
-    viewModel: VoicesViewModel,
-    onEdit: (Pair<String, String>) -> Unit,
-) {
-    val voice = status.voice
-    val label = state.labelOf(voice.voiceId, voice.displayName)
-    val inUse = state.currentVoiceId == voice.voiceId
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        border =
-            if (inUse) {
-                BorderStroke(
-                    2.dp,
-                    MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            },
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    label.name.orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = { onEdit(voice.voiceId to voice.displayName) }) { Text("Sửa") }
-            }
-            VoiceTags(label)
-            Text(voice.description, style = MaterialTheme.typography.bodyMedium)
-            Text("Dung lượng: ${mb(voice.totalBytes)} · ${voice.license}", style = MaterialTheme.typography.bodySmall)
-            Requirement(voice.minRamGb, voice.recommendedCores, state.device)
-            when (status.state) {
-                VoiceState.DOWNLOADING, VoiceState.WAITING -> {
-                    LinearProgressIndicator(progress = { status.progress }, modifier = Modifier.fillMaxWidth())
-                    Text(
-                        if (status.state == VoiceState.WAITING) {
-                            "Đang chờ mạng… (${(status.progress * 100).toInt()}%)"
-                        } else {
-                            "Đang tải ${(status.progress * 100).toInt()}% · ${mb(
-                                (status.progress * voice.totalBytes).toLong(),
-                            )}/${mb(voice.totalBytes)}"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                VoiceState.FAILED ->
-                    Text(
-                        "Tải không thành công: ${status.error ?: "lỗi mạng"}",
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                else -> Unit
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                when (status.state) {
-                    VoiceState.INSTALLED -> {
-                        if (inUse) {
-                            Text(
-                                "✓ Đang dùng",
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(vertical = 10.dp),
-                            )
-                        } else {
-                            Button(onClick = { viewModel.use(voice.voiceId) }) { Text("Dùng giọng này") }
-                        }
-                        OutlinedButton(
-                            onClick = { viewModel.preview(voice.voiceId) },
-                            enabled =
-                                state.previewing == null,
-                        ) {
-                            Text(if (state.previewing == voice.voiceId) "Đang đọc…" else "Nghe thử")
-                        }
-                        TextButton(onClick = { viewModel.askDelete(voice) }) { Text("Xoá") }
-                    }
-                    VoiceState.DOWNLOADING, VoiceState.WAITING ->
-                        OutlinedButton(
-                            onClick = { viewModel.cancel(voice) },
-                        ) { Text("Tạm dừng") }
-                    VoiceState.NOT_INSTALLED, VoiceState.FAILED ->
-                        Button(onClick = { viewModel.download(voice) }) {
-                            Text(
-                                if (status.state ==
-                                    VoiceState.FAILED
-                                ) {
-                                    "Tải lại"
-                                } else {
-                                    "Tải xuống (${mb(voice.totalBytes)})"
-                                },
-                            )
-                        }
-                }
-            }
-        }
-    }
+private fun tagsOf(label: VoiceLabel): String {
+    val tags = listOfNotNull(label.gender?.label, label.region?.let { "miền " + it.label })
+    return if (tags.isEmpty()) "Chưa phân loại" else tags.joinToString(" · ")
 }
 
 @Composable
-private fun SystemVoiceCard(
-    state: VoicesUiState,
-    viewModel: VoicesViewModel,
-) {
-    val inUse =
-        state.currentVoiceId == PlaybackSettingsRepository.DEFAULT_VOICE || !state.currentVoiceId.startsWith("piper:")
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        border =
-            if (inUse) {
-                BorderStroke(
-                    2.dp,
-                    MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            },
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                "Giọng hệ thống (Android TTS)",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                "Có sẵn trên máy, chạy trên mọi cấu hình. Chọn giọng cụ thể trong Cài đặt.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (inUse) {
-                    Text(
-                        "✓ Đang dùng",
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(vertical = 10.dp),
-                    )
-                } else {
-                    Button(
-                        onClick = { viewModel.use(PlaybackSettingsRepository.DEFAULT_VOICE) },
-                    ) { Text("Dùng giọng hệ thống") }
-                }
-                OutlinedButton(
-                    onClick = { viewModel.preview(PlaybackSettingsRepository.DEFAULT_VOICE) },
-                    enabled =
-                        state.previewing == null,
-                ) {
-                    Text(if (state.previewing == PlaybackSettingsRepository.DEFAULT_VOICE) "Đang đọc…" else "Nghe thử")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UserVoices(
-    state: VoicesUiState,
-    viewModel: VoicesViewModel,
-    onEdit: (Pair<String, String>) -> Unit,
-    onImport: () -> Unit,
-) {
-    Text("Giọng bạn đã thêm", style = MaterialTheme.typography.titleMedium)
+private fun UsingMark() {
     Text(
-        "Giọng Piper tự train hoặc tải về, đóng gói .zip gồm file .onnx (xuất cho sherpa-onnx) và tokens.txt. " +
-            "Giọng phải dùng âm vị espeak tiếng Việt có số thanh điệu (như vi_VN-vais1000) thì mới đọc đúng thanh điệu.",
-        style = MaterialTheme.typography.bodySmall,
+        "✓ Đang dùng",
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.padding(horizontal = 12.dp),
     )
-    val shown =
-        state.userVoices
-            .map { (id, name) -> Triple(id, name, state.labelOf(id, name)) }
-            .filter { (_, _, label) -> state.matches(label) }
-    if (state.userVoices.isNotEmpty() && shown.isEmpty()) {
-        Text("Không có giọng nào khớp bộ lọc.", style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun SectionHeader(
+    title: String,
+    expanded: Boolean,
+    onToggle: (() -> Unit)?,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 10.dp).let { if (onToggle != null) it.clickable(onClick = onToggle) else it }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        if (onToggle != null) Text(if (expanded) "Thu gọn ▴" else "Mở ▾", style = MaterialTheme.typography.labelMedium)
     }
-    shown.forEach { (id, name, label) ->
-        val inUse = state.currentVoiceId == id
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+}
+
+/** One compact line per voice; tap to show description and actions. */
+@Composable
+private fun VoiceRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    trailing: @Composable () -> Unit,
+    details: @Composable ColumnScope.() -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (inUse) "✓ ${label.name}" else label.name.orEmpty(),
-                    fontWeight = if (inUse) FontWeight.SemiBold else null,
+                    title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else null,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                VoiceTags(label)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            TextButton(onClick = { viewModel.preview(id) }, enabled = state.previewing == null) { Text("Nghe") }
-            if (!inUse) TextButton(onClick = { viewModel.use(id) }) { Text("Dùng") }
-            TextButton(onClick = { onEdit(id to name) }) { Text("Sửa") }
-            TextButton(onClick = { viewModel.deleteUserVoice(id) }) { Text("Xoá") }
+            trailing()
         }
+        if (open) {
+            Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { details() }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
-    if (state.importing) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-        Text("Đang kiểm tra và cài giọng…", style = MaterialTheme.typography.bodySmall)
-    } else {
-        OutlinedButton(onClick = onImport) { Text("Thêm giọng từ file (.zip)") }
+}
+
+/** Description, size, license, device fit, and download progress or error of a catalog voice. */
+@Composable
+private fun PackDetails(
+    status: VoiceStatus,
+    device: DeviceProfile?,
+) {
+    val voice = status.voice
+    Text(voice.description, style = MaterialTheme.typography.bodyMedium)
+    Text("Dung lượng: ${mb(voice.totalBytes)} · ${voice.license}", style = MaterialTheme.typography.bodySmall)
+    Requirement(voice.minRamGb, voice.recommendedCores, device)
+    when (status.state) {
+        VoiceState.DOWNLOADING, VoiceState.WAITING -> {
+            LinearProgressIndicator(progress = { status.progress }, modifier = Modifier.fillMaxWidth())
+            Text(
+                if (status.state == VoiceState.WAITING) "Đang chờ mạng…" else "Đang tải ${mb((status.progress * voice.totalBytes).toLong())}/${mb(voice.totalBytes)}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        VoiceState.FAILED ->
+            Text("Tải không thành công: ${status.error ?: "lỗi mạng"}", color = MaterialTheme.colorScheme.error)
+        else -> Unit
     }
 }
 
@@ -312,45 +344,26 @@ private fun VoiceFilters(
     state: VoicesUiState,
     viewModel: VoicesViewModel,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Giới tính:", style = MaterialTheme.typography.labelMedium)
-            FilterChip(selected = state.genderFilter == null, onClick = {
-                viewModel.setGenderFilter(null)
-            }, label = { Text("Tất cả") })
-            VoiceGender.entries.forEach { g ->
-                FilterChip(
-                    selected = state.genderFilter == g,
-                    onClick = { viewModel.setGenderFilter(g) },
-                    label = { Text(g.label) },
-                )
-            }
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        VoiceGender.entries.forEach { g ->
+            FilterChip(
+                selected = state.genderFilter == g,
+                onClick = { viewModel.setGenderFilter(if (state.genderFilter == g) null else g) },
+                label = { Text(g.label) },
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Vùng miền:", style = MaterialTheme.typography.labelMedium)
-            FilterChip(selected = state.regionFilter == null, onClick = {
-                viewModel.setRegionFilter(null)
-            }, label = { Text("Tất cả") })
-            VoiceRegion.entries.forEach { r ->
-                FilterChip(
-                    selected = state.regionFilter == r,
-                    onClick = { viewModel.setRegionFilter(r) },
-                    label = { Text(r.label) },
-                )
-            }
+        VoiceRegion.entries.forEach { r ->
+            FilterChip(
+                selected = state.regionFilter == r,
+                onClick = { viewModel.setRegionFilter(if (state.regionFilter == r) null else r) },
+                label = { Text("Miền ${r.label}") },
+            )
         }
     }
-}
-
-/** "Nữ · Bắc" under a voice name; nothing when the voice is not classified yet. */
-@Composable
-private fun VoiceTags(label: VoiceLabel) {
-    val tags = listOfNotNull(label.gender?.label, label.region?.let { "miền " + it.label })
-    Text(
-        if (tags.isEmpty()) "Chưa phân loại" else tags.joinToString(" · "),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 /** Rename a voice and set its gender and region. */

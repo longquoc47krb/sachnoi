@@ -26,6 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Favorite
@@ -65,6 +67,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -98,10 +101,20 @@ fun LibraryScreen(
     onImport: () -> Unit,
     onOpenFolder: (folderId: Long) -> Unit,
     onSearchContent: (query: String) -> Unit,
+    onOpenAiSettings: () -> Unit,
+    /** Counts the taps on the bottom bar that changed tab: the search field starts empty after one. */
+    tabSwitches: Int = 0,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var seenSwitches by rememberSaveable { mutableIntStateOf(tabSwitches) }
+    LaunchedEffect(tabSwitches) {
+        if (tabSwitches != seenSwitches) {
+            seenSwitches = tabSwitches
+            viewModel.setQuery("")
+        }
+    }
     val folders = state.tab == LibraryTab.FOLDERS
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.folderMessage) {
@@ -121,6 +134,9 @@ fun LibraryScreen(
                     title = { Text("Thư viện sách") },
                     actions = {
                         if (folders) {
+                            IconButton(onClick = viewModel::suggestFolders) {
+                                Icon(Icons.Filled.AutoAwesome, "Phân loại thư mục bằng AI")
+                            }
                             FolderSortMenu(
                                 state.folderSort,
                                 viewModel::setFolderSort,
@@ -186,6 +202,22 @@ fun LibraryScreen(
         }
 
         FolderDialogs(state, viewModel, onOpenFolder)
+        state.aiFolders?.let { panel ->
+            AiFolderSheet(
+                panel,
+                state.byId,
+                onToggle = viewModel::toggleAiCollection,
+                onRename = viewModel::renameAiCollection,
+                onDropBook = viewModel::dropAiBook,
+                onApply = viewModel::applyAiFolders,
+                onRetry = viewModel::suggestFolders,
+                onOpenAiSettings = {
+                    viewModel.dismissAiFolders()
+                    onOpenAiSettings()
+                },
+                onDismiss = viewModel::dismissAiFolders,
+            )
+        }
 
         state.actionsFor?.let { book ->
             ModalBottomSheet(onDismissRequest = { viewModel.showActions(null) }) {
@@ -212,12 +244,7 @@ fun LibraryScreen(
             ModalBottomSheet(onDismissRequest = { viewModel.edit(null) }) {
                 EditBookSheet(
                     book,
-                    onSave = { title, authors -> viewModel.saveInfo(book, title, authors) },
-                    lookup = state.lookup,
-                    onLookUp = viewModel::lookUp,
-                    onApplyMatch = { m, a, c, t, title, authors ->
-                        viewModel.applyMatch(book, m, a, c, t, title, authors)
-                    },
+                    onSave = { title, authors, genres -> viewModel.saveInfo(book, title, authors, genres) },
                     onCover = { viewModel.setCover(book, it) },
                     onPickCover = { viewModel.pickCover(book, it) },
                     onClose = { viewModel.edit(null) },
@@ -261,6 +288,11 @@ fun SearchField(
         onValueChange = onQuery,
         placeholder = { Text("Tìm kiếm sách, tác giả…") },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, "Xoá chữ đang nhập") }
+            }
+        },
         singleLine = true,
         shape = RoundedCornerShape(24.dp),
         colors =
@@ -304,6 +336,7 @@ private fun Filters(
                     }
                 }
             }
+            if (state.genres.isNotEmpty()) GenreFilter(state.genre, state.genres, viewModel::setGenre)
             if (state.formats.size > 1) {
                 state.formats.forEach { format ->
                     FilterChip(
@@ -319,6 +352,39 @@ private fun Filters(
         }
         IconButton(onClick = { if (state.grid) viewModel.toggleLayout() }) {
             Icon(Icons.AutoMirrored.Filled.ViewList, "Dạng danh sách", tint = tintIf(!state.grid))
+        }
+    }
+}
+
+/** "Thể loại ▾": only the books of one genre. */
+@Composable
+private fun GenreFilter(
+    selected: String?,
+    genres: List<String>,
+    onSelect: (String?) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = selected != null,
+            onClick = { open = true },
+            label = { Text(selected ?: "Thể loại") },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, null) },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Mọi thể loại") }, onClick = {
+                onSelect(null)
+                open = false
+            })
+            genres.forEach { g ->
+                DropdownMenuItem(
+                    text = { Text(g, fontWeight = if (g == selected) FontWeight.SemiBold else null) },
+                    onClick = {
+                        onSelect(g)
+                        open = false
+                    },
+                )
+            }
         }
     }
 }

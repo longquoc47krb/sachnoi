@@ -4,12 +4,14 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.sachnoi.core.data.BookMatch
-import app.sachnoi.core.data.BookMetadataLookup
 import app.sachnoi.core.data.FolderNames
 import app.sachnoi.core.data.FolderRepository
 import app.sachnoi.core.data.ImportResult
 import app.sachnoi.core.data.LibraryRepository
+import app.sachnoi.core.data.ai.AiErrorKind
+import app.sachnoi.core.data.ai.AiException
+import app.sachnoi.core.data.ai.FolderSuggester
+import app.sachnoi.core.data.ai.FolderSuggestions
 import app.sachnoi.core.model.BookFolder
 import app.sachnoi.core.model.BookFormat
 import app.sachnoi.core.model.CoverChoice
@@ -19,6 +21,7 @@ import app.sachnoi.core.model.LibrarySort
 import app.sachnoi.core.model.ReadingStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +62,33 @@ enum class LibraryTab(
     FOLDERS("Thư mục"),
 }
 
+/** One collection the AI proposed, as the reader edits it before accepting. */
+data class AiCollection(
+    val name: String,
+    val bookIds: List<String>,
+    val existingId: Long?,
+    val checked: Boolean = true,
+)
+
+/** The "Phân loại bằng AI" panel of the Thư mục tab. */
+sealed interface AiFolders {
+    /** Waiting for the AI; [books] were sent. */
+    data class Asking(
+        val books: Int,
+    ) : AiFolders
+
+    data class Failed(
+        val message: String,
+        /** The key is missing or wrong: offer the AI settings. */
+        val needsKey: Boolean,
+    ) : AiFolders
+
+    data class Proposal(
+        val collections: List<AiCollection>,
+        val remaining: Int,
+    ) : AiFolders
+}
+
 data class LibraryUiState(
     val loading: Boolean = true,
     val books: List<LibraryBook> = emptyList(),
@@ -70,13 +100,15 @@ data class LibraryUiState(
     val format: BookFormat? = null,
     /** Formats present in the library (the filter only offers these). */
     val formats: List<BookFormat> = emptyList(),
+    /** Only books of this genre, or all. */
+    val genre: String? = null,
+    /** Genres present in the library (the filter only offers these). */
+    val genres: List<String> = emptyList(),
     /** Book whose actions sheet is open (long press). */
     val actionsFor: LibraryBook? = null,
     /** Book being edited (title, authors, cover). */
     val editing: LibraryBook? = null,
     val editMessage: String? = null,
-    /** The online look-up in "Sửa thông tin sách". */
-    val lookup: BookLookupState = BookLookupState(),
     val grid: Boolean = true,
     val importing: Boolean = false,
     /** One-shot summary of the last import, shown in a snackbar. */
@@ -107,13 +139,7 @@ data class LibraryUiState(
     val pendingFolders: Set<Long>? = null,
     val nameError: String? = null,
     val folderMessage: String? = null,
-)
-
-/** The online look-up of a book's details: running, the matches, or why it failed. */
-data class BookLookupState(
-    val busy: Boolean = false,
-    val results: List<BookMatch>? = null,
-    val error: String? = null,
+    val aiFolders: AiFolders? = null,
 )
 
 @HiltViewModel
@@ -122,7 +148,7 @@ class LibraryViewModel
     constructor(
         private val repository: LibraryRepository,
         private val folderRepository: FolderRepository,
-        private val metadata: BookMetadataLookup,
+        private val folderSuggester: FolderSuggester,
         private val savedState: SavedStateHandle,
     ) : ViewModel() {
         private val ui =
@@ -138,6 +164,7 @@ class LibraryViewModel
                         savedState.get<String>("format")?.let { f ->
                             BookFormat.entries.firstOrNull { it.name == f }
                         },
+                    genre = savedState["genre"],
                     tab =
                         savedState.get<String>("tab")?.let { t -> LibraryTab.entries.firstOrNull { it.name == t } }
                             ?: LibraryTab.BOOKS,
@@ -166,7 +193,8 @@ class LibraryViewModel
                                 b.authors.any { it.contains(q, ignoreCase = true) }
                         ) &&
                             s.shelf.contains(b) &&
-                            (s.format == null || b.format == s.format)
+                            (s.format == null || b.format == s.format) &&
+                            (s.genre == null || s.genre in b.genres)
                     }
                 s.copy(
                     loading = false,
@@ -174,6 +202,9 @@ class LibraryViewModel
                     totalBooks = all.size,
                     preparing = preparing,
                     formats = all.map { it.format }.distinct().sortedBy { it.ordinal },
+                    genres = all.flatMap { it.genres }.distinct().sortedWith(collator),
+                    // A genre no book has any more (the last one was changed) must not filter everything out.
+                    genre = s.genre?.takeIf { g -> all.any { g in it.genres } },
                     actionsFor = s.actionsFor?.let { open -> all.firstOrNull { it.id == open.id } },
                     editing = s.editing?.let { open -> all.firstOrNull { it.id == open.id } },
                     folders = FolderNames.sorted(folders, s.folderSort),
@@ -209,86 +240,24 @@ class LibraryViewModel
 
         fun setFormat(format: BookFormat?) = ui.update { it.copy(format = format) }
 
+        fun setGenre(genre: String?) {
+            savedState["genre"] = genre
+            ui.update { it.copy(genre = genre) }
+        }
+
         fun showActions(book: LibraryBook?) = ui.update { it.copy(actionsFor = book) }
 
         fun edit(book: LibraryBook?) =
-            ui.update { it.copy(editing = book, actionsFor = null, editMessage = null, lookup = BookLookupState()) }
-
-        /** Looks the book up on Open Library and Google Books (only now: the title goes to them). */
-        fun lookUp(
-            title: String,
-            authors: String,
-        ) {
-            viewModelScope.launch {
-                ui.update { it.copy(lookup = BookLookupState(busy = true)) }
-                val state =
-                    try {
-                        val found = metadata.search(title, authors.split(',', ';').firstOrNull())
-                        BookLookupState(results = found)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        BookLookupState(error = e.message ?: "Không tìm được thông tin sách.")
-                    }
-                ui.update { it.copy(lookup = state) }
-            }
-        }
-
-        /**
-         * Fills the book from [match]: the author, the cover, the title, each only if asked; what is not asked
-         * stays as typed ([title], [authors]). The sheet closes when it is done.
-         */
-        fun applyMatch(
-            book: LibraryBook,
-            match: BookMatch,
-            fillAuthors: Boolean,
-            fillCover: Boolean,
-            fillTitle: Boolean,
-            title: String,
-            authors: String,
-        ) {
-            viewModelScope.launch {
-                ui.update { it.copy(lookup = it.lookup.copy(busy = true)) }
-                val newTitle = if (fillTitle) match.title else title
-                val newAuthors =
-                    if (fillAuthors &&
-                        match.authors.isNotEmpty()
-                    ) {
-                        match.authors
-                    } else {
-                        authors.split(',', ';', '\n')
-                    }
-                repository.updateBookInfo(book.id, newTitle, newAuthors)
-                var message: String? = null
-                if (fillCover) {
-                    val bytes = match.coverUrl?.let { metadata.cover(it) }
-                    if (bytes == null || !repository.setCustomCoverBytes(book.id, bytes)) {
-                        message = "Đã điền thông tin nhưng không tải được ảnh bìa."
-                    }
-                }
-                ui.update {
-                    it.copy(
-                        editing =
-                            if (message ==
-                                null
-                            ) {
-                                null
-                            } else {
-                                it.editing
-                            },
-                        editMessage = message,
-                        lookup = BookLookupState(),
-                    )
-                }
-            }
-        }
+            ui.update { it.copy(editing = book, actionsFor = null, editMessage = null) }
 
         fun saveInfo(
             book: LibraryBook,
             title: String,
             authors: List<String>,
+            genres: List<String>,
         ) = viewModelScope.launch {
             repository.updateBookInfo(book.id, title, authors)
+            repository.setGenres(book.id, genres)
             ui.update { it.copy(editing = null) }
         }
 
@@ -379,6 +348,92 @@ class LibraryViewModel
                             )
                         }
                     }.onFailure { e -> ui.update { it.copy(nameError = e.message) } }
+            }
+        }
+
+        private var aiJob: Job? = null
+
+        /** Asks the AI to group the books that are in no folder yet into folders (a proposal, nothing is made yet). */
+        fun suggestFolders() {
+            val s = state.value
+            val inFolder = s.folders.flatMapTo(HashSet()) { it.bookIds }
+            val unfiled = s.byId.values.filter { it.id !in inFolder }.sortedByDescending { it.addedAtMillis }
+            when {
+                s.byId.isEmpty() -> return ui.update { it.copy(folderMessage = "Thư viện chưa có sách nào.") }
+                unfiled.size < 2 ->
+                    return ui.update { it.copy(folderMessage = "Mọi sách đã nằm trong thư mục, không còn gì để phân loại.") }
+                !folderSuggester.configured ->
+                    return ui.update {
+                        it.copy(aiFolders = AiFolders.Failed("Chưa nhập khoá API OpenRouter cho AI.", needsKey = true))
+                    }
+            }
+            ui.update { it.copy(aiFolders = AiFolders.Asking(minOf(unfiled.size, FolderSuggestions.MAX_BOOKS))) }
+            aiJob?.cancel()
+            aiJob =
+                viewModelScope.launch {
+                    try {
+                        val result = folderSuggester.suggest(unfiled, s.folders)
+                        val proposal =
+                            AiFolders.Proposal(
+                                result.folders.map { AiCollection(it.name, it.bookIds, it.existingId) },
+                                result.remaining,
+                            )
+                        ui.update { it.copy(aiFolders = proposal) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: AiException) {
+                        ui.update {
+                            it.copy(aiFolders = AiFolders.Failed(e.message.orEmpty(), e.kind == AiErrorKind.BAD_KEY))
+                        }
+                    } catch (e: Exception) {
+                        ui.update { it.copy(aiFolders = AiFolders.Failed("Không hỏi được AI: ${e.message.orEmpty()}", false)) }
+                    }
+                }
+        }
+
+        fun dismissAiFolders() {
+            aiJob?.cancel()
+            ui.update { it.copy(aiFolders = null) }
+        }
+
+        private fun editProposal(change: (List<AiCollection>) -> List<AiCollection>) =
+            ui.update {
+                val p = it.aiFolders as? AiFolders.Proposal ?: return@update it
+                it.copy(aiFolders = p.copy(collections = change(p.collections)))
+            }
+
+        fun toggleAiCollection(index: Int) =
+            editProposal { list -> list.mapIndexed { i, c -> if (i == index) c.copy(checked = !c.checked) else c } }
+
+        fun renameAiCollection(
+            index: Int,
+            name: String,
+        ) = editProposal { list -> list.mapIndexed { i, c -> if (i == index) c.copy(name = name.take(FolderNames.MAX_CHARS)) else c } }
+
+        fun dropAiBook(
+            index: Int,
+            bookId: String,
+        ) = editProposal { list -> list.mapIndexed { i, c -> if (i == index) c.copy(bookIds = c.bookIds - bookId) else c } }
+
+        /** Makes the ticked collections (folders by those names) and puts their books in. */
+        fun applyAiFolders() {
+            val p = ui.value.aiFolders as? AiFolders.Proposal ?: return
+            val chosen = p.collections.filter { it.checked && it.name.isNotBlank() && it.bookIds.isNotEmpty() }
+            ui.update { it.copy(aiFolders = null) }
+            if (chosen.isEmpty()) return
+            viewModelScope.launch {
+                var done = 0
+                for (c in chosen) {
+                    if (folderRepository.addToNamed(c.name, c.existingId, c.bookIds)) done++
+                    // A collection that is one of the genres adds that genre to its books (a book in two keeps both).
+                    FolderSuggestions.genreOf(c.name)?.let { g -> c.bookIds.forEach { id -> repository.addGenres(id, listOf(g)) } }
+                }
+                ui.update {
+                    it.copy(
+                        folderMessage =
+                            if (done == chosen.size) "Đã tạo $done thư mục từ gợi ý của AI." else "Chỉ tạo được $done/${chosen.size} thư mục.",
+                    )
+                }
             }
         }
 

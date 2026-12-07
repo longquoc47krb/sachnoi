@@ -25,6 +25,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -193,6 +196,8 @@ private fun SachNoiApp() {
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
     val onTab = TABS.any { tab -> destination?.hasRoute(tab.routeClass) == true }
+    // Bumped by every change of tab from the bottom bar: the library's search field is emptied by it.
+    var tabSwitches by rememberSaveable { mutableIntStateOf(0) }
 
     val listen: (String) -> Unit = { bookId ->
         nowPlaying.resume(bookId)
@@ -211,7 +216,10 @@ private fun SachNoiApp() {
                             val selected = destination?.hasRoute(tab.routeClass) == true
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = { nav.openTab(tab.route) },
+                                onClick = {
+                                    if (!selected) tabSwitches++
+                                    nav.openTab(tab.route)
+                                },
                                 icon = { Icon(if (selected) tab.selectedIcon else tab.icon, null) },
                                 label = { Text(tab.label) },
                                 colors =
@@ -258,6 +266,8 @@ private fun SachNoiApp() {
                         onImport = { nav.navigate(ImportRoute) },
                         onOpenFolder = { nav.navigate(FolderRoute(it)) },
                         onSearchContent = { nav.navigate(LibrarySearchRoute(it)) },
+                        onOpenAiSettings = { nav.navigate(AiSettingsRoute) },
+                        tabSwitches = tabSwitches,
                     )
                 }
                 composable<FolderRoute> {

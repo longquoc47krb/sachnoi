@@ -71,7 +71,7 @@ class ChapterImageStore(
                     .put("a", s.alt),
             )
         }
-        val tmp = File(dir, "$chapter.json.tmp")
+        val tmp = File(dir, "$chapter.json.${System.nanoTime()}.tmp")
         tmp.writeText(array.toString())
         val index = File(dir, "$chapter.json")
         if (!tmp.renameTo(index)) {

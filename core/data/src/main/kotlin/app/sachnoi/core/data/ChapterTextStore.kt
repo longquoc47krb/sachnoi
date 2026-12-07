@@ -36,7 +36,9 @@ class ChapterTextStore
         ) {
             val target = file(bookId, chapter)
             target.parentFile?.mkdirs()
-            val tmp = File(target.parentFile, target.name + ".tmp")
+            // One temp file per write: the same chapter can be written at once by the background
+            // extraction and by the reader opening it, and a shared name made one lose its file.
+            val tmp = File(target.parentFile, "${target.name}.${System.nanoTime()}.tmp")
             tmp.writeText(text)
             if (!tmp.renameTo(target)) {
                 tmp.copyTo(target, overwrite = true)

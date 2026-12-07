@@ -8,6 +8,7 @@ import app.sachnoi.core.data.PlaybackSettingsRepository
 import app.sachnoi.core.data.UiSettings
 import app.sachnoi.core.data.voices.DeviceProfile
 import app.sachnoi.core.data.voices.VoiceCatalog
+import app.sachnoi.core.data.voices.VoiceCatalogSync
 import app.sachnoi.core.data.voices.VoiceGender
 import app.sachnoi.core.data.voices.VoiceLabel
 import app.sachnoi.core.data.voices.VoiceLabels
@@ -80,6 +81,7 @@ class VoicesViewModel
         private val voiceLabels: VoiceLabels,
         private val ui: UiSettings,
         private val folderScanner: VoiceFolderScanner,
+        private val catalogSync: VoiceCatalogSync,
     ) : ViewModel() {
         private val local = MutableStateFlow(VoicesUiState(device = repository.device))
         private var preview: Job? = null
@@ -90,9 +92,24 @@ class VoicesViewModel
         val folderAuto: StateFlow<Boolean> = folderScanner.auto
 
         init {
+            refreshCatalog()
             refreshUserVoices()
             // Voices added by the scan of Download show up in the list as soon as they are installed.
             viewModelScope.launch { folderScanner.changed.collect { refreshUserVoices() } }
+        }
+
+        /** Reads the online list of voice packs; offline, the list read last time stays. */
+        private fun refreshCatalog() {
+            viewModelScope.launch {
+                try {
+                    catalogSync.refresh()
+                    // Voices that were imported by hand and are packs of the catalog now belong to the catalog.
+                    refreshUserVoices()
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    android.util.Log.w("VoicesViewModel", "voice catalog not read", e)
+                }
+            }
         }
 
         fun refreshFolderAccess() = folderScanner.refreshAccess()

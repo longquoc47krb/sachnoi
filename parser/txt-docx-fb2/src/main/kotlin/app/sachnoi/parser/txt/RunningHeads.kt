@@ -14,42 +14,117 @@ import java.text.Normalizer
 internal object RunningHeads {
     private const val MIN_REPEAT = 8
     private const val KEY_WORDS = 3
+    private const val MAX_TYPOS = 2
 
     /** The page number and the marks OCR makes of the rule beside it ("!", "¡", "l", "Ì"): up to two, of one or two characters. */
     private const val PAGE_MARK = """^\s*\d{1,4}\s*(?:[^\p{N}\s]{1,2}\s+){0,2}"""
 
     private val HEAD = Regex(PAGE_MARK + """((?:\p{Lu}[\p{Lu}\p{M}]*\s+){2,7}\p{Lu}[\p{Lu}\p{M}]*)(?!\p{L})""")
+
+    /** The other page of the spread prints it the other way round: "HOÀN THIỆN LÝ THUYẾT THỊ TRƯỜNG I 317". */
+    private val TAIL_HEAD =
+        Regex("""^\s*((?:\p{Lu}[\p{Lu}\p{M}]*\s+){1,8}\p{Lu}[\p{Lu}\p{M}]*[.…]{0,3})\s*(?:[^\p{N}\s]{1,2}\s*)?\d{1,4}(?!\p{N})""")
     private val PAGE_MARK_AT_START = Regex(PAGE_MARK)
     private val SENTENCE_END = Regex("""[.!?…:;"”»)\]]\s*$""")
+
+    /**
+     * Keys (see [keyOf]) of the heads printed "TITLE page-number": a chapter's title repeated on its pages.
+     * A short paragraph with such a key, ahead of the first page that carries it, is the chapter's title.
+     */
+    fun chapterHeadKeys(paragraphs: List<DocxParser.Paragraph>): Set<String> {
+        val counts =
+            paragraphs
+                .mapNotNull { p -> if (HEAD.find(p.text) == null) TAIL_HEAD.find(p.text) else null }
+                .groupingBy { key(it.groupValues[1]) }
+                .eachCount()
+        // OCR misreads the head differently on each page: keys a letter or two apart are one head.
+        val clusters = mutableMapOf<String, Int>()
+        for ((k, n) in counts.entries.sortedByDescending { it.value }) {
+            val center = clusters.keys.firstOrNull { distance(it, k) <= MAX_TYPOS }
+            clusters.merge(center ?: k, n, Int::plus)
+        }
+        return clusters.filterValues { it >= MIN_REPEAT }.keys
+    }
+
+    /** Whether two keys are the same head, give or take OCR's typos. */
+    fun sameHead(
+        a: String,
+        b: String,
+    ): Boolean = distance(a, b) <= MAX_TYPOS
+
+    /** The key of the first words of [text], blind to accents and case. */
+    fun keyOf(text: String): String = key(text)
 
     fun strip(paragraphs: List<DocxParser.Paragraph>): List<DocxParser.Paragraph> {
         // OCR tools often style running heads as headings too: they are looked at whatever their level.
         val found = paragraphs.map { p -> HEAD.find(p.text) }
-        val byKey = found.filterNotNull().groupBy { key(it.groupValues[1]) }.filterValues { it.size >= MIN_REPEAT }
-        if (byKey.isEmpty()) return paragraphs
+        val tails = paragraphs.mapIndexed { i, p -> if (found[i] == null) TAIL_HEAD.find(p.text) else null }
+        val all = found.filterNotNull() + tails.filterNotNull()
+        val counts = all.groupingBy { key(it.groupValues[1]) }.eachCount()
+        val anchors = counts.filterValues { it >= MIN_REPEAT }.keys
+        if (anchors.isEmpty()) return paragraphs
+        // OCR misreads the head differently on each page ("VÌ" / "VĨÌ"): a key a letter or two off an
+        // anchor is the same head.
+        val canon = counts.keys.mapNotNull { k -> nearest(k, anchors)?.let { k to it } }.toMap()
+        val byKey = all.filter { canon.containsKey(key(it.groupValues[1])) }.groupBy { canon.getValue(key(it.groupValues[1])) }
         // How many words the head has: the commonest length of its capital run.
         val words =
             byKey.mapValues { (_, matches) ->
                 matches.groupingBy { it.groupValues[1].trim().split(Regex("\\s+")).size }.eachCount().maxBy { it.value }.key
             }
         val out = mutableListOf<DocxParser.Paragraph>()
+        // A head that stood alone: the paragraph after it may be the rest of the one before.
+        var headAlone = false
         for ((i, p) in paragraphs.withIndex()) {
-            val match = found[i]
-            val n = match?.let { words[key(it.groupValues[1])] }
-            if (match == null || n == null) {
-                out += p
+            val match = found[i] ?: tails[i]
+            val n = match?.let { canon[key(it.groupValues[1])]?.let(words::get) }
+            val wasAlone = headAlone
+            headAlone = false
+            val rest =
+                when {
+                    match == null || n == null -> p.text
+                    found[i] != null -> dropWords(p.text.substring(match.range.first), n)
+                    else -> p.text.substring(match.range.last + 1).trim()
+                }
+            if (rest.isBlank()) {
+                headAlone = true
                 continue
             }
-            val rest = dropWords(p.text.substring(match.range.first), n)
-            if (rest.isBlank()) continue
+            val cut = match != null && n != null
             val previous = out.lastOrNull()
-            if (previous != null && previous.level == 0 && p.level == 0 && rest.first().isLowerCase() && !SENTENCE_END.containsMatchIn(previous.text)) {
-                out[out.lastIndex] = previous.copy(text = previous.text + " " + rest)
+            val continues =
+                (cut || wasAlone) && previous != null && previous.level == 0 && p.level == 0 &&
+                    rest.first().isLowerCase() && !SENTENCE_END.containsMatchIn(previous.text)
+            if (continues) {
+                out[out.lastIndex] = previous!!.copy(text = previous.text + " " + rest)
             } else {
-                out += p.copy(text = rest)
+                out += if (cut) p.copy(text = rest) else p
             }
         }
         return out
+    }
+
+    private fun nearest(
+        key: String,
+        anchors: Set<String>,
+    ): String? =
+        if (key in anchors) key else anchors.filter { distance(key, it) <= MAX_TYPOS }.minByOrNull { distance(key, it) }
+
+    /** Edit distance of two short strings. */
+    private fun distance(
+        a: String,
+        b: String,
+    ): Int {
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            for (j in 1..b.length) {
+                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            }
+            prev = cur
+        }
+        return prev[b.length]
     }
 
     /** Drops the page number, the stray mark and the first [n] words of [text]. */

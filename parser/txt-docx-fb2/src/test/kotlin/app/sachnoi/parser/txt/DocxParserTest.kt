@@ -103,6 +103,57 @@ class DocxParserTest {
         }
 
     @Test
+    fun `a running head with the page number after the title is cut too`() =
+        runBlocking {
+            val body =
+                (0 until 10).joinToString("") { i ->
+                    p("Đoạn $i kết thúc dở dang và") +
+                        p("HOÀN THIỆN LÝ THUYẾT THỊ TRƯỜNG I ${300 + i}") +
+                        p("tiếp tục sang trang sau.") +
+                        p("Câu mới của đoạn $i.")
+                }
+            val text = DocxParser().open(docx(body)).chapterText(0)
+            assertFalse("HOÀN THIỆN" in text)
+            assertTrue("Đoạn 0 kết thúc dở dang và tiếp tục sang trang sau." in text.lines())
+        }
+
+    @Test
+    fun `a running head that OCR misread on some pages is cut too`() =
+        runBlocking {
+            val head = listOf("12 ! CHẾT VÌ CHỨNG KHOÁN", "14 ! CHẾT VĨÌ CHỨNG KHOÁN", "16 ! CHẾT VÌ CHỨNG KHOÁN")
+            val body =
+                (0 until 14).joinToString("") { i ->
+                    p("Đoạn $i kết thúc dở dang và") + p("${head[i % 3]} tiếp tục sang trang sau.") + p("Câu mới của đoạn $i.")
+                }
+            val text = DocxParser().open(docx(body)).chapterText(0)
+            assertFalse("CHẾT" in text)
+            assertTrue("Đoạn 1 kết thúc dở dang và tiếp tục sang trang sau." in text.lines())
+        }
+
+    @Test
+    fun `a scanned book under one heading is split at its OCR chapter titles`() =
+        runBlocking {
+            val styles =
+                """<w:style w:styleId="Title"><w:name w:val="Title"/></w:style>""" +
+                    """<w:style w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>"""
+            fun page(
+                head: String,
+                n: Int,
+            ) = (0 until 9).joinToString("") { k -> p("$head ! ${100 + n * 10 + k} Lời kể thứ $n.$k của chương này khá dài dòng.") }
+            val body =
+                p("Tên sách", "Title") + p("LỜI NÓI ĐẦU", "Heading1") + p("Lời mở đầu ngắn.") +
+                    p("* Chương 1 #") + p("Con gấu vĩ đại của Phố Wall") + page("CON GẤU VĨ ĐẠI CỦA PHỐ WALL", 1) +
+                    p("Vụ sập sàn năm 1929") + page("VỤ SẬP SÀN NĂM 1929", 2) +
+                    p("* Cbương 3 * Ông Vua Bông") + page("ÔNG VUA BÔNG", 3)
+            val book = DocxParser(chunkChars = 300, maxChapterChars = 600).open(docx(body, styles))
+            val titles = book.toc.map { it.title }
+            assertTrue(titles.toString(), "Con gấu vĩ đại của Phố Wall" in titles)
+            assertTrue(titles.toString(), "Vụ sập sàn năm 1929" in titles)
+            assertTrue(titles.toString(), "Ông Vua Bông" in titles)
+            assertFalse(titles.toString(), titles.any { it.startsWith("LỜI NÓI ĐẦU · phần") && titles.indexOf(it) > 2 })
+        }
+
+    @Test
     fun `an all-capitals line that occurs a few times is not taken for a running head`() =
         runBlocking {
             val body = (0 until 3).joinToString("") { p("5 ! GIÁ CỔ PHIẾU TĂNG VỌT. Chuyện kể $it.") }

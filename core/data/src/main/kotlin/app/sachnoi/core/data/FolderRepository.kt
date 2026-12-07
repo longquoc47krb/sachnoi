@@ -63,6 +63,26 @@ class FolderRepository
             dao.addLinks(bookIds.reversed().mapIndexed { i, id -> FolderBookEntity(folderId, id, now + i) })
         }
 
+        /**
+         * Adds [bookIds] to the folder [existingId] if it is still there, else to the one called [name], made
+         * when there is none (what accepting an AI suggestion does). False when no folder could be made.
+         */
+        suspend fun addToNamed(
+            name: String,
+            existingId: Long?,
+            bookIds: Collection<String>,
+        ): Boolean {
+            val clean = FolderNames.clean(name)
+            val folders = dao.folders()
+            val id =
+                folders.firstOrNull { it.id == existingId }?.id
+                    ?: folders.firstOrNull { it.name.equals(clean, ignoreCase = true) }?.id
+                    ?: create(clean).getOrNull()
+                    ?: return false
+            add(id, bookIds)
+            return true
+        }
+
         /** Takes the books out of the folder only. */
         suspend fun remove(
             folderId: Long,

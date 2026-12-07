@@ -34,6 +34,8 @@ data class BookEntity(
     val customCoverFileName: String? = null,
     /** Show the app's default cover for this book even if it has its own. */
     @androidx.room.ColumnInfo(defaultValue = "0") val useAppCover: Boolean = false,
+    /** The book's genres ("Văn học", "Tài chính"…), one per line, set by the reader or by the AI; null when not classified. */
+    val genre: String? = null,
 )
 
 @Entity(

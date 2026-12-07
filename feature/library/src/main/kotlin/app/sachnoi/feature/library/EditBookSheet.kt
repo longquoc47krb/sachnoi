@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,11 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,7 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.sachnoi.core.data.BookMatch
+import app.sachnoi.core.data.BookGenres
+import app.sachnoi.core.data.ai.FolderSuggestions
 import app.sachnoi.core.designsystem.BookCover
 import app.sachnoi.core.designsystem.SachNoiColors
 import app.sachnoi.core.model.CoverChoice
@@ -53,26 +54,19 @@ import app.sachnoi.core.model.LibraryBook
  * "Sửa thông tin sách": title, authors, and which cover to show (the book's own, the app's default
  * with the title written on it, or a picture from the phone).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditBookSheet(
     book: LibraryBook,
-    lookup: BookLookupState,
-    onLookUp: (title: String, authors: String) -> Unit,
-    onApplyMatch: (
-        match: BookMatch,
-        fillAuthors: Boolean,
-        fillCover: Boolean,
-        fillTitle: Boolean,
-        title: String,
-        authors: String,
-    ) -> Unit,
-    onSave: (title: String, authors: List<String>) -> Unit,
+    onSave: (title: String, authors: List<String>, genres: List<String>) -> Unit,
     onCover: (CoverChoice) -> Unit,
     onPickCover: (Uri) -> Unit,
     onClose: () -> Unit,
 ) {
     var title by rememberSaveable(book.id) { mutableStateOf(book.title) }
     var authors by rememberSaveable(book.id) { mutableStateOf(book.authors.joinToString(", ")) }
+    var genreText by rememberSaveable(book.id) { mutableStateOf(book.genres.joinToString(", ")) }
+    val genres = BookGenres.parse(genreText)
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             uri?.let(onPickCover)
@@ -95,7 +89,26 @@ fun EditBookSheet(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        OnlineLookup(book, title, authors, lookup, onLookUp, onApplyMatch)
+        OutlinedTextField(
+            genreText,
+            { genreText = it },
+            label = { Text("Thể loại (có thể nhiều, cách nhau bằng dấu phẩy)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FolderSuggestions.GENRES.forEach { g ->
+                val on = genres.any { it.equals(g, ignoreCase = true) }
+                FilterChip(
+                    selected = on,
+                    onClick = {
+                        // Tapping a genre adds it to the list; tapping it again takes it out.
+                        genreText = (if (on) genres.filterNot { it.equals(g, ignoreCase = true) } else genres + g).joinToString(", ")
+                    },
+                    label = { Text(g) },
+                )
+            }
+        }
         Text("Ảnh bìa", style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CoverOption(
@@ -162,7 +175,7 @@ fun EditBookSheet(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.End)) {
             TextButton(onClick = onClose) { Text("Huỷ") }
             Button(
-                onClick = { onSave(title, authors.split(',', ';', '\n')) },
+                onClick = { onSave(title, authors.split(',', ';', '\n'), genres) },
                 enabled = title.isNotBlank(),
             ) { Text("Lưu") }
         }
@@ -207,110 +220,5 @@ private fun CoverOption(
             color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(96.dp).height(32.dp),
         )
-    }
-}
-
-/** "Tìm thông tin trên mạng": fills a missing author or cover from Open Library / Google Books. */
-@Composable
-private fun OnlineLookup(
-    book: LibraryBook,
-    title: String,
-    authors: String,
-    lookup: BookLookupState,
-    onLookUp: (String, String) -> Unit,
-    onApply: (BookMatch, Boolean, Boolean, Boolean, String, String) -> Unit,
-) {
-    val noAuthor = authors.isBlank()
-    val noCover = book.ownCoverPath == null
-    // What to fill: the author and the cover when the book lacks them, the title only if asked.
-    var fillAuthors by rememberSaveable(book.id) { mutableStateOf(noAuthor) }
-    var fillCover by rememberSaveable(book.id) { mutableStateOf(noCover) }
-    var fillTitle by rememberSaveable(book.id) { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Thông tin từ mạng", style = MaterialTheme.typography.titleSmall)
-        Text(
-            buildString {
-                if (noAuthor || noCover) {
-                    append("Sách này chưa có ")
-                    append(
-                        listOfNotNull(
-                            "tác giả".takeIf { noAuthor },
-                            "ảnh bìa riêng".takeIf { noCover },
-                        ).joinToString(" và "),
-                    )
-                    append(". ")
-                }
-                append("Bấm tìm thì tên sách được gửi tới Open Library và Google Books; lúc khác app không gửi gì.")
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (lookup.busy) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        } else {
-            OutlinedButton(onClick = { onLookUp(title, authors) }, enabled = title.isNotBlank()) {
-                Text("Tìm thông tin sách")
-            }
-        }
-        lookup.error?.let {
-            Text(
-                it,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        lookup.results?.let { results ->
-            if (results.isEmpty()) {
-                Text(
-                    "Không thấy sách nào khớp. Thử sửa tên sách cho ngắn gọn hơn.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CheckChip("Tác giả", fillAuthors) { fillAuthors = it }
-                    CheckChip("Ảnh bìa", fillCover) { fillCover = it }
-                    CheckChip("Tên sách", fillTitle) { fillTitle = it }
-                }
-                Text("Chạm vào một kết quả để điền:", style = MaterialTheme.typography.labelMedium)
-                results.forEach { m ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
-                            .clickable(enabled = !lookup.busy) {
-                                onApply(m, fillAuthors, fillCover, fillTitle, title, authors)
-                            }.padding(10.dp),
-                    ) {
-                        Text(m.title, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            listOfNotNull(
-                                m.authors.joinToString(", ").takeIf { it.isNotBlank() },
-                                m.year,
-                                "có ảnh bìa".takeIf { m.coverUrl != null },
-                                m.source,
-                            ).joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CheckChip(
-    label: String,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
-) {
-    Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).clickable { onChange(!checked) }.padding(end = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked = checked, onCheckedChange = onChange)
-        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }

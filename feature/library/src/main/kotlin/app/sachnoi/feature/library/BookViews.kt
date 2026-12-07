@@ -61,6 +61,15 @@ fun BookTile(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        book.genres.takeIf { it.isNotEmpty() }?.let {
+            Text(
+                it.joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         when {
             preparing != null ->
                 Text(

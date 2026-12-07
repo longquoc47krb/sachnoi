@@ -33,6 +33,7 @@ class VoiceDownloadWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        VoiceCatalogSync.loadSaved(applicationContext)
         val voice = inputData.getString(KEY_VOICE_ID)?.let(VoiceCatalog::byId) ?: return Result.failure()
         val voicesDir = applicationContext.getExternalFilesDir("voices") ?: return Result.failure()
         val staging = File(voicesDir, ".downloads/${voice.dirName}").apply { mkdirs() }

@@ -13,10 +13,12 @@ import androidx.work.workDataOf
 import app.sachnoi.core.data.PlaybackSettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -52,6 +54,11 @@ class VoiceRepository
         private val workManager get() = WorkManager.getInstance(context)
         private val voicesDir get() = checkNotNull(context.getExternalFilesDir("voices"))
 
+        init {
+            // Voice packs of the online catalog read the last time are listed from the start, offline too.
+            VoiceCatalogSync.loadSaved(context)
+        }
+
         /** Bumped after deletes so installed state is re-read. */
         private val changes = MutableStateFlow(0)
 
@@ -64,15 +71,17 @@ class VoiceRepository
             )
         }
 
-        fun observe(): Flow<List<VoiceStatus>> {
-            val perVoice =
-                VoiceCatalog.all.map { voice ->
-                    combine(workManager.getWorkInfosForUniqueWorkFlow(workName(voice)), changes) { infos, _ ->
-                        status(voice, infos.lastOrNull())
+        @OptIn(ExperimentalCoroutinesApi::class)
+        fun observe(): Flow<List<VoiceStatus>> =
+            VoiceCatalog.packs.flatMapLatest { packs ->
+                val perVoice =
+                    packs.map { voice ->
+                        combine(workManager.getWorkInfosForUniqueWorkFlow(workName(voice)), changes) { infos, _ ->
+                            status(voice, infos.lastOrNull())
+                        }
                     }
-                }
-            return combine(perVoice) { it.toList() }
-        }
+                combine(perVoice) { it.toList() }
+            }
 
         fun download(voice: VoicePackage) {
             val request =

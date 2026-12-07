@@ -74,6 +74,15 @@ interface BookDao {
         useAppCover: Boolean,
     )
 
+    @Query("SELECT genre FROM books WHERE id = :id")
+    suspend fun genreOf(id: String): String?
+
+    @Query("UPDATE books SET genre = :genre WHERE id = :id")
+    suspend fun setGenre(
+        id: String,
+        genre: String?,
+    )
+
     @Query("UPDATE books SET favorite = :favorite WHERE id = :id")
     suspend fun setFavorite(
         id: String,
