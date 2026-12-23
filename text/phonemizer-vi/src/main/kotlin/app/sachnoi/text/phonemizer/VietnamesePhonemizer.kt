@@ -86,7 +86,18 @@ class VietnamesePhonemizer private constructor(
     }
 
     private fun lookup(word: String): String? =
-        table[word] ?: table[toOtherToneStyle(word)] ?: byAnalogy(word) ?: withToneMoved(word)
+        table[word] ?: table[toOtherToneStyle(word)] ?: byAnalogy(word) ?: withToneMoved(word) ?: withFinalAdded(word)
+
+    /**
+     * A rhyme the table never saw ("hừm", "ừm", "hửm": the table has "hừ" but no "ưm"): the open
+     * syllable plus the final consonant, which espeak-ng writes after the tone ("hừng" = hˈy2ŋ).
+     * Only for finals that do not change the vowel (not -ch, -nh).
+     */
+    private fun withFinalAdded(word: String): String? {
+        val final = FINAL_PHONEMES.keys.firstOrNull { word.length > it.length && word.endsWith(it) } ?: return null
+        val open = listed(word.dropLast(final.length)) ?: return null
+        return open + FINAL_PHONEMES.getValue(final)
+    }
 
     /**
      * A typo with the tone mark on the wrong vowel ("qúa", "gịa", "thủơ"): the same letters with the
@@ -242,6 +253,9 @@ class VietnamesePhonemizer private constructor(
 
         private val TONES = setOf('̀', '́', '̃', '̉', '̣')
         private val VOWEL_BASES = setOf('a', 'e', 'i', 'o', 'u', 'y')
+
+        /** espeak-ng (vi) final consonants, longest spelling first. */
+        private val FINAL_PHONEMES = linkedMapOf("ng" to "ŋ", "m" to "m", "n" to "n", "p" to "p", "t" to "t̪", "c" to "c")
 
         /** Combining marks that are part of a vowel letter (ă â ê ô ơ ư), not tones. */
         private val VOWEL_MARKS = setOf('\u0306', '\u0302', '\u031B')

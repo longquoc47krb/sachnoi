@@ -76,4 +76,10 @@ class VietnamesePhonemizerTest {
         val missing = (used - tokens).map { "U+%04X '%s'".format(it, String(Character.toChars(it))) }
         assertTrue("phonemes missing from tokens.txt: $missing", missing.isEmpty())
     }
+
+    @Test
+    fun `rhymes missing from the table are built from the open syllable and the final`() {
+        assertEquals("hˈy2m", Normalizer.normalize(phonemizer.phonemize("hừm"), Normalizer.Form.NFC))
+        assertTrue(phonemizer.isFullyKnown("Hừm, ừm, hửm"))
+    }
 }
