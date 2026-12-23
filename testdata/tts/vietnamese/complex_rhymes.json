@@ -1,0 +1,6622 @@
+[
+ {
+  "text": "ai",
+  "group": "vần ai",
+  "expected": "ˈaːj",
+  "onset": "∅",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "ao",
+  "group": "vần ao",
+  "expected": "ˈaːw",
+  "onset": "∅",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "bao",
+  "group": "vần ao",
+  "expected": "bˈaːw",
+  "onset": "b",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "bay",
+  "group": "vần ay",
+  "expected": "bˈaj",
+  "onset": "b",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "beo",
+  "group": "vần eo",
+  "expected": "bˈɛw",
+  "onset": "b",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "biên",
+  "group": "vần iên",
+  "expected": "bˈiɛn",
+  "onset": "b",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "biếc",
+  "group": "vần iêc",
+  "expected": "bˈiɛɜc",
+  "onset": "b",
+  "rhyme": "iêc",
+  "nucleus": "iê",
+  "final": "c",
+  "tone": "sắc"
+ },
+ {
+  "text": "biết",
+  "group": "vần iêt",
+  "expected": "bˈiɛɜt̪",
+  "onset": "b",
+  "rhyme": "iêt",
+  "nucleus": "iê",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "biểu",
+  "group": "vần iêu",
+  "expected": "bˈiɛ4w",
+  "onset": "b",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "biện",
+  "group": "vần iên",
+  "expected": "bˈiɛ6n",
+  "onset": "b",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "biệt",
+  "group": "vần iêt",
+  "expected": "bˈiɛ6t̪",
+  "onset": "b",
+  "rhyme": "iêt",
+  "nucleus": "iê",
+  "final": "t",
+  "tone": "nặng"
+ },
+ {
+  "text": "buông",
+  "group": "vần uông",
+  "expected": "bˈuəŋ",
+  "onset": "b",
+  "rhyme": "uông",
+  "nucleus": "uô",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "buồm",
+  "group": "vần uôm",
+  "expected": "bˈuə2m",
+  "onset": "b",
+  "rhyme": "uôm",
+  "nucleus": "uô",
+  "final": "m",
+  "tone": "huyền"
+ },
+ {
+  "text": "buồn",
+  "group": "vần uôn",
+  "expected": "bˈuə2n",
+  "onset": "b",
+  "rhyme": "uôn",
+  "nucleus": "uô",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "buồng",
+  "group": "vần uông",
+  "expected": "bˈuə2ŋ",
+  "onset": "b",
+  "rhyme": "uông",
+  "nucleus": "uô",
+  "final": "ng",
+  "tone": "huyền"
+ },
+ {
+  "text": "buổi",
+  "group": "vần uôi",
+  "expected": "bˈuə4j",
+  "onset": "b",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "buộc",
+  "group": "vần uôc",
+  "expected": "bˈuə6c",
+  "onset": "b",
+  "rhyme": "uôc",
+  "nucleus": "uô",
+  "final": "c",
+  "tone": "nặng"
+ },
+ {
+  "text": "bài",
+  "group": "vần ai",
+  "expected": "bˈaː2j",
+  "onset": "b",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "bày",
+  "group": "vần ay",
+  "expected": "bˈa2j",
+  "onset": "b",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "báo",
+  "group": "vần ao",
+  "expected": "bˈaːɜw",
+  "onset": "b",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "bây",
+  "group": "vần ây",
+  "expected": "bˈəɪ",
+  "onset": "b",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "bèo",
+  "group": "vần eo",
+  "expected": "bˈɛ2w",
+  "onset": "b",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "bìa",
+  "group": "vần ia",
+  "expected": "bˈiə2",
+  "onset": "b",
+  "rhyme": "ia",
+  "nucleus": "ia",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "bôi",
+  "group": "vần ôi",
+  "expected": "bˈoj",
+  "onset": "b",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "búa",
+  "group": "vần ua",
+  "expected": "bˈuəɜ",
+  "onset": "b",
+  "rhyme": "ua",
+  "nucleus": "ua",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "bươu",
+  "group": "vần ươu",
+  "expected": "bˈyəw",
+  "onset": "b",
+  "rhyme": "ươu",
+  "nucleus": "ươu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "bước",
+  "group": "vần ươc",
+  "expected": "bˈyəɜc",
+  "onset": "b",
+  "rhyme": "ươc",
+  "nucleus": "ươ",
+  "final": "c",
+  "tone": "sắc"
+ },
+ {
+  "text": "bướm",
+  "group": "vần ươm",
+  "expected": "bˈyəɜm",
+  "onset": "b",
+  "rhyme": "ươm",
+  "nucleus": "ươ",
+  "final": "m",
+  "tone": "sắc"
+ },
+ {
+  "text": "bạo",
+  "group": "vần ao",
+  "expected": "bˈaː6w",
+  "onset": "b",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "bảo",
+  "group": "vần ao",
+  "expected": "bˈaː4w",
+  "onset": "b",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "bảy",
+  "group": "vần ay",
+  "expected": "bˈa4j",
+  "onset": "b",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "bấy",
+  "group": "vần ây",
+  "expected": "bˈəɪɜ",
+  "onset": "b",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "bệu",
+  "group": "vần êu",
+  "expected": "bˈe6w",
+  "onset": "b",
+  "rhyme": "êu",
+  "nucleus": "êu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "bối",
+  "group": "vần ôi",
+  "expected": "bˈoɜj",
+  "onset": "b",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "bời",
+  "group": "vần ơi",
+  "expected": "bˈəː2j",
+  "onset": "b",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "bởi",
+  "group": "vần ơi",
+  "expected": "bˌəː4j",
+  "onset": "b",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "bụi",
+  "group": "vần ui",
+  "expected": "bˈu6j",
+  "onset": "b",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "cai",
+  "group": "vần ai",
+  "expected": "kˈaːj",
+  "onset": "c",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "cao",
+  "group": "vần ao",
+  "expected": "kˈaːw",
+  "onset": "c",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "cau",
+  "group": "vần au",
+  "expected": "kˈaw",
+  "onset": "c",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "chia",
+  "group": "vần ia",
+  "expected": "tʃˈiə",
+  "onset": "ch",
+  "rhyme": "ia",
+  "nucleus": "ia",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "chiêm",
+  "group": "vần iêm",
+  "expected": "tʃˈiɛm",
+  "onset": "ch",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "ngang"
+ },
+ {
+  "text": "chiêng",
+  "group": "vần iêng",
+  "expected": "tʃˈiɛŋ",
+  "onset": "ch",
+  "rhyme": "iêng",
+  "nucleus": "iê",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "chiếc",
+  "group": "vần iêc",
+  "expected": "tʃˈiɛɜc",
+  "onset": "ch",
+  "rhyme": "iêc",
+  "nucleus": "iê",
+  "final": "c",
+  "tone": "sắc"
+ },
+ {
+  "text": "chiếm",
+  "group": "vần iêm",
+  "expected": "tʃˈiɛɜm",
+  "onset": "ch",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "sắc"
+ },
+ {
+  "text": "chiến",
+  "group": "vần iên",
+  "expected": "tʃˈiɛɜn",
+  "onset": "ch",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "chiếu",
+  "group": "vần iêu",
+  "expected": "tʃˈiɛɜw",
+  "onset": "ch",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "chiều",
+  "group": "vần iêu",
+  "expected": "tʃˈiɛ2w",
+  "onset": "ch",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "choáng",
+  "group": "vần oang",
+  "expected": "tʃwˈaːɜŋ",
+  "onset": "ch",
+  "rhyme": "oang",
+  "nucleus": "oa",
+  "final": "ng",
+  "tone": "sắc"
+ },
+ {
+  "text": "choạng",
+  "group": "vần oang",
+  "expected": "tʃwˈaː6ŋ",
+  "onset": "ch",
+  "rhyme": "oang",
+  "nucleus": "oa",
+  "final": "ng",
+  "tone": "nặng"
+ },
+ {
+  "text": "chuyến",
+  "group": "vần uyên",
+  "expected": "tʃwˈiɛɜn",
+  "onset": "ch",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "chuyện",
+  "group": "vần uyên",
+  "expected": "tʃwˈiɛ6n",
+  "onset": "ch",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "chuẩn",
+  "group": "vần uân",
+  "expected": "tʃwˈə4n",
+  "onset": "ch",
+  "rhyme": "uân",
+  "nucleus": "uâ",
+  "final": "n",
+  "tone": "hỏi"
+ },
+ {
+  "text": "chuối",
+  "group": "vần uôi",
+  "expected": "tʃˈuəɜj",
+  "onset": "ch",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "chuộc",
+  "group": "vần uôc",
+  "expected": "tʃˈuə6c",
+  "onset": "ch",
+  "rhyme": "uôc",
+  "nucleus": "uô",
+  "final": "c",
+  "tone": "nặng"
+ },
+ {
+  "text": "chuộng",
+  "group": "vần uông",
+  "expected": "tʃˈuə6ŋ",
+  "onset": "ch",
+  "rhyme": "uông",
+  "nucleus": "uô",
+  "final": "ng",
+  "tone": "nặng"
+ },
+ {
+  "text": "chào",
+  "group": "vần ao",
+  "expected": "tʃˈaː2w",
+  "onset": "ch",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "cháo",
+  "group": "vần ao",
+  "expected": "tʃˈaːɜw",
+  "onset": "ch",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "cháu",
+  "group": "vần au",
+  "expected": "tʃˈaɜw",
+  "onset": "ch",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "cháy",
+  "group": "vần ay",
+  "expected": "tʃˈaɜj",
+  "onset": "ch",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "châu",
+  "group": "vần âu",
+  "expected": "tʃˈə1w",
+  "onset": "ch",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "chùi",
+  "group": "vần ui",
+  "expected": "tʃˈu2j",
+  "onset": "ch",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "chơi",
+  "group": "vần ơi",
+  "expected": "tʃˈəːj",
+  "onset": "ch",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "chưa",
+  "group": "vần ưa",
+  "expected": "tʃˌyə",
+  "onset": "ch",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "chương",
+  "group": "vần ương",
+  "expected": "tʃˈyəŋ",
+  "onset": "ch",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "chạy",
+  "group": "vần ay",
+  "expected": "tʃˈa6j",
+  "onset": "ch",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "chảy",
+  "group": "vần ay",
+  "expected": "tʃˈa4j",
+  "onset": "ch",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "chầy",
+  "group": "vần ây",
+  "expected": "tʃˈəɪ2",
+  "onset": "ch",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "chậu",
+  "group": "vần âu",
+  "expected": "tʃˈə6w",
+  "onset": "ch",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "chịu",
+  "group": "vần iu",
+  "expected": "tʃˈi6w",
+  "onset": "ch",
+  "rhyme": "iu",
+  "nucleus": "iu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "chối",
+  "group": "vần ôi",
+  "expected": "tʃˈoɜj",
+  "onset": "ch",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "chội",
+  "group": "vần ôi",
+  "expected": "tʃˈo6j",
+  "onset": "ch",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "chửa",
+  "group": "vần ưa",
+  "expected": "tʃˈyə4",
+  "onset": "ch",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "chữa",
+  "group": "vần ưa",
+  "expected": "tʃˈyə5",
+  "onset": "ch",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "compayré",
+  "group": "vần ompayre",
+  "expected": "kˈɔmpajzˌɛɜ",
+  "onset": "c",
+  "rhyme": "ompayre",
+  "nucleus": "ompayre",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "cuốc",
+  "group": "vần uôc",
+  "expected": "kˈuəɜc",
+  "onset": "c",
+  "rhyme": "uôc",
+  "nucleus": "uô",
+  "final": "c",
+  "tone": "sắc"
+ },
+ {
+  "text": "cuối",
+  "group": "vần uôi",
+  "expected": "kˈuəɜj",
+  "onset": "c",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "cuốn",
+  "group": "vần uôn",
+  "expected": "kˈuəɜn",
+  "onset": "c",
+  "rhyme": "uôn",
+  "nucleus": "uô",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "cuống",
+  "group": "vần uông",
+  "expected": "kˈuəɜŋ",
+  "onset": "c",
+  "rhyme": "uông",
+  "nucleus": "uô",
+  "final": "ng",
+  "tone": "sắc"
+ },
+ {
+  "text": "cuộc",
+  "group": "vần uôc",
+  "expected": "kˈuə6c",
+  "onset": "c",
+  "rhyme": "uôc",
+  "nucleus": "uô",
+  "final": "c",
+  "tone": "nặng"
+ },
+ {
+  "text": "cài",
+  "group": "vần ai",
+  "expected": "kˈaː2j",
+  "onset": "c",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "cày",
+  "group": "vần ay",
+  "expected": "kˈa2j",
+  "onset": "c",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "cái",
+  "group": "vần ai",
+  "expected": "kˌaːɜj",
+  "onset": "c",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "câu",
+  "group": "vần âu",
+  "expected": "kˈə1w",
+  "onset": "c",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "cây",
+  "group": "vần ây",
+  "expected": "kˈəɪ",
+  "onset": "c",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "cúi",
+  "group": "vần ui",
+  "expected": "kˈuɜj",
+  "onset": "c",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "cưới",
+  "group": "vần ươi",
+  "expected": "kˈyəɜj",
+  "onset": "c",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "cướp",
+  "group": "vần ươp",
+  "expected": "kˈyəɜp",
+  "onset": "c",
+  "rhyme": "ươp",
+  "nucleus": "ươ",
+  "final": "p",
+  "tone": "sắc"
+ },
+ {
+  "text": "cười",
+  "group": "vần ươi",
+  "expected": "kˈyə2j",
+  "onset": "c",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "cườm",
+  "group": "vần ươm",
+  "expected": "kˈyə2m",
+  "onset": "c",
+  "rhyme": "ươm",
+  "nucleus": "ươ",
+  "final": "m",
+  "tone": "huyền"
+ },
+ {
+  "text": "cượp",
+  "group": "vần ươp",
+  "expected": "kˈyə6p",
+  "onset": "c",
+  "rhyme": "ươp",
+  "nucleus": "ươ",
+  "final": "p",
+  "tone": "nặng"
+ },
+ {
+  "text": "cấu",
+  "group": "vần âu",
+  "expected": "kˈəɜw",
+  "onset": "c",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "cầu",
+  "group": "vần âu",
+  "expected": "kˈə2w",
+  "onset": "c",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "cậu",
+  "group": "vần âu",
+  "expected": "kˈə6w",
+  "onset": "c",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "cậy",
+  "group": "vần ây",
+  "expected": "kˈəɪ6",
+  "onset": "c",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "cởi",
+  "group": "vần ơi",
+  "expected": "kˈəː4j",
+  "onset": "c",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "của",
+  "group": "vần ua",
+  "expected": "kˌuə4",
+  "onset": "c",
+  "rhyme": "ua",
+  "nucleus": "ua",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "củi",
+  "group": "vần ui",
+  "expected": "kˈu4j",
+  "onset": "c",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "cứu",
+  "group": "vần ưu",
+  "expected": "kˈiɜw",
+  "onset": "c",
+  "rhyme": "ưu",
+  "nucleus": "ưu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "cửa",
+  "group": "vần ưa",
+  "expected": "kˈyə4",
+  "onset": "c",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "cựu",
+  "group": "vần ưu",
+  "expected": "kˈi6w",
+  "onset": "c",
+  "rhyme": "ưu",
+  "nucleus": "ưu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "dao",
+  "group": "vần ao",
+  "expected": "zˈaːw",
+  "onset": "d",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "diễn",
+  "group": "vần iên",
+  "expected": "zˈiɛ5n",
+  "onset": "d",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "ngã"
+ },
+ {
+  "text": "diện",
+  "group": "vần iên",
+  "expected": "zˈiɛ6n",
+  "onset": "d",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "duyên",
+  "group": "vần uyên",
+  "expected": "zwˈiɛn",
+  "onset": "d",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "duỗi",
+  "group": "vần uôi",
+  "expected": "zˈuə5j",
+  "onset": "d",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "dài",
+  "group": "vần ai",
+  "expected": "zˈaː2j",
+  "onset": "d",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "dày",
+  "group": "vần ay",
+  "expected": "zˈa2j",
+  "onset": "d",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "dây",
+  "group": "vần ây",
+  "expected": "zˈəɪ",
+  "onset": "d",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "dãy",
+  "group": "vần ay",
+  "expected": "zˈa5j",
+  "onset": "d",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "dìu",
+  "group": "vần iu",
+  "expected": "zˈi2w",
+  "onset": "d",
+  "rhyme": "iu",
+  "nucleus": "iu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "dưa",
+  "group": "vần ưa",
+  "expected": "zˈyə",
+  "onset": "d",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "dưới",
+  "group": "vần ươi",
+  "expected": "zˈyəɜj",
+  "onset": "d",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "dường",
+  "group": "vần ương",
+  "expected": "zˈyə2ŋ",
+  "onset": "d",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "huyền"
+ },
+ {
+  "text": "dại",
+  "group": "vần ai",
+  "expected": "zˈaː6j",
+  "onset": "d",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "dạo",
+  "group": "vần ao",
+  "expected": "zˈaː6w",
+  "onset": "d",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "dạy",
+  "group": "vần ay",
+  "expected": "zˈa6j",
+  "onset": "d",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "dải",
+  "group": "vần ai",
+  "expected": "zˈaː4j",
+  "onset": "d",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "dấu",
+  "group": "vần âu",
+  "expected": "zˈəɜw",
+  "onset": "d",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "dầu",
+  "group": "vần âu",
+  "expected": "zˈə2w",
+  "onset": "d",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "dậu",
+  "group": "vần âu",
+  "expected": "zˈə6w",
+  "onset": "d",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "dậy",
+  "group": "vần ây",
+  "expected": "zˈəɪ6",
+  "onset": "d",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "dịu",
+  "group": "vần iu",
+  "expected": "zˈi6w",
+  "onset": "d",
+  "rhyme": "iu",
+  "nucleus": "iu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "dỗi",
+  "group": "vần ôi",
+  "expected": "zˈo5j",
+  "onset": "d",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "dụa",
+  "group": "vần ua",
+  "expected": "zˈuə6",
+  "onset": "d",
+  "rhyme": "ua",
+  "nucleus": "ua",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "gai",
+  "group": "vần ai",
+  "expected": "ɣˈaːj",
+  "onset": "g",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "gay",
+  "group": "vần ay",
+  "expected": "ɣˈaj",
+  "onset": "g",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "giai",
+  "group": "vần ai",
+  "expected": "zˈaːj",
+  "onset": "gi",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "giao",
+  "group": "vần ao",
+  "expected": "zˈaːw",
+  "onset": "gi",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "gieo",
+  "group": "vần eo",
+  "expected": "zˈɛw",
+  "onset": "gi",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "giáo",
+  "group": "vần ao",
+  "expected": "zˈaːɜw",
+  "onset": "gi",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "giây",
+  "group": "vần ây",
+  "expected": "zˈəɪ",
+  "onset": "gi",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "giường",
+  "group": "vần ương",
+  "expected": "zˈyə2ŋ",
+  "onset": "gi",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "huyền"
+ },
+ {
+  "text": "giải",
+  "group": "vần ai",
+  "expected": "zˈaː4j",
+  "onset": "gi",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "giấy",
+  "group": "vần ây",
+  "expected": "zˈəɪɜ",
+  "onset": "gi",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "giầy",
+  "group": "vần ây",
+  "expected": "zˈəɪ2",
+  "onset": "gi",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "giỏi",
+  "group": "vần oi",
+  "expected": "zˈɔ4j",
+  "onset": "gi",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "giới",
+  "group": "vần ơi",
+  "expected": "zˈəːɜj",
+  "onset": "gi",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "giời",
+  "group": "vần ơi",
+  "expected": "zˈəː2j",
+  "onset": "gi",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "giữa",
+  "group": "vần ưa",
+  "expected": "zˈyə5",
+  "onset": "gi",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "gáy",
+  "group": "vần ay",
+  "expected": "ɣˈaɜj",
+  "onset": "g",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "gói",
+  "group": "vần oi",
+  "expected": "ɣˈɔɜj",
+  "onset": "g",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "gương",
+  "group": "vần ương",
+  "expected": "ɣˈyəŋ",
+  "onset": "g",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "gượng",
+  "group": "vần ương",
+  "expected": "ɣˈyə6ŋ",
+  "onset": "g",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "nặng"
+ },
+ {
+  "text": "gạo",
+  "group": "vần ao",
+  "expected": "ɣˈaː6w",
+  "onset": "g",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "gầy",
+  "group": "vần ây",
+  "expected": "ɣˈəɪ2",
+  "onset": "g",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "gậy",
+  "group": "vần ây",
+  "expected": "ɣˈəɪ6",
+  "onset": "g",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "gọi",
+  "group": "vần oi",
+  "expected": "ɣˈɔ6j",
+  "onset": "g",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "gởi",
+  "group": "vần ơi",
+  "expected": "ɣˈəː4j",
+  "onset": "g",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "gửi",
+  "group": "vần ưi",
+  "expected": "ɣˈy4j",
+  "onset": "g",
+  "rhyme": "ưi",
+  "nucleus": "ưi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "hai",
+  "group": "vần ai",
+  "expected": "hˈaːj",
+  "onset": "h",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "hay",
+  "group": "vần ay",
+  "expected": "hˈaj",
+  "onset": "h",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "heo",
+  "group": "vần eo",
+  "expected": "hˈɛw",
+  "onset": "h",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "hiên",
+  "group": "vần iên",
+  "expected": "hˈiɛn",
+  "onset": "h",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "hiếu",
+  "group": "vần iêu",
+  "expected": "hˈiɛɜw",
+  "onset": "h",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "hiền",
+  "group": "vần iên",
+  "expected": "hˈiɛ2n",
+  "onset": "h",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "hiểu",
+  "group": "vần iêu",
+  "expected": "hˈiɛ4w",
+  "onset": "h",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "hiệu",
+  "group": "vần iêu",
+  "expected": "hˈiɛ6w",
+  "onset": "h",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "hoa",
+  "group": "vần oa",
+  "expected": "hwˈaː",
+  "onset": "h",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "hoay",
+  "group": "vần oay",
+  "expected": "hwˈaj",
+  "onset": "h",
+  "rhyme": "oay",
+  "nucleus": "oay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "hoàn",
+  "group": "vần oan",
+  "expected": "hwˈaː2n",
+  "onset": "h",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "hoá",
+  "group": "vần oa",
+  "expected": "hwˈaːɜ",
+  "onset": "h",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "hoạ",
+  "group": "vần oa",
+  "expected": "hwˈaː6",
+  "onset": "h",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "hoặc",
+  "group": "vần oăc",
+  "expected": "hwˌa6c",
+  "onset": "h",
+  "rhyme": "oăc",
+  "nucleus": "oă",
+  "final": "c",
+  "tone": "nặng"
+ },
+ {
+  "text": "huyên",
+  "group": "vần uyên",
+  "expected": "hwˈiɛn",
+  "onset": "h",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "huyện",
+  "group": "vần uyên",
+  "expected": "hwˈiɛ6n",
+  "onset": "h",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "huế",
+  "group": "vần uê",
+  "expected": "hwˈeɜ",
+  "onset": "h",
+  "rhyme": "uê",
+  "nucleus": "uê",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "hài",
+  "group": "vần ai",
+  "expected": "hˈaː2j",
+  "onset": "h",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "hào",
+  "group": "vần ao",
+  "expected": "hˈaː2w",
+  "onset": "h",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "hái",
+  "group": "vần ai",
+  "expected": "hˈaːɜj",
+  "onset": "h",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "hãy",
+  "group": "vần ay",
+  "expected": "hˈa5j",
+  "onset": "h",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "hòa",
+  "group": "vần oa",
+  "expected": "hwˈaː2",
+  "onset": "h",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "hơi",
+  "group": "vần ơi",
+  "expected": "hˈəːj",
+  "onset": "h",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "hưu",
+  "group": "vần ưu",
+  "expected": "hˈiw",
+  "onset": "h",
+  "rhyme": "ưu",
+  "nucleus": "ưu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "hương",
+  "group": "vần ương",
+  "expected": "hˈyəŋ",
+  "onset": "h",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "hưởng",
+  "group": "vần ương",
+  "expected": "hˈyə4ŋ",
+  "onset": "h",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "hỏi"
+ },
+ {
+  "text": "hải",
+  "group": "vần ai",
+  "expected": "hˈaː4j",
+  "onset": "h",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "hảo",
+  "group": "vần ao",
+  "expected": "hˈaː4w",
+  "onset": "h",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "hầu",
+  "group": "vần âu",
+  "expected": "hˈə2w",
+  "onset": "h",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "hậu",
+  "group": "vần âu",
+  "expected": "hˈə6w",
+  "onset": "h",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "họa",
+  "group": "vần oa",
+  "expected": "hˈoaː6",
+  "onset": "h",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "hỏi",
+  "group": "vần oi",
+  "expected": "hˈɔ4j",
+  "onset": "h",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "hồi",
+  "group": "vần ôi",
+  "expected": "hˈo2j",
+  "onset": "h",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "hội",
+  "group": "vần ôi",
+  "expected": "hˈo6j",
+  "onset": "h",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "hợi",
+  "group": "vần ơi",
+  "expected": "hˈəː6j",
+  "onset": "h",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "khay",
+  "group": "vần ay",
+  "expected": "xˈaj",
+  "onset": "kh",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "khiến",
+  "group": "vần iên",
+  "expected": "xˈiɛɜn",
+  "onset": "kh",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "khoa",
+  "group": "vần oa",
+  "expected": "xwˈaː",
+  "onset": "kh",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "khoai",
+  "group": "vần oai",
+  "expected": "xwˈaːj",
+  "onset": "kh",
+  "rhyme": "oai",
+  "nucleus": "oai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "khoan",
+  "group": "vần oan",
+  "expected": "xwˈaːn",
+  "onset": "kh",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "khoác",
+  "group": "vần oac",
+  "expected": "xwˈaːɜc",
+  "onset": "kh",
+  "rhyme": "oac",
+  "nucleus": "oa",
+  "final": "c",
+  "tone": "sắc"
+ },
+ {
+  "text": "khoản",
+  "group": "vần oan",
+  "expected": "xwˈaː4n",
+  "onset": "kh",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "hỏi"
+ },
+ {
+  "text": "khoảng",
+  "group": "vần oang",
+  "expected": "xwˌaː4ŋ",
+  "onset": "kh",
+  "rhyme": "oang",
+  "nucleus": "oa",
+  "final": "ng",
+  "tone": "hỏi"
+ },
+ {
+  "text": "khua",
+  "group": "vần ua",
+  "expected": "xˈuə",
+  "onset": "kh",
+  "rhyme": "ua",
+  "nucleus": "ua",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "khuya",
+  "group": "vần uya",
+  "expected": "xwˈiə",
+  "onset": "kh",
+  "rhyme": "uya",
+  "nucleus": "uya",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "khuyên",
+  "group": "vần uyên",
+  "expected": "xwˈiɛn",
+  "onset": "kh",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "khuôn",
+  "group": "vần uôn",
+  "expected": "xˈuən",
+  "onset": "kh",
+  "rhyme": "uôn",
+  "nucleus": "uô",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "khuất",
+  "group": "vần uât",
+  "expected": "xwˈəɜt̪",
+  "onset": "kh",
+  "rhyme": "uât",
+  "nucleus": "uâ",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "khái",
+  "group": "vần ai",
+  "expected": "xˈaːɜj",
+  "onset": "kh",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "khéo",
+  "group": "vần eo",
+  "expected": "xˈɛɜw",
+  "onset": "kh",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "khóa",
+  "group": "vần oa",
+  "expected": "xwˈaːɜ",
+  "onset": "kh",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "khỏe",
+  "group": "vần oe",
+  "expected": "xwˈɛ4",
+  "onset": "kh",
+  "rhyme": "oe",
+  "nucleus": "oe",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "khỏi",
+  "group": "vần oi",
+  "expected": "xˈɔ4j",
+  "onset": "kh",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "kia",
+  "group": "vần ia",
+  "expected": "kˈiə",
+  "onset": "k",
+  "rhyme": "ia",
+  "nucleus": "ia",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "kiếm",
+  "group": "vần iêm",
+  "expected": "kˈiɛɜm",
+  "onset": "k",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "sắc"
+ },
+ {
+  "text": "kiến",
+  "group": "vần iên",
+  "expected": "kˈiɛɜn",
+  "onset": "k",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "kiếp",
+  "group": "vần iêp",
+  "expected": "kˈiɛɜp",
+  "onset": "k",
+  "rhyme": "iêp",
+  "nucleus": "iê",
+  "final": "p",
+  "tone": "sắc"
+ },
+ {
+  "text": "kiều",
+  "group": "vần iêu",
+  "expected": "kˈiɛ2w",
+  "onset": "k",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "kiểm",
+  "group": "vần iêm",
+  "expected": "kˈiɛ4m",
+  "onset": "k",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "hỏi"
+ },
+ {
+  "text": "kiểng",
+  "group": "vần iêng",
+  "expected": "kˈiɛ4ŋ",
+  "onset": "k",
+  "rhyme": "iêng",
+  "nucleus": "iê",
+  "final": "ng",
+  "tone": "hỏi"
+ },
+ {
+  "text": "kiệm",
+  "group": "vần iêm",
+  "expected": "kˈiɛ6m",
+  "onset": "k",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "nặng"
+ },
+ {
+  "text": "kiện",
+  "group": "vần iên",
+  "expected": "kˈiɛ6n",
+  "onset": "k",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "kéo",
+  "group": "vần eo",
+  "expected": "kˈɛɜw",
+  "onset": "k",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "kêu",
+  "group": "vần êu",
+  "expected": "kˈe1w",
+  "onset": "k",
+  "rhyme": "êu",
+  "nucleus": "êu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "kìa",
+  "group": "vần ia",
+  "expected": "kˈiə2",
+  "onset": "k",
+  "rhyme": "ia",
+  "nucleus": "ia",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "kínnh",
+  "group": "vần innh",
+  "expected": "kˈiɜnɲ",
+  "onset": "k",
+  "rhyme": "innh",
+  "nucleus": "in",
+  "final": "nh",
+  "tone": "sắc"
+ },
+ {
+  "text": "kẻo",
+  "group": "vần eo",
+  "expected": "kˈɛ4w",
+  "onset": "k",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "lao",
+  "group": "vần ao",
+  "expected": "lˈaːw",
+  "onset": "l",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "lau",
+  "group": "vần au",
+  "expected": "lˈaw",
+  "onset": "l",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "lay",
+  "group": "vần ay",
+  "expected": "lˈaj",
+  "onset": "l",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "liên",
+  "group": "vần iên",
+  "expected": "lˈiɛn",
+  "onset": "l",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "liêng",
+  "group": "vần iêng",
+  "expected": "lˈiɛŋ",
+  "onset": "l",
+  "rhyme": "iêng",
+  "nucleus": "iê",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "liềm",
+  "group": "vần iêm",
+  "expected": "lˈiɛ2m",
+  "onset": "l",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "huyền"
+ },
+ {
+  "text": "liền",
+  "group": "vần iên",
+  "expected": "lˈiɛ2n",
+  "onset": "l",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "liều",
+  "group": "vần iêu",
+  "expected": "lˈiɛ2w",
+  "onset": "l",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "liễu",
+  "group": "vần iêu",
+  "expected": "lˈiɛ5w",
+  "onset": "l",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "liệng",
+  "group": "vần iêng",
+  "expected": "lˈiɛ6ŋ",
+  "onset": "l",
+  "rhyme": "iêng",
+  "nucleus": "iê",
+  "final": "ng",
+  "tone": "nặng"
+ },
+ {
+  "text": "loa",
+  "group": "vần oa",
+  "expected": "lwˈaː",
+  "onset": "l",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "loay",
+  "group": "vần oay",
+  "expected": "lwˈaj",
+  "onset": "l",
+  "rhyme": "oay",
+  "nucleus": "oay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "loại",
+  "group": "vần oai",
+  "expected": "lwˈaː6j",
+  "onset": "l",
+  "rhyme": "oai",
+  "nucleus": "oai",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "loạn",
+  "group": "vần oan",
+  "expected": "lwˈaː6n",
+  "onset": "l",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "loạng",
+  "group": "vần oang",
+  "expected": "lwˈaː6ŋ",
+  "onset": "l",
+  "rhyme": "oang",
+  "nucleus": "oa",
+  "final": "ng",
+  "tone": "nặng"
+ },
+ {
+  "text": "luyến",
+  "group": "vần uyên",
+  "expected": "lwˈiɛɜn",
+  "onset": "l",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "luân",
+  "group": "vần uân",
+  "expected": "lwˈən",
+  "onset": "l",
+  "rhyme": "uân",
+  "nucleus": "uâ",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "luôn",
+  "group": "vần uôn",
+  "expected": "lˈuən",
+  "onset": "l",
+  "rhyme": "uôn",
+  "nucleus": "uô",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "luận",
+  "group": "vần uân",
+  "expected": "lwˈə6n",
+  "onset": "l",
+  "rhyme": "uân",
+  "nucleus": "uâ",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "luống",
+  "group": "vần uông",
+  "expected": "lˈuəɜŋ",
+  "onset": "l",
+  "rhyme": "uông",
+  "nucleus": "uô",
+  "final": "ng",
+  "tone": "sắc"
+ },
+ {
+  "text": "luồn",
+  "group": "vần uôn",
+  "expected": "lˈuə2n",
+  "onset": "l",
+  "rhyme": "uôn",
+  "nucleus": "uô",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "luộc",
+  "group": "vần uôc",
+  "expected": "lˈuə6c",
+  "onset": "l",
+  "rhyme": "uôc",
+  "nucleus": "uô",
+  "final": "c",
+  "tone": "nặng"
+ },
+ {
+  "text": "lái",
+  "group": "vần ai",
+  "expected": "lˈaːɜj",
+  "onset": "l",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "lâu",
+  "group": "vần âu",
+  "expected": "lˈə1w",
+  "onset": "l",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "lãi",
+  "group": "vần ai",
+  "expected": "lˈaː5j",
+  "onset": "l",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "lão",
+  "group": "vần ao",
+  "expected": "lˈaː5w",
+  "onset": "l",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "lòa",
+  "group": "vần oa",
+  "expected": "lwˈaː2",
+  "onset": "l",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "lôi",
+  "group": "vần ôi",
+  "expected": "lˈoj",
+  "onset": "l",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "lúa",
+  "group": "vần ua",
+  "expected": "lˈuəɜ",
+  "onset": "l",
+  "rhyme": "ua",
+  "nucleus": "ua",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "lơi",
+  "group": "vần ơi",
+  "expected": "lˈəːj",
+  "onset": "l",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "lưu",
+  "group": "vần ưu",
+  "expected": "lˈiw",
+  "onset": "l",
+  "rhyme": "ưu",
+  "nucleus": "ưu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "lương",
+  "group": "vần ương",
+  "expected": "lˈyəŋ",
+  "onset": "l",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "lướt",
+  "group": "vần ươt",
+  "expected": "lˈyəɜt̪",
+  "onset": "l",
+  "rhyme": "ươt",
+  "nucleus": "ươ",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "lưỡi",
+  "group": "vần ươi",
+  "expected": "lˈyə5j",
+  "onset": "l",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "lưỡng",
+  "group": "vần ương",
+  "expected": "lˈyə5ŋ",
+  "onset": "l",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "ngã"
+ },
+ {
+  "text": "lược",
+  "group": "vần ươc",
+  "expected": "lˈyə6c",
+  "onset": "l",
+  "rhyme": "ươc",
+  "nucleus": "ươ",
+  "final": "c",
+  "tone": "nặng"
+ },
+ {
+  "text": "lượng",
+  "group": "vần ương",
+  "expected": "lˈyə6ŋ",
+  "onset": "l",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "nặng"
+ },
+ {
+  "text": "lượt",
+  "group": "vần ươt",
+  "expected": "lˈyə6t̪",
+  "onset": "l",
+  "rhyme": "ươt",
+  "nucleus": "ươ",
+  "final": "t",
+  "tone": "nặng"
+ },
+ {
+  "text": "lại",
+  "group": "vần ai",
+  "expected": "lˈaː6j",
+  "onset": "l",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "lấy",
+  "group": "vần ây",
+  "expected": "lˈəɪɜ",
+  "onset": "l",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "lầu",
+  "group": "vần âu",
+  "expected": "lˈə2w",
+  "onset": "l",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "lối",
+  "group": "vần ôi",
+  "expected": "lˈoɜj",
+  "onset": "l",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "lời",
+  "group": "vần ơi",
+  "expected": "lˈəː2j",
+  "onset": "l",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "lợi",
+  "group": "vần ơi",
+  "expected": "lˈəː6j",
+  "onset": "l",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "lứa",
+  "group": "vần ưa",
+  "expected": "lˈyəɜ",
+  "onset": "l",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "lừa",
+  "group": "vần ưa",
+  "expected": "lˈyə2",
+  "onset": "l",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "lửa",
+  "group": "vần ưa",
+  "expected": "lˈyə4",
+  "onset": "l",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "mai",
+  "group": "vần ai",
+  "expected": "mˈaːj",
+  "onset": "m",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "mau",
+  "group": "vần au",
+  "expected": "mˈaw",
+  "onset": "m",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "may",
+  "group": "vần ay",
+  "expected": "mˈaj",
+  "onset": "m",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "miếng",
+  "group": "vần iêng",
+  "expected": "mˈiɛɜŋ",
+  "onset": "m",
+  "rhyme": "iêng",
+  "nucleus": "iê",
+  "final": "ng",
+  "tone": "sắc"
+ },
+ {
+  "text": "miền",
+  "group": "vần iên",
+  "expected": "mˈiɛ2n",
+  "onset": "m",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "miệng",
+  "group": "vần iêng",
+  "expected": "mˈiɛ6ŋ",
+  "onset": "m",
+  "rhyme": "iêng",
+  "nucleus": "iê",
+  "final": "ng",
+  "tone": "nặng"
+ },
+ {
+  "text": "mua",
+  "group": "vần ua",
+  "expected": "mˈuə",
+  "onset": "m",
+  "rhyme": "ua",
+  "nucleus": "ua",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "muôn",
+  "group": "vần uôn",
+  "expected": "mˈuən",
+  "onset": "m",
+  "rhyme": "uôn",
+  "nucleus": "uô",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "muối",
+  "group": "vần uôi",
+  "expected": "mˈuəɜj",
+  "onset": "m",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "muốn",
+  "group": "vần uôn",
+  "expected": "mˈuəɜn",
+  "onset": "m",
+  "rhyme": "uôn",
+  "nucleus": "uô",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "màu",
+  "group": "vần au",
+  "expected": "mˈa2w",
+  "onset": "m",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "mày",
+  "group": "vần ay",
+  "expected": "mˈa2j",
+  "onset": "m",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "mái",
+  "group": "vần ai",
+  "expected": "mˈaːɜj",
+  "onset": "m",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "máu",
+  "group": "vần au",
+  "expected": "mˈaɜw",
+  "onset": "m",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "máy",
+  "group": "vần ay",
+  "expected": "mˈaɜj",
+  "onset": "m",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "mây",
+  "group": "vần ây",
+  "expected": "mˈəɪ",
+  "onset": "m",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "mãi",
+  "group": "vần ai",
+  "expected": "mˈaː5j",
+  "onset": "m",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "môi",
+  "group": "vần ôi",
+  "expected": "mˈoj",
+  "onset": "m",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "mùa",
+  "group": "vần ua",
+  "expected": "mˈuə2",
+  "onset": "m",
+  "rhyme": "ua",
+  "nucleus": "ua",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "mùi",
+  "group": "vần ui",
+  "expected": "mˈu2j",
+  "onset": "m",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "múa",
+  "group": "vần ua",
+  "expected": "mˈuəɜ",
+  "onset": "m",
+  "rhyme": "ua",
+  "nucleus": "ua",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "mũi",
+  "group": "vần ui",
+  "expected": "mˈu5j",
+  "onset": "m",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "mưa",
+  "group": "vần ưa",
+  "expected": "mˈyə",
+  "onset": "m",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "mướn",
+  "group": "vần ươn",
+  "expected": "mˈyəɜn",
+  "onset": "m",
+  "rhyme": "ươn",
+  "nucleus": "ươ",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "mười",
+  "group": "vần ươi",
+  "expected": "mˈyə2j",
+  "onset": "m",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "mượn",
+  "group": "vần ươn",
+  "expected": "mˈyə6n",
+  "onset": "m",
+  "rhyme": "ươn",
+  "nucleus": "ươ",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "mấy",
+  "group": "vần ây",
+  "expected": "mˈəɪɜ",
+  "onset": "m",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "mầu",
+  "group": "vần âu",
+  "expected": "mˈə2w",
+  "onset": "m",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "mẩu",
+  "group": "vần âu",
+  "expected": "mˈə4w",
+  "onset": "m",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "mẫu",
+  "group": "vần âu",
+  "expected": "mˈə5w",
+  "onset": "m",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "mếu",
+  "group": "vần êu",
+  "expected": "mˈeɜw",
+  "onset": "m",
+  "rhyme": "êu",
+  "nucleus": "êu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "mọi",
+  "group": "vần oi",
+  "expected": "mˌɔ6j",
+  "onset": "m",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "mối",
+  "group": "vần ôi",
+  "expected": "mˈoɜj",
+  "onset": "m",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "mồi",
+  "group": "vần ôi",
+  "expected": "mˈo2j",
+  "onset": "m",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "mỗi",
+  "group": "vần ôi",
+  "expected": "mˌo5j",
+  "onset": "m",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "mới",
+  "group": "vần ơi",
+  "expected": "mˈəːɜj",
+  "onset": "m",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "mời",
+  "group": "vần ơi",
+  "expected": "mˈəː2j",
+  "onset": "m",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "nay",
+  "group": "vần ay",
+  "expected": "nˈaj",
+  "onset": "n",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "ngao",
+  "group": "vần ao",
+  "expected": "ŋˈaːw",
+  "onset": "ng",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "ngay",
+  "group": "vần ay",
+  "expected": "ŋˈaj",
+  "onset": "ng",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "nghiêm",
+  "group": "vần iêm",
+  "expected": "ŋˈiɛm",
+  "onset": "ngh",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "ngang"
+ },
+ {
+  "text": "nghiên",
+  "group": "vần iên",
+  "expected": "ŋˈiɛn",
+  "onset": "ngh",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "nghiêng",
+  "group": "vần iêng",
+  "expected": "ŋˈiɛŋ",
+  "onset": "ngh",
+  "rhyme": "iêng",
+  "nucleus": "iê",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "nghiến",
+  "group": "vần iên",
+  "expected": "ŋˈiɛɜn",
+  "onset": "ngh",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "nghiệm",
+  "group": "vần iêm",
+  "expected": "ŋˈiɛ6m",
+  "onset": "ngh",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "nặng"
+ },
+ {
+  "text": "nghĩa",
+  "group": "vần ia",
+  "expected": "ŋˈiə5",
+  "onset": "ngh",
+  "rhyme": "ia",
+  "nucleus": "ia",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "ngoan",
+  "group": "vần oan",
+  "expected": "ŋwˈaːn",
+  "onset": "ng",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "ngoài",
+  "group": "vần oai",
+  "expected": "ŋwˈaː2j",
+  "onset": "ng",
+  "rhyme": "oai",
+  "nucleus": "oai",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "ngoái",
+  "group": "vần oai",
+  "expected": "ŋwˈaːɜj",
+  "onset": "ng",
+  "rhyme": "oai",
+  "nucleus": "oai",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "ngoáo",
+  "group": "vần oao",
+  "expected": "ŋwˈaːɜw",
+  "onset": "ng",
+  "rhyme": "oao",
+  "nucleus": "oao",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "ngoãn",
+  "group": "vần oan",
+  "expected": "ŋwˈaː5n",
+  "onset": "ng",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "ngã"
+ },
+ {
+  "text": "ngoại",
+  "group": "vần oai",
+  "expected": "ŋwˈaː6j",
+  "onset": "ng",
+  "rhyme": "oai",
+  "nucleus": "oai",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "nguyễn",
+  "group": "vần uyên",
+  "expected": "ŋwˈiɛ5n",
+  "onset": "ng",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "ngã"
+ },
+ {
+  "text": "nguyệt",
+  "group": "vần uyêt",
+  "expected": "ŋwˈiɛ6t̪",
+  "onset": "ng",
+  "rhyme": "uyêt",
+  "nucleus": "uyê",
+  "final": "t",
+  "tone": "nặng"
+ },
+ {
+  "text": "nguôi",
+  "group": "vần uôi",
+  "expected": "ŋˈuəj",
+  "onset": "ng",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "ngài",
+  "group": "vần ai",
+  "expected": "ŋˈaː2j",
+  "onset": "ng",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "ngày",
+  "group": "vần ay",
+  "expected": "ŋˈa2j",
+  "onset": "ng",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "ngây",
+  "group": "vần ây",
+  "expected": "ŋˈəɪ",
+  "onset": "ng",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "ngùi",
+  "group": "vần ui",
+  "expected": "ŋˈu2j",
+  "onset": "ng",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "ngơi",
+  "group": "vần ơi",
+  "expected": "ŋˈəːj",
+  "onset": "ng",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "ngươi",
+  "group": "vần ươi",
+  "expected": "ŋˈyəj",
+  "onset": "ng",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "người",
+  "group": "vần ươi",
+  "expected": "ŋˈyə2j",
+  "onset": "ng",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "ngồi",
+  "group": "vần ôi",
+  "expected": "ŋˈo2j",
+  "onset": "ng",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "nhai",
+  "group": "vần ai",
+  "expected": "ɲˈaːj",
+  "onset": "nh",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "nhau",
+  "group": "vần au",
+  "expected": "ɲˈaw",
+  "onset": "nh",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "nhiên",
+  "group": "vần iên",
+  "expected": "ɲˈiɛn",
+  "onset": "nh",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "nhiêu",
+  "group": "vần iêu",
+  "expected": "ɲˈiɛw",
+  "onset": "nh",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "nhiều",
+  "group": "vần iêu",
+  "expected": "ɲˈiɛ2w",
+  "onset": "nh",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "nhiễm",
+  "group": "vần iêm",
+  "expected": "ɲˈiɛ5m",
+  "onset": "nh",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "ngã"
+ },
+ {
+  "text": "nhiễu",
+  "group": "vần iêu",
+  "expected": "ɲˈiɛ5w",
+  "onset": "nh",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "nhiệt",
+  "group": "vần iêt",
+  "expected": "ɲˈiɛ6t̪",
+  "onset": "nh",
+  "rhyme": "iêt",
+  "nucleus": "iê",
+  "final": "t",
+  "tone": "nặng"
+ },
+ {
+  "text": "nhoàm",
+  "group": "vần oam",
+  "expected": "ɲwˈaː2m",
+  "onset": "nh",
+  "rhyme": "oam",
+  "nucleus": "oa",
+  "final": "m",
+  "tone": "huyền"
+ },
+ {
+  "text": "nhuộm",
+  "group": "vần uôm",
+  "expected": "ɲˈuə6m",
+  "onset": "nh",
+  "rhyme": "uôm",
+  "nucleus": "uô",
+  "final": "m",
+  "tone": "nặng"
+ },
+ {
+  "text": "nháo",
+  "group": "vần ao",
+  "expected": "ɲˈaːɜw",
+  "onset": "nh",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "nhường",
+  "group": "vần ương",
+  "expected": "ɲˈyə2ŋ",
+  "onset": "nh",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "huyền"
+ },
+ {
+  "text": "nhảu",
+  "group": "vần au",
+  "expected": "ɲˈa4w",
+  "onset": "nh",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "nhời",
+  "group": "vần ơi",
+  "expected": "ɲˈəː2j",
+  "onset": "nh",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "nhụi",
+  "group": "vần ui",
+  "expected": "ɲˈu6j",
+  "onset": "nh",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "niêm",
+  "group": "vần iêm",
+  "expected": "nˈiɛm",
+  "onset": "n",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "ngang"
+ },
+ {
+  "text": "niên",
+  "group": "vần iên",
+  "expected": "nˈiɛn",
+  "onset": "n",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "nuôi",
+  "group": "vần uôi",
+  "expected": "nˈuəj",
+  "onset": "n",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "nài",
+  "group": "vần ai",
+  "expected": "nˈaː2j",
+  "onset": "n",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "nào",
+  "group": "vần ao",
+  "expected": "nˈaː2w",
+  "onset": "n",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "này",
+  "group": "vần ay",
+  "expected": "nˈa2j",
+  "onset": "n",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "nâu",
+  "group": "vần âu",
+  "expected": "nˈə1w",
+  "onset": "n",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "nãy",
+  "group": "vần ay",
+  "expected": "nˈa5j",
+  "onset": "n",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "nói",
+  "group": "vần oi",
+  "expected": "nˈɔɜj",
+  "onset": "n",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "núi",
+  "group": "vần ui",
+  "expected": "nˈuɜj",
+  "onset": "n",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "nương",
+  "group": "vần ương",
+  "expected": "nˈyəŋ",
+  "onset": "n",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "nước",
+  "group": "vần ươc",
+  "expected": "nˈyəɜc",
+  "onset": "n",
+  "rhyme": "ươc",
+  "nucleus": "ươ",
+  "final": "c",
+  "tone": "sắc"
+ },
+ {
+  "text": "nấu",
+  "group": "vần âu",
+  "expected": "nˈəɜw",
+  "onset": "n",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "nấy",
+  "group": "vần ây",
+  "expected": "nˈəɪɜ",
+  "onset": "n",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "nẻo",
+  "group": "vần eo",
+  "expected": "nˈɛ4w",
+  "onset": "n",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "nếu",
+  "group": "vần êu",
+  "expected": "nˌeɜw",
+  "onset": "n",
+  "rhyme": "êu",
+  "nucleus": "êu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "nổi",
+  "group": "vần ôi",
+  "expected": "nˈo4j",
+  "onset": "n",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "nỗi",
+  "group": "vần ôi",
+  "expected": "nˈo5j",
+  "onset": "n",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "nội",
+  "group": "vần ôi",
+  "expected": "nˈo6j",
+  "onset": "n",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "nửa",
+  "group": "vần ưa",
+  "expected": "nˈyə4",
+  "onset": "n",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "nữa",
+  "group": "vần ưa",
+  "expected": "nˈyə5",
+  "onset": "n",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "phiên",
+  "group": "vần iên",
+  "expected": "fˈiɛn",
+  "onset": "ph",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "phiện",
+  "group": "vần iên",
+  "expected": "fˈiɛ6n",
+  "onset": "ph",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "phía",
+  "group": "vần ia",
+  "expected": "fˈiəɜ",
+  "onset": "ph",
+  "rhyme": "ia",
+  "nucleus": "ia",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "phải",
+  "group": "vần ai",
+  "expected": "fˌaː4j",
+  "onset": "ph",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "quay",
+  "group": "vần ay",
+  "expected": "kwˈaj",
+  "onset": "qu",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "quyên",
+  "group": "vần yên",
+  "expected": "kwˈiɛn",
+  "onset": "qu",
+  "rhyme": "yên",
+  "nucleus": "yê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "quyến",
+  "group": "vần yên",
+  "expected": "kwˈiɛɜn",
+  "onset": "qu",
+  "rhyme": "yên",
+  "nucleus": "yê",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "quyết",
+  "group": "vần yêt",
+  "expected": "kwˈiɛɜt̪",
+  "onset": "qu",
+  "rhyme": "yêt",
+  "nucleus": "yê",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "quyển",
+  "group": "vần yên",
+  "expected": "kwˈiɛ4n",
+  "onset": "qu",
+  "rhyme": "yên",
+  "nucleus": "yê",
+  "final": "n",
+  "tone": "hỏi"
+ },
+ {
+  "text": "quéo",
+  "group": "vần eo",
+  "expected": "kwˈɛɜw",
+  "onset": "qu",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "rao",
+  "group": "vần ao",
+  "expected": "zˈaːw",
+  "onset": "r",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "rau",
+  "group": "vần au",
+  "expected": "zˈaw",
+  "onset": "r",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "ray",
+  "group": "vần ay",
+  "expected": "zˈaj",
+  "onset": "r",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "riêng",
+  "group": "vần iêng",
+  "expected": "zˈiɛŋ",
+  "onset": "r",
+  "rhyme": "iêng",
+  "nucleus": "iê",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "roi",
+  "group": "vần oi",
+  "expected": "zˈɔj",
+  "onset": "r",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "rui",
+  "group": "vần ui",
+  "expected": "zˈuj",
+  "onset": "r",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "ruổi",
+  "group": "vần uôi",
+  "expected": "zˈuə4j",
+  "onset": "r",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "ruộng",
+  "group": "vần uông",
+  "expected": "zˈuə6ŋ",
+  "onset": "r",
+  "rhyme": "uông",
+  "nucleus": "uô",
+  "final": "ng",
+  "tone": "nặng"
+ },
+ {
+  "text": "ruột",
+  "group": "vần uôt",
+  "expected": "zˈuə6t̪",
+  "onset": "r",
+  "rhyme": "uôt",
+  "nucleus": "uô",
+  "final": "t",
+  "tone": "nặng"
+ },
+ {
+  "text": "ráo",
+  "group": "vần ao",
+  "expected": "zˈaːɜw",
+  "onset": "r",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "ráu",
+  "group": "vần au",
+  "expected": "zˈaɜw",
+  "onset": "r",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "râu",
+  "group": "vần âu",
+  "expected": "zˈə1w",
+  "onset": "r",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "rãi",
+  "group": "vần ai",
+  "expected": "zˈaː5j",
+  "onset": "r",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "rìu",
+  "group": "vần iu",
+  "expected": "zˈi2w",
+  "onset": "r",
+  "rhyme": "iu",
+  "nucleus": "iu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "ròi",
+  "group": "vần oi",
+  "expected": "zˈɔ2j",
+  "onset": "r",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "rơi",
+  "group": "vần ơi",
+  "expected": "zˈəːj",
+  "onset": "r",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "rước",
+  "group": "vần ươc",
+  "expected": "zˈyəɜc",
+  "onset": "r",
+  "rhyme": "ươc",
+  "nucleus": "ươ",
+  "final": "c",
+  "tone": "sắc"
+ },
+ {
+  "text": "rầu",
+  "group": "vần âu",
+  "expected": "zˈə2w",
+  "onset": "r",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "rối",
+  "group": "vần ôi",
+  "expected": "zˈoɜj",
+  "onset": "r",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "rồi",
+  "group": "vần ôi",
+  "expected": "zˈo2j",
+  "onset": "r",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "rỗi",
+  "group": "vần ôi",
+  "expected": "zˈo5j",
+  "onset": "r",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "rời",
+  "group": "vần ơi",
+  "expected": "zˈəː2j",
+  "onset": "r",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "rửa",
+  "group": "vần ưa",
+  "expected": "zˈyə4",
+  "onset": "r",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "sai",
+  "group": "vần ai",
+  "expected": "sˈaːj",
+  "onset": "s",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "sao",
+  "group": "vần ao",
+  "expected": "sˈaːw",
+  "onset": "s",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "sau",
+  "group": "vần au",
+  "expected": "sˈaw",
+  "onset": "s",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "siêu",
+  "group": "vần iêu",
+  "expected": "sˈiɛw",
+  "onset": "s",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "soi",
+  "group": "vần oi",
+  "expected": "sˈɔj",
+  "onset": "s",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "soạn",
+  "group": "vần oan",
+  "expected": "swˈaː6n",
+  "onset": "s",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "suy",
+  "group": "vần uy",
+  "expected": "swˈi",
+  "onset": "s",
+  "rhyme": "uy",
+  "nucleus": "uy",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "suất",
+  "group": "vần uât",
+  "expected": "swˈəɜt̪",
+  "onset": "s",
+  "rhyme": "uât",
+  "nucleus": "uâ",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "suối",
+  "group": "vần uôi",
+  "expected": "sˈuəɜj",
+  "onset": "s",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "suốt",
+  "group": "vần uôt",
+  "expected": "sˈuəɜt̪",
+  "onset": "s",
+  "rhyme": "uôt",
+  "nucleus": "uô",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "sài",
+  "group": "vần ai",
+  "expected": "sˈaː2j",
+  "onset": "s",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "sáo",
+  "group": "vần ao",
+  "expected": "sˈaːɜw",
+  "onset": "s",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "sáu",
+  "group": "vần au",
+  "expected": "sˈaɜw",
+  "onset": "s",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "sâu",
+  "group": "vần âu",
+  "expected": "sˈə1w",
+  "onset": "s",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "sưu",
+  "group": "vần ưu",
+  "expected": "sˈiw",
+  "onset": "s",
+  "rhyme": "ưu",
+  "nucleus": "ưu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "sương",
+  "group": "vần ương",
+  "expected": "sˈyəŋ",
+  "onset": "s",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "sườn",
+  "group": "vần ươn",
+  "expected": "sˈyə2n",
+  "onset": "s",
+  "rhyme": "ươn",
+  "nucleus": "ươ",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "sải",
+  "group": "vần ai",
+  "expected": "sˈaː4j",
+  "onset": "s",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "sầu",
+  "group": "vần âu",
+  "expected": "sˈə2w",
+  "onset": "s",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "sợi",
+  "group": "vần ơi",
+  "expected": "sˈəː6j",
+  "onset": "s",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "sửa",
+  "group": "vần ưa",
+  "expected": "sˈyə4",
+  "onset": "s",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "sữa",
+  "group": "vần ưa",
+  "expected": "sˈyə5",
+  "onset": "s",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "tai",
+  "group": "vần ai",
+  "expected": "t̪ˈaːj",
+  "onset": "t",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "tao",
+  "group": "vần ao",
+  "expected": "t̪ˈaːw",
+  "onset": "t",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "tay",
+  "group": "vần ay",
+  "expected": "t̪ˈaj",
+  "onset": "t",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "thai",
+  "group": "vần ai",
+  "expected": "tˈaːj",
+  "onset": "th",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "theo",
+  "group": "vần eo",
+  "expected": "tˈɛw",
+  "onset": "th",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "thiu",
+  "group": "vần iu",
+  "expected": "tˈiw",
+  "onset": "th",
+  "rhyme": "iu",
+  "nucleus": "iu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "thiên",
+  "group": "vần iên",
+  "expected": "tˈiɛn",
+  "onset": "th",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "thiêng",
+  "group": "vần iêng",
+  "expected": "tˈiɛŋ",
+  "onset": "th",
+  "rhyme": "iêng",
+  "nucleus": "iê",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "thiếp",
+  "group": "vần iêp",
+  "expected": "tˈiɛɜp",
+  "onset": "th",
+  "rhyme": "iêp",
+  "nucleus": "iê",
+  "final": "p",
+  "tone": "sắc"
+ },
+ {
+  "text": "thiếu",
+  "group": "vần iêu",
+  "expected": "tˈiɛɜw",
+  "onset": "th",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "thiền",
+  "group": "vần iên",
+  "expected": "tˈiɛ2n",
+  "onset": "th",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "thiệp",
+  "group": "vần iêp",
+  "expected": "tˈiɛ6p",
+  "onset": "th",
+  "rhyme": "iêp",
+  "nucleus": "iê",
+  "final": "p",
+  "tone": "nặng"
+ },
+ {
+  "text": "thiệt",
+  "group": "vần iêt",
+  "expected": "tˈiɛ6t̪",
+  "onset": "th",
+  "rhyme": "iêt",
+  "nucleus": "iê",
+  "final": "t",
+  "tone": "nặng"
+ },
+ {
+  "text": "thoi",
+  "group": "vần oi",
+  "expected": "tˈɔj",
+  "onset": "th",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "thoáng",
+  "group": "vần oang",
+  "expected": "twˈaːɜŋ",
+  "onset": "th",
+  "rhyme": "oang",
+  "nucleus": "oa",
+  "final": "ng",
+  "tone": "sắc"
+ },
+ {
+  "text": "thoạt",
+  "group": "vần oat",
+  "expected": "twˈaː6t̪",
+  "onset": "th",
+  "rhyme": "oat",
+  "nucleus": "oa",
+  "final": "t",
+  "tone": "nặng"
+ },
+ {
+  "text": "thoảng",
+  "group": "vần oang",
+  "expected": "twˈaː4ŋ",
+  "onset": "th",
+  "rhyme": "oang",
+  "nucleus": "oa",
+  "final": "ng",
+  "tone": "hỏi"
+ },
+ {
+  "text": "thoắt",
+  "group": "vần oăt",
+  "expected": "twˈaɜt̪",
+  "onset": "th",
+  "rhyme": "oăt",
+  "nucleus": "oă",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "thua",
+  "group": "vần ua",
+  "expected": "tˈuə",
+  "onset": "th",
+  "rhyme": "ua",
+  "nucleus": "ua",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "thuyết",
+  "group": "vần uyêt",
+  "expected": "twˈiɛɜt̪",
+  "onset": "th",
+  "rhyme": "uyêt",
+  "nucleus": "uyê",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "thuyền",
+  "group": "vần uyên",
+  "expected": "twˈiɛ2n",
+  "onset": "th",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "thuê",
+  "group": "vần uê",
+  "expected": "twˈe",
+  "onset": "th",
+  "rhyme": "uê",
+  "nucleus": "uê",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "thuận",
+  "group": "vần uân",
+  "expected": "twˈə6n",
+  "onset": "th",
+  "rhyme": "uân",
+  "nucleus": "uâ",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "thuật",
+  "group": "vần uât",
+  "expected": "twˈə6t̪",
+  "onset": "th",
+  "rhyme": "uât",
+  "nucleus": "uâ",
+  "final": "t",
+  "tone": "nặng"
+ },
+ {
+  "text": "thuế",
+  "group": "vần uê",
+  "expected": "twˈeɜ",
+  "onset": "th",
+  "rhyme": "uê",
+  "nucleus": "uê",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "thuốc",
+  "group": "vần uôc",
+  "expected": "tˈuəɜc",
+  "onset": "th",
+  "rhyme": "uôc",
+  "nucleus": "uô",
+  "final": "c",
+  "tone": "sắc"
+ },
+ {
+  "text": "thuộc",
+  "group": "vần uôc",
+  "expected": "tˈuə6c",
+  "onset": "th",
+  "rhyme": "uôc",
+  "nucleus": "uô",
+  "final": "c",
+  "tone": "nặng"
+ },
+ {
+  "text": "thuỷ",
+  "group": "vần uy",
+  "expected": "twˈi4",
+  "onset": "th",
+  "rhyme": "uy",
+  "nucleus": "uy",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "thái",
+  "group": "vần ai",
+  "expected": "tˈaːɜj",
+  "onset": "th",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "thêu",
+  "group": "vần êu",
+  "expected": "tˈe1w",
+  "onset": "th",
+  "rhyme": "êu",
+  "nucleus": "êu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "thôi",
+  "group": "vần ôi",
+  "expected": "tˈoj",
+  "onset": "th",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "thúy",
+  "group": "vần uy",
+  "expected": "twˈiɜ",
+  "onset": "th",
+  "rhyme": "uy",
+  "nucleus": "uy",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "thưa",
+  "group": "vần ưa",
+  "expected": "tˈyə",
+  "onset": "th",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "thương",
+  "group": "vần ương",
+  "expected": "tˈyəŋ",
+  "onset": "th",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "thước",
+  "group": "vần ươc",
+  "expected": "tˈyəɜc",
+  "onset": "th",
+  "rhyme": "ươc",
+  "nucleus": "ươ",
+  "final": "c",
+  "tone": "sắc"
+ },
+ {
+  "text": "thướt",
+  "group": "vần ươt",
+  "expected": "tˈyəɜt̪",
+  "onset": "th",
+  "rhyme": "ươt",
+  "nucleus": "ươ",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "thường",
+  "group": "vần ương",
+  "expected": "tˈyə2ŋ",
+  "onset": "th",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "huyền"
+ },
+ {
+  "text": "thưởng",
+  "group": "vần ương",
+  "expected": "tˈyə4ŋ",
+  "onset": "th",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "hỏi"
+ },
+ {
+  "text": "thượng",
+  "group": "vần ương",
+  "expected": "tˈyə6ŋ",
+  "onset": "th",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "nặng"
+ },
+ {
+  "text": "thảo",
+  "group": "vần ao",
+  "expected": "tˈaː4w",
+  "onset": "th",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "thảy",
+  "group": "vần ay",
+  "expected": "tˈa4j",
+  "onset": "th",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "thấy",
+  "group": "vần ây",
+  "expected": "tˈəɪɜ",
+  "onset": "th",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "thầy",
+  "group": "vần ây",
+  "expected": "tˈəɪ2",
+  "onset": "th",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "thổi",
+  "group": "vần ôi",
+  "expected": "tˈo4j",
+  "onset": "th",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "thời",
+  "group": "vần ơi",
+  "expected": "tˈəː2j",
+  "onset": "th",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "thủy",
+  "group": "vần uy",
+  "expected": "twˈi4",
+  "onset": "th",
+  "rhyme": "uy",
+  "nucleus": "uy",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "thừa",
+  "group": "vần ưa",
+  "expected": "tˈyə2",
+  "onset": "th",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "tiêm",
+  "group": "vần iêm",
+  "expected": "t̪ˈiɛm",
+  "onset": "t",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "ngang"
+ },
+ {
+  "text": "tiên",
+  "group": "vần iên",
+  "expected": "t̪ˈiɛn",
+  "onset": "t",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "tiếc",
+  "group": "vần iêc",
+  "expected": "t̪ˈiɛɜc",
+  "onset": "t",
+  "rhyme": "iêc",
+  "nucleus": "iê",
+  "final": "c",
+  "tone": "sắc"
+ },
+ {
+  "text": "tiến",
+  "group": "vần iên",
+  "expected": "t̪ˈiɛɜn",
+  "onset": "t",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "tiếng",
+  "group": "vần iêng",
+  "expected": "t̪ˈiɛɜŋ",
+  "onset": "t",
+  "rhyme": "iêng",
+  "nucleus": "iê",
+  "final": "ng",
+  "tone": "sắc"
+ },
+ {
+  "text": "tiếp",
+  "group": "vần iêp",
+  "expected": "t̪ˈiɛɜp",
+  "onset": "t",
+  "rhyme": "iêp",
+  "nucleus": "iê",
+  "final": "p",
+  "tone": "sắc"
+ },
+ {
+  "text": "tiết",
+  "group": "vần iêt",
+  "expected": "t̪ˈiɛɜt̪",
+  "onset": "t",
+  "rhyme": "iêt",
+  "nucleus": "iê",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "tiền",
+  "group": "vần iên",
+  "expected": "t̪ˈiɛ2n",
+  "onset": "t",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "tiểu",
+  "group": "vần iêu",
+  "expected": "t̪ˈiɛ4w",
+  "onset": "t",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "tiện",
+  "group": "vần iên",
+  "expected": "t̪ˈiɛ6n",
+  "onset": "t",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "toa",
+  "group": "vần oa",
+  "expected": "t̪wˈaː",
+  "onset": "t",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "toan",
+  "group": "vần oan",
+  "expected": "t̪wˈaːn",
+  "onset": "t",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "toang",
+  "group": "vần oang",
+  "expected": "t̪wˈaːŋ",
+  "onset": "t",
+  "rhyme": "oang",
+  "nucleus": "oa",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "toàn",
+  "group": "vần oan",
+  "expected": "t̪wˈaː2n",
+  "onset": "t",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "toán",
+  "group": "vần oan",
+  "expected": "t̪wˈaːɜn",
+  "onset": "t",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "trai",
+  "group": "vần ai",
+  "expected": "tʃˈaːj",
+  "onset": "tr",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "trao",
+  "group": "vần ao",
+  "expected": "tʃˈaːw",
+  "onset": "tr",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "treo",
+  "group": "vần eo",
+  "expected": "tʃˈɛw",
+  "onset": "tr",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "triết",
+  "group": "vần iêt",
+  "expected": "tʃˈiɛɜt̪",
+  "onset": "tr",
+  "rhyme": "iêt",
+  "nucleus": "iê",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "triều",
+  "group": "vần iêu",
+  "expected": "tʃˈiɛ2w",
+  "onset": "tr",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "triệu",
+  "group": "vần iêu",
+  "expected": "tʃˈiɛ6w",
+  "onset": "tr",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "truy",
+  "group": "vần uy",
+  "expected": "tʃwˈi",
+  "onset": "tr",
+  "rhyme": "uy",
+  "nucleus": "uy",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "truyền",
+  "group": "vần uyên",
+  "expected": "tʃwˈiɛ2n",
+  "onset": "tr",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "truyện",
+  "group": "vần uyên",
+  "expected": "tʃwˈiɛ6n",
+  "onset": "tr",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "trâu",
+  "group": "vần âu",
+  "expected": "tʃˈə1w",
+  "onset": "tr",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "tréo",
+  "group": "vần eo",
+  "expected": "tʃˈɛɜw",
+  "onset": "tr",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "trói",
+  "group": "vần oi",
+  "expected": "tʃˈɔɜj",
+  "onset": "tr",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "trôi",
+  "group": "vần ôi",
+  "expected": "tʃˈoj",
+  "onset": "tr",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "trưa",
+  "group": "vần ưa",
+  "expected": "tʃˈyə",
+  "onset": "tr",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "trương",
+  "group": "vần ương",
+  "expected": "tʃˈyəŋ",
+  "onset": "tr",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "trước",
+  "group": "vần ươc",
+  "expected": "tʃˈyəɜc",
+  "onset": "tr",
+  "rhyme": "ươc",
+  "nucleus": "ươ",
+  "final": "c",
+  "tone": "sắc"
+ },
+ {
+  "text": "trướng",
+  "group": "vần ương",
+  "expected": "tʃˈyəɜŋ",
+  "onset": "tr",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "sắc"
+ },
+ {
+  "text": "trường",
+  "group": "vần ương",
+  "expected": "tʃˈyə2ŋ",
+  "onset": "tr",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "huyền"
+ },
+ {
+  "text": "trưởng",
+  "group": "vần ương",
+  "expected": "tʃˈyə4ŋ",
+  "onset": "tr",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "hỏi"
+ },
+ {
+  "text": "trại",
+  "group": "vần ai",
+  "expected": "tʃˈaː6j",
+  "onset": "tr",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "trời",
+  "group": "vần ơi",
+  "expected": "tʃˈəː2j",
+  "onset": "tr",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "tuy",
+  "group": "vần uy",
+  "expected": "t̪wˈi",
+  "onset": "t",
+  "rhyme": "uy",
+  "nucleus": "uy",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "tuyệt",
+  "group": "vần uyêt",
+  "expected": "t̪wˈiɛ6t̪",
+  "onset": "t",
+  "rhyme": "uyêt",
+  "nucleus": "uyê",
+  "final": "t",
+  "tone": "nặng"
+ },
+ {
+  "text": "tuôn",
+  "group": "vần uôn",
+  "expected": "t̪ˈuən",
+  "onset": "t",
+  "rhyme": "uôn",
+  "nucleus": "uô",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "tuần",
+  "group": "vần uân",
+  "expected": "t̪wˈə2n",
+  "onset": "t",
+  "rhyme": "uân",
+  "nucleus": "uâ",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "tuồng",
+  "group": "vần uông",
+  "expected": "t̪ˈuə2ŋ",
+  "onset": "t",
+  "rhyme": "uông",
+  "nucleus": "uô",
+  "final": "ng",
+  "tone": "huyền"
+ },
+ {
+  "text": "tuổi",
+  "group": "vần uôi",
+  "expected": "t̪ˈuə4j",
+  "onset": "t",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "tài",
+  "group": "vần ai",
+  "expected": "t̪ˈaː2j",
+  "onset": "t",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "tàu",
+  "group": "vần au",
+  "expected": "t̪ˈa2w",
+  "onset": "t",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "tày",
+  "group": "vần ay",
+  "expected": "t̪ˈa2j",
+  "onset": "t",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "tây",
+  "group": "vần ây",
+  "expected": "t̪ˈəɪ",
+  "onset": "t",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "tía",
+  "group": "vần ia",
+  "expected": "t̪ˈiəɜ",
+  "onset": "t",
+  "rhyme": "ia",
+  "nucleus": "ia",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "tôi",
+  "group": "vần ôi",
+  "expected": "t̪ˈoj",
+  "onset": "t",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "túi",
+  "group": "vần ui",
+  "expected": "t̪ˈuɜj",
+  "onset": "t",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "tơi",
+  "group": "vần ơi",
+  "expected": "t̪ˈəːj",
+  "onset": "t",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "tươi",
+  "group": "vần ươi",
+  "expected": "t̪ˈyəj",
+  "onset": "t",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "tưới",
+  "group": "vần ươi",
+  "expected": "t̪ˈyəɜj",
+  "onset": "t",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "tướng",
+  "group": "vần ương",
+  "expected": "t̪ˈyəɜŋ",
+  "onset": "t",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "sắc"
+ },
+ {
+  "text": "tường",
+  "group": "vần ương",
+  "expected": "t̪ˈyə2ŋ",
+  "onset": "t",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "huyền"
+ },
+ {
+  "text": "tưởng",
+  "group": "vần ương",
+  "expected": "t̪ˈyə4ŋ",
+  "onset": "t",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "hỏi"
+ },
+ {
+  "text": "tượng",
+  "group": "vần ương",
+  "expected": "t̪ˈyə6ŋ",
+  "onset": "t",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "nặng"
+ },
+ {
+  "text": "tại",
+  "group": "vần ai",
+  "expected": "t̪ˈaː6j",
+  "onset": "t",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "tầu",
+  "group": "vần âu",
+  "expected": "t̪ˈə2w",
+  "onset": "t",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "tầy",
+  "group": "vần ây",
+  "expected": "t̪ˈəɪ2",
+  "onset": "t",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "tỉu",
+  "group": "vần iu",
+  "expected": "t̪ˈi4w",
+  "onset": "t",
+  "rhyme": "iu",
+  "nucleus": "iu",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "tối",
+  "group": "vần ôi",
+  "expected": "t̪ˈoɜj",
+  "onset": "t",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "tội",
+  "group": "vần ôi",
+  "expected": "t̪ˈo6j",
+  "onset": "t",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "tới",
+  "group": "vần ơi",
+  "expected": "t̪ˌəːɜj",
+  "onset": "t",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "tựa",
+  "group": "vần ưa",
+  "expected": "t̪ˈyə6",
+  "onset": "t",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "uống",
+  "group": "vần uông",
+  "expected": "ˈuəɜŋ",
+  "onset": "∅",
+  "rhyme": "uông",
+  "nucleus": "uô",
+  "final": "ng",
+  "tone": "sắc"
+ },
+ {
+  "text": "vai",
+  "group": "vần ai",
+  "expected": "vˈaːj",
+  "onset": "v",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "viên",
+  "group": "vần iên",
+  "expected": "vˈiɛn",
+  "onset": "v",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "viết",
+  "group": "vần iêt",
+  "expected": "vˈiɛɜt̪",
+  "onset": "v",
+  "rhyme": "iêt",
+  "nucleus": "iê",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "viển",
+  "group": "vần iên",
+  "expected": "vˈiɛ4n",
+  "onset": "v",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "hỏi"
+ },
+ {
+  "text": "việc",
+  "group": "vần iêc",
+  "expected": "vˈiɛ6c",
+  "onset": "v",
+  "rhyme": "iêc",
+  "nucleus": "iê",
+  "final": "c",
+  "tone": "nặng"
+ },
+ {
+  "text": "viện",
+  "group": "vần iên",
+  "expected": "vˈiɛ6n",
+  "onset": "v",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "việt",
+  "group": "vần iêt",
+  "expected": "vˈiɛ6t̪",
+  "onset": "v",
+  "rhyme": "iêt",
+  "nucleus": "iê",
+  "final": "t",
+  "tone": "nặng"
+ },
+ {
+  "text": "vui",
+  "group": "vần ui",
+  "expected": "vˈuj",
+  "onset": "v",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "vuông",
+  "group": "vần uông",
+  "expected": "vˈuəŋ",
+  "onset": "v",
+  "rhyme": "uông",
+  "nucleus": "uô",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "vài",
+  "group": "vần ai",
+  "expected": "vˈaː2j",
+  "onset": "v",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "vào",
+  "group": "vần ao",
+  "expected": "vˈaː2w",
+  "onset": "v",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "vái",
+  "group": "vần ai",
+  "expected": "vˈaːɜj",
+  "onset": "v",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "váy",
+  "group": "vần ay",
+  "expected": "vˈaɜj",
+  "onset": "v",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "vây",
+  "group": "vần ây",
+  "expected": "vˈəɪ",
+  "onset": "v",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "vía",
+  "group": "vần ia",
+  "expected": "vˈiəɜ",
+  "onset": "v",
+  "rhyme": "ia",
+  "nucleus": "ia",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "vướng",
+  "group": "vần ương",
+  "expected": "vˈyəɜŋ",
+  "onset": "v",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "sắc"
+ },
+ {
+  "text": "vườn",
+  "group": "vần ươn",
+  "expected": "vˈyə2n",
+  "onset": "v",
+  "rhyme": "ươn",
+  "nucleus": "ươ",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "vượn",
+  "group": "vần ươn",
+  "expected": "vˈyə6n",
+  "onset": "v",
+  "rhyme": "ươn",
+  "nucleus": "ươ",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "vậy",
+  "group": "vần ây",
+  "expected": "vˈəɪ6",
+  "onset": "v",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "vội",
+  "group": "vần ôi",
+  "expected": "vˈo6j",
+  "onset": "v",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "với",
+  "group": "vần ơi",
+  "expected": "vˌəːɜj",
+  "onset": "v",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "vời",
+  "group": "vần ơi",
+  "expected": "vˈəː2j",
+  "onset": "v",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "vừa",
+  "group": "vần ưa",
+  "expected": "vˈyə2",
+  "onset": "v",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "vữa",
+  "group": "vần ưa",
+  "expected": "vˈyə5",
+  "onset": "v",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "vựa",
+  "group": "vần ưa",
+  "expected": "vˈyə6",
+  "onset": "v",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "xoa",
+  "group": "vần oa",
+  "expected": "swˈaː",
+  "onset": "x",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "xuân",
+  "group": "vần uân",
+  "expected": "swˈən",
+  "onset": "x",
+  "rhyme": "uân",
+  "nucleus": "uâ",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "xuôi",
+  "group": "vần uôi",
+  "expected": "sˈuəj",
+  "onset": "x",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "xuất",
+  "group": "vần uât",
+  "expected": "swˈəɜt̪",
+  "onset": "x",
+  "rhyme": "uât",
+  "nucleus": "uâ",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "xuống",
+  "group": "vần uông",
+  "expected": "sˈuəɜŋ",
+  "onset": "x",
+  "rhyme": "uông",
+  "nucleus": "uô",
+  "final": "ng",
+  "tone": "sắc"
+ },
+ {
+  "text": "xxi",
+  "group": "vần xxi",
+  "expected": "ssˈi",
+  "onset": "∅",
+  "rhyme": "xxi",
+  "nucleus": "xxi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "xào",
+  "group": "vần ao",
+  "expected": "sˈaː2w",
+  "onset": "x",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "xôi",
+  "group": "vần ôi",
+  "expected": "sˈoj",
+  "onset": "x",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "xưa",
+  "group": "vần ưa",
+  "expected": "sˈyə",
+  "onset": "x",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "xấu",
+  "group": "vần âu",
+  "expected": "sˈəɜw",
+  "onset": "x",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "yên",
+  "group": "vần yên",
+  "expected": "ˈiɛn",
+  "onset": "∅",
+  "rhyme": "yên",
+  "nucleus": "yê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "yêu",
+  "group": "vần yêu",
+  "expected": "ˈiɛw",
+  "onset": "∅",
+  "rhyme": "yêu",
+  "nucleus": "yêu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "yếm",
+  "group": "vần yêm",
+  "expected": "ˈiɛɜm",
+  "onset": "∅",
+  "rhyme": "yêm",
+  "nucleus": "yê",
+  "final": "m",
+  "tone": "sắc"
+ },
+ {
+  "text": "yếu",
+  "group": "vần yêu",
+  "expected": "ˈiɛɜw",
+  "onset": "∅",
+  "rhyme": "yêu",
+  "nucleus": "yêu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "yểu",
+  "group": "vần yêu",
+  "expected": "ˈiɛ4w",
+  "onset": "∅",
+  "rhyme": "yêu",
+  "nucleus": "yêu",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "ái",
+  "group": "vần ai",
+  "expected": "ˈaːɜj",
+  "onset": "∅",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "áo",
+  "group": "vần ao",
+  "expected": "ˈaːɜw",
+  "onset": "∅",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "éo",
+  "group": "vần eo",
+  "expected": "ˈɛɜw",
+  "onset": "∅",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "đai",
+  "group": "vần ai",
+  "expected": "ɗˈaːj",
+  "onset": "đ",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "đau",
+  "group": "vần au",
+  "expected": "ɗˈaw",
+  "onset": "đ",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "điếc",
+  "group": "vần iêc",
+  "expected": "ɗˈiɛɜc",
+  "onset": "đ",
+  "rhyme": "iêc",
+  "nucleus": "iê",
+  "final": "c",
+  "tone": "sắc"
+ },
+ {
+  "text": "điếm",
+  "group": "vần iêm",
+  "expected": "ɗˈiɛɜm",
+  "onset": "đ",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "sắc"
+ },
+ {
+  "text": "điếu",
+  "group": "vần iêu",
+  "expected": "ɗˈiɛɜw",
+  "onset": "đ",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "điềm",
+  "group": "vần iêm",
+  "expected": "ɗˈiɛ2m",
+  "onset": "đ",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "huyền"
+ },
+ {
+  "text": "điều",
+  "group": "vần iêu",
+  "expected": "ɗˈiɛ2w",
+  "onset": "đ",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "điểm",
+  "group": "vần iêm",
+  "expected": "ɗˈiɛ4m",
+  "onset": "đ",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "hỏi"
+ },
+ {
+  "text": "điệu",
+  "group": "vần iêu",
+  "expected": "ɗˈiɛ6w",
+  "onset": "đ",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "đoan",
+  "group": "vần oan",
+  "expected": "ɗwˈaːn",
+  "onset": "đ",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "đoàn",
+  "group": "vần oan",
+  "expected": "ɗwˈaː2n",
+  "onset": "đ",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "đoán",
+  "group": "vần oan",
+  "expected": "ɗwˈaːɜn",
+  "onset": "đ",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "sắc"
+ },
+ {
+  "text": "đoạn",
+  "group": "vần oan",
+  "expected": "ɗwˈaː6n",
+  "onset": "đ",
+  "rhyme": "oan",
+  "nucleus": "oa",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "đài",
+  "group": "vần ai",
+  "expected": "ɗˈaː2j",
+  "onset": "đ",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "đào",
+  "group": "vần ao",
+  "expected": "ɗˈaː2w",
+  "onset": "đ",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "đái",
+  "group": "vần ai",
+  "expected": "ɗˈaːɜj",
+  "onset": "đ",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "đâu",
+  "group": "vần âu",
+  "expected": "ɗˈə1w",
+  "onset": "đ",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "đây",
+  "group": "vần ây",
+  "expected": "ɗˈəɪ",
+  "onset": "đ",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "đãi",
+  "group": "vần ai",
+  "expected": "ɗˈaː5j",
+  "onset": "đ",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "đèo",
+  "group": "vần eo",
+  "expected": "ɗˈɛ2w",
+  "onset": "đ",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "đòi",
+  "group": "vần oi",
+  "expected": "ɗˈɔ2j",
+  "onset": "đ",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "đóa",
+  "group": "vần oa",
+  "expected": "ɗwˈaːɜ",
+  "onset": "đ",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "đói",
+  "group": "vần oi",
+  "expected": "ɗˈɔɜj",
+  "onset": "đ",
+  "rhyme": "oi",
+  "nucleus": "oi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "đôi",
+  "group": "vần ôi",
+  "expected": "ɗˈoj",
+  "onset": "đ",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "đĩa",
+  "group": "vần ia",
+  "expected": "ɗˈiə5",
+  "onset": "đ",
+  "rhyme": "ia",
+  "nucleus": "ia",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "đưa",
+  "group": "vần ưa",
+  "expected": "ɗˈyə",
+  "onset": "đ",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "đương",
+  "group": "vần ương",
+  "expected": "ɗˈyəŋ",
+  "onset": "đ",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "đường",
+  "group": "vần ương",
+  "expected": "ɗˈyə2ŋ",
+  "onset": "đ",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "huyền"
+ },
+ {
+  "text": "được",
+  "group": "vần ươc",
+  "expected": "ɗˌyə6c",
+  "onset": "đ",
+  "rhyme": "ươc",
+  "nucleus": "ươ",
+  "final": "c",
+  "tone": "nặng"
+ },
+ {
+  "text": "đại",
+  "group": "vần ai",
+  "expected": "ɗˈaː6j",
+  "onset": "đ",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "đạo",
+  "group": "vần ao",
+  "expected": "ɗˈaː6w",
+  "onset": "đ",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "đấy",
+  "group": "vần ây",
+  "expected": "ɗˈəɪɜ",
+  "onset": "đ",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "đầu",
+  "group": "vần âu",
+  "expected": "ɗˈə2w",
+  "onset": "đ",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "đầy",
+  "group": "vần ây",
+  "expected": "ɗˈəɪ2",
+  "onset": "đ",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "đẩy",
+  "group": "vần ây",
+  "expected": "ɗˈəɪ4",
+  "onset": "đ",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "đẫu",
+  "group": "vần âu",
+  "expected": "ɗˈə5w",
+  "onset": "đ",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "đẫy",
+  "group": "vần ây",
+  "expected": "ɗˈəɪ5",
+  "onset": "đ",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "đều",
+  "group": "vần êu",
+  "expected": "ɗˈe2w",
+  "onset": "đ",
+  "rhyme": "êu",
+  "nucleus": "êu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "đểu",
+  "group": "vần êu",
+  "expected": "ɗˈe4w",
+  "onset": "đ",
+  "rhyme": "êu",
+  "nucleus": "êu",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "địa",
+  "group": "vần ia",
+  "expected": "ɗˈiə6",
+  "onset": "đ",
+  "rhyme": "ia",
+  "nucleus": "ia",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "đối",
+  "group": "vần ôi",
+  "expected": "ɗˈoɜj",
+  "onset": "đ",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "đồi",
+  "group": "vần ôi",
+  "expected": "ɗˈo2j",
+  "onset": "đ",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "đổi",
+  "group": "vần ôi",
+  "expected": "ɗˈo4j",
+  "onset": "đ",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "đời",
+  "group": "vần ơi",
+  "expected": "ɗˈəː2j",
+  "onset": "đ",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "đứa",
+  "group": "vần ưa",
+  "expected": "ɗˈyəɜ",
+  "onset": "đ",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "ơi",
+  "group": "vần ơi",
+  "expected": "ˈəːj",
+  "onset": "∅",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "ướt",
+  "group": "vần ươt",
+  "expected": "ˈyəɜt̪",
+  "onset": "∅",
+  "rhyme": "ươt",
+  "nucleus": "ươ",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "ấy",
+  "group": "vần ây",
+  "expected": "ˈəɪɜ",
+  "onset": "∅",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "kia",
+  "group": "vần phức (từ đề bài)",
+  "expected": "kˈiə",
+  "onset": "k",
+  "rhyme": "ia",
+  "nucleus": "ia",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "tiên",
+  "group": "vần phức (từ đề bài)",
+  "expected": "t̪ˈiɛn",
+  "onset": "t",
+  "rhyme": "iên",
+  "nucleus": "iê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "khuya",
+  "group": "vần phức (từ đề bài)",
+  "expected": "xwˈiə",
+  "onset": "kh",
+  "rhyme": "uya",
+  "nucleus": "uya",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "yên",
+  "group": "vần phức (từ đề bài)",
+  "expected": "ˈiɛn",
+  "onset": "∅",
+  "rhyme": "yên",
+  "nucleus": "yê",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "mua",
+  "group": "vần phức (từ đề bài)",
+  "expected": "mˈuə",
+  "onset": "m",
+  "rhyme": "ua",
+  "nucleus": "ua",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "muôn",
+  "group": "vần phức (từ đề bài)",
+  "expected": "mˈuən",
+  "onset": "m",
+  "rhyme": "uôn",
+  "nucleus": "uô",
+  "final": "n",
+  "tone": "ngang"
+ },
+ {
+  "text": "mưa",
+  "group": "vần phức (từ đề bài)",
+  "expected": "mˈyə",
+  "onset": "m",
+  "rhyme": "ưa",
+  "nucleus": "ưa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "mương",
+  "group": "vần phức (từ đề bài)",
+  "expected": "mˈyəŋ",
+  "onset": "m",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "hai",
+  "group": "vần phức (từ đề bài)",
+  "expected": "hˈaːj",
+  "onset": "h",
+  "rhyme": "ai",
+  "nucleus": "ai",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "hay",
+  "group": "vần phức (từ đề bài)",
+  "expected": "hˈaj",
+  "onset": "h",
+  "rhyme": "ay",
+  "nucleus": "ay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "mây",
+  "group": "vần phức (từ đề bài)",
+  "expected": "mˈəɪ",
+  "onset": "m",
+  "rhyme": "ây",
+  "nucleus": "ây",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "cao",
+  "group": "vần phức (từ đề bài)",
+  "expected": "kˈaːw",
+  "onset": "c",
+  "rhyme": "ao",
+  "nucleus": "ao",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "cau",
+  "group": "vần phức (từ đề bài)",
+  "expected": "kˈaw",
+  "onset": "c",
+  "rhyme": "au",
+  "nucleus": "au",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "câu",
+  "group": "vần phức (từ đề bài)",
+  "expected": "kˈə1w",
+  "onset": "c",
+  "rhyme": "âu",
+  "nucleus": "âu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "kêu",
+  "group": "vần phức (từ đề bài)",
+  "expected": "kˈe1w",
+  "onset": "k",
+  "rhyme": "êu",
+  "nucleus": "êu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "heo",
+  "group": "vần phức (từ đề bài)",
+  "expected": "hˈɛw",
+  "onset": "h",
+  "rhyme": "eo",
+  "nucleus": "eo",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "hiu",
+  "group": "vần phức (từ đề bài)",
+  "expected": "hˈiw",
+  "onset": "h",
+  "rhyme": "iu",
+  "nucleus": "iu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "chiều",
+  "group": "vần phức (từ đề bài)",
+  "expected": "tʃˈiɛ2w",
+  "onset": "ch",
+  "rhyme": "iêu",
+  "nucleus": "iêu",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "yêu",
+  "group": "vần phức (từ đề bài)",
+  "expected": "ˈiɛw",
+  "onset": "∅",
+  "rhyme": "yêu",
+  "nucleus": "yêu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "đôi",
+  "group": "vần phức (từ đề bài)",
+  "expected": "ɗˈoj",
+  "onset": "đ",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "tôi",
+  "group": "vần phức (từ đề bài)",
+  "expected": "t̪ˈoj",
+  "onset": "t",
+  "rhyme": "ôi",
+  "nucleus": "ôi",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "mới",
+  "group": "vần phức (từ đề bài)",
+  "expected": "mˈəːɜj",
+  "onset": "m",
+  "rhyme": "ơi",
+  "nucleus": "ơi",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "túi",
+  "group": "vần phức (từ đề bài)",
+  "expected": "t̪ˈuɜj",
+  "onset": "t",
+  "rhyme": "ui",
+  "nucleus": "ui",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "gửi",
+  "group": "vần phức (từ đề bài)",
+  "expected": "ɣˈy4j",
+  "onset": "g",
+  "rhyme": "ưi",
+  "nucleus": "ưi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "cứu",
+  "group": "vần phức (từ đề bài)",
+  "expected": "kˈiɜw",
+  "onset": "c",
+  "rhyme": "ưu",
+  "nucleus": "ưu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "rượu",
+  "group": "vần phức (từ đề bài)",
+  "expected": "zˈyə6w",
+  "onset": "r",
+  "rhyme": "ươu",
+  "nucleus": "ươu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "tuổi",
+  "group": "vần phức (từ đề bài)",
+  "expected": "t̪ˈuə4j",
+  "onset": "t",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "mười",
+  "group": "vần phức (từ đề bài)",
+  "expected": "mˈyə2j",
+  "onset": "m",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "hoa",
+  "group": "vần phức (từ đề bài)",
+  "expected": "hwˈaː",
+  "onset": "h",
+  "rhyme": "oa",
+  "nucleus": "oa",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "hoặc",
+  "group": "vần phức (từ đề bài)",
+  "expected": "hwˌa6c",
+  "onset": "h",
+  "rhyme": "oăc",
+  "nucleus": "oă",
+  "final": "c",
+  "tone": "nặng"
+ },
+ {
+  "text": "khoe",
+  "group": "vần phức (từ đề bài)",
+  "expected": "xwˈɛ",
+  "onset": "kh",
+  "rhyme": "oe",
+  "nucleus": "oe",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "ngoài",
+  "group": "vần phức (từ đề bài)",
+  "expected": "ŋwˈaː2j",
+  "onset": "ng",
+  "rhyme": "oai",
+  "nucleus": "oai",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "xoay",
+  "group": "vần phức (từ đề bài)",
+  "expected": "swˈaj",
+  "onset": "x",
+  "rhyme": "oay",
+  "nucleus": "oay",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "ngoéo",
+  "group": "vần phức (từ đề bài)",
+  "expected": "ŋwˈɛɜw",
+  "onset": "ng",
+  "rhyme": "oeo",
+  "nucleus": "oeo",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "huệ",
+  "group": "vần phức (từ đề bài)",
+  "expected": "hwˈe6",
+  "onset": "h",
+  "rhyme": "uê",
+  "nucleus": "uê",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "thuý",
+  "group": "vần phức (từ đề bài)",
+  "expected": "twˈiɜ",
+  "onset": "th",
+  "rhyme": "uy",
+  "nucleus": "uy",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "khuya",
+  "group": "vần phức (từ đề bài)",
+  "expected": "xwˈiə",
+  "onset": "kh",
+  "rhyme": "uya",
+  "nucleus": "uya",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "chuyện",
+  "group": "vần phức (từ đề bài)",
+  "expected": "tʃwˈiɛ6n",
+  "onset": "ch",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "tuyết",
+  "group": "vần phức (từ đề bài)",
+  "expected": "t̪wˈiɛɜt̪",
+  "onset": "t",
+  "rhyme": "uyêt",
+  "nucleus": "uyê",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "huynh",
+  "group": "vần phức (từ đề bài)",
+  "expected": "hwˈiɲ",
+  "onset": "h",
+  "rhyme": "uynh",
+  "nucleus": "uy",
+  "final": "nh",
+  "tone": "ngang"
+ },
+ {
+  "text": "huých",
+  "group": "vần phức (từ đề bài)",
+  "expected": "hwˈiɜc",
+  "onset": "h",
+  "rhyme": "uych",
+  "nucleus": "uy",
+  "final": "ch",
+  "tone": "sắc"
+ }
+]

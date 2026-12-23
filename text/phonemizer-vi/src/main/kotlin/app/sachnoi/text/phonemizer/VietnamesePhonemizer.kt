@@ -85,7 +85,29 @@ class VietnamesePhonemizer private constructor(
         return if (spelled.isEmpty()) emptyList() else listOf(spelled)
     }
 
-    private fun lookup(word: String): String? = table[word] ?: table[toOtherToneStyle(word)] ?: byAnalogy(word)
+    private fun lookup(word: String): String? =
+        table[word] ?: table[toOtherToneStyle(word)] ?: byAnalogy(word) ?: withToneMoved(word)
+
+    /**
+     * A typo with the tone mark on the wrong vowel ("qúa", "gịa", "thủơ"): the same letters with the
+     * mark on another vowel, if that is a syllable. Only tried when the word as written is unknown,
+     * so correct words never change.
+     */
+    private fun withToneMoved(word: String): String? {
+        val d = Normalizer.normalize(word, Normalizer.Form.NFD)
+        val tones = d.filter { it in TONES }
+        if (tones.length != 1) return null
+        val bare = d.filterNot { it in TONES }
+        for (i in bare.indices) {
+            if (Normalizer.normalize(bare[i].toString(), Normalizer.Form.NFC).let { baseLetter(it[0]) } !in VOWEL_BASES) continue
+            // Put the mark after the vowel and any of its own marks (horn, circumflex, breve).
+            var at = i + 1
+            while (at < bare.length && bare[at] in VOWEL_MARKS) at++
+            val candidate = Normalizer.normalize(bare.substring(0, at) + tones + bare.substring(at), Normalizer.Form.NFC)
+            if (candidate != word) listed(candidate)?.let { return it }
+        }
+        return null
+    }
 
     private fun listed(word: String): String? = table[word] ?: table[toOtherToneStyle(word)]
 
@@ -134,7 +156,19 @@ class VietnamesePhonemizer private constructor(
          * Some books write capital Đ as the Latin "Ð" (U+00D0), which looks the same: without this
          * "Vũ Ðại" lost its first sound ("Vũ i").
          */
-        fun fixLookalikes(text: String): String = text.replace('Ð', 'Đ').replace('ð', 'đ').replace('Ɖ', 'Đ')
+        fun fixLookalikes(text: String): String =
+            text
+                .replace('Ð', 'Đ')
+                .replace('ð', 'đ')
+                .replace('Ɖ', 'Đ')
+                .replace(INVISIBLE, "")
+
+        /**
+         * Invisible characters PDFs and web pages leave inside words (soft hyphen, zero-width space,
+         * joiners, word joiner, BOM): they split "Ngư­ời" into "Ngư" + "ời", read as two wrong
+         * syllables. They never carry sound, so they are dropped.
+         */
+        private val INVISIBLE = Regex("[\u00AD\u200B\u200C\u200D\u2060\uFEFF]")
 
         /** Letter names used when a word is not a Vietnamese syllable. */
         private val LETTER_NAMES: Map<Char, String> =
@@ -207,5 +241,9 @@ class VietnamesePhonemizer private constructor(
         }
 
         private val TONES = setOf('̀', '́', '̃', '̉', '̣')
+        private val VOWEL_BASES = setOf('a', 'e', 'i', 'o', 'u', 'y')
+
+        /** Combining marks that are part of a vowel letter (ă â ê ô ơ ư), not tones. */
+        private val VOWEL_MARKS = setOf('\u0306', '\u0302', '\u031B')
     }
 }

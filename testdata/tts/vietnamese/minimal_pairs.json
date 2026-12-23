@@ -1,0 +1,298 @@
+[
+ {
+  "a": "nghỉ",
+  "b": "nghĩ",
+  "group": "hỏi/ngã",
+  "mustDiffer": true,
+  "expectedA": "ŋˈi4",
+  "expectedB": "ŋˈi5"
+ },
+ {
+  "a": "sửa",
+  "b": "sữa",
+  "group": "hỏi/ngã",
+  "mustDiffer": true,
+  "expectedA": "sˈyə4",
+  "expectedB": "sˈyə5"
+ },
+ {
+  "a": "chửa",
+  "b": "chữa",
+  "group": "hỏi/ngã",
+  "mustDiffer": true,
+  "expectedA": "tʃˈyə4",
+  "expectedB": "tʃˈyə5"
+ },
+ {
+  "a": "ngả",
+  "b": "ngã",
+  "group": "hỏi/ngã",
+  "mustDiffer": true,
+  "expectedA": "ŋˈaː4",
+  "expectedB": "ŋˈaː5"
+ },
+ {
+  "a": "nửa",
+  "b": "nữa",
+  "group": "hỏi/ngã",
+  "mustDiffer": true,
+  "expectedA": "nˈyə4",
+  "expectedB": "nˈyə5"
+ },
+ {
+  "a": "bảo",
+  "b": "bão",
+  "group": "hỏi/ngã",
+  "mustDiffer": true,
+  "expectedA": "bˈaː4w",
+  "expectedB": "bˈaː5w"
+ },
+ {
+  "a": "vẻ",
+  "b": "vẽ",
+  "group": "hỏi/ngã",
+  "mustDiffer": true,
+  "expectedA": "vˈɛ4",
+  "expectedB": "vˈɛ5"
+ },
+ {
+  "a": "cổ",
+  "b": "cỗ",
+  "group": "hỏi/ngã",
+  "mustDiffer": true,
+  "expectedA": "kˈo4",
+  "expectedB": "kˈo5"
+ },
+ {
+  "a": "an",
+  "b": "ăn",
+  "group": "a/ă",
+  "mustDiffer": true,
+  "expectedA": "ˈaːn",
+  "expectedB": "ˈan"
+ },
+ {
+  "a": "ăn",
+  "b": "ân",
+  "group": "ă/â",
+  "mustDiffer": true,
+  "expectedA": "ˈan",
+  "expectedB": "ˈən"
+ },
+ {
+  "a": "am",
+  "b": "ăm",
+  "group": "a/ă",
+  "mustDiffer": true,
+  "expectedA": "ˈaːm",
+  "expectedB": "ˈam"
+ },
+ {
+  "a": "ăm",
+  "b": "âm",
+  "group": "ă/â",
+  "mustDiffer": true,
+  "expectedA": "ˈam",
+  "expectedB": "ˈəm"
+ },
+ {
+  "a": "ang",
+  "b": "ăng",
+  "group": "a/ă",
+  "mustDiffer": true,
+  "expectedA": "ˈaːŋ",
+  "expectedB": "ˈaŋ"
+ },
+ {
+  "a": "on",
+  "b": "ôn",
+  "group": "o/ô",
+  "mustDiffer": true,
+  "expectedA": "ˈɔn",
+  "expectedB": "ˈon"
+ },
+ {
+  "a": "ôn",
+  "b": "ơn",
+  "group": "ô/ơ",
+  "mustDiffer": true,
+  "expectedA": "ˈon",
+  "expectedB": "ˈəːn"
+ },
+ {
+  "a": "ong",
+  "b": "ông",
+  "group": "o/ô",
+  "mustDiffer": true,
+  "expectedA": "ˈɔŋ",
+  "expectedB": "ˈoŋ"
+ },
+ {
+  "a": "ung",
+  "b": "ưng",
+  "group": "u/ư",
+  "mustDiffer": true,
+  "expectedA": "ˈuŋ",
+  "expectedB": "ˈyŋ"
+ },
+ {
+  "a": "en",
+  "b": "ên",
+  "group": "e/ê",
+  "mustDiffer": true,
+  "expectedA": "ˈɛn",
+  "expectedB": "ˈen"
+ },
+ {
+  "a": "em",
+  "b": "êm",
+  "group": "e/ê",
+  "mustDiffer": true,
+  "expectedA": "ˈɛm",
+  "expectedB": "ˈem"
+ },
+ {
+  "a": "cam",
+  "b": "can",
+  "group": "-m/-n",
+  "mustDiffer": true,
+  "expectedA": "kˈaːm",
+  "expectedB": "kˈaːn"
+ },
+ {
+  "a": "can",
+  "b": "cang",
+  "group": "-n/-ng",
+  "mustDiffer": true,
+  "expectedA": "kˈaːn",
+  "expectedB": "kˈaːŋ"
+ },
+ {
+  "a": "cang",
+  "b": "canh",
+  "group": "-ng/-nh",
+  "mustDiffer": true,
+  "expectedA": "kˈaːŋ",
+  "expectedB": "kˈe-ɲ"
+ },
+ {
+  "a": "cáp",
+  "b": "cát",
+  "group": "-p/-t",
+  "mustDiffer": true,
+  "expectedA": "kˈaːɜp",
+  "expectedB": "kˈaːɜt̪"
+ },
+ {
+  "a": "cát",
+  "b": "các",
+  "group": "-t/-c",
+  "mustDiffer": true,
+  "expectedA": "kˈaːɜt̪",
+  "expectedB": "kˌaːɜc"
+ },
+ {
+  "a": "các",
+  "b": "cách",
+  "group": "-c/-ch",
+  "mustDiffer": true,
+  "expectedA": "kˌaːɜc",
+  "expectedB": "kˈe-ɜc"
+ },
+ {
+  "a": "mắt",
+  "b": "mắc",
+  "group": "-t/-c",
+  "mustDiffer": true,
+  "expectedA": "mˈaɜt̪",
+  "expectedB": "mˈaɜc"
+ },
+ {
+  "a": "bát",
+  "b": "bác",
+  "group": "-t/-c",
+  "mustDiffer": true,
+  "expectedA": "bˈaːɜt̪",
+  "expectedB": "bˈaːɜc"
+ },
+ {
+  "a": "bác",
+  "b": "bách",
+  "group": "-c/-ch",
+  "mustDiffer": true,
+  "expectedA": "bˈaːɜc",
+  "expectedB": "bˈe-ɜc"
+ },
+ {
+  "a": "mà",
+  "b": "mạ",
+  "group": "huyền/nặng",
+  "mustDiffer": true,
+  "expectedA": "mˌaː2",
+  "expectedB": "mˈaː6"
+ },
+ {
+  "a": "má",
+  "b": "ma",
+  "group": "sắc/ngang",
+  "mustDiffer": true,
+  "expectedA": "mˈaːɜ",
+  "expectedB": "mˈaː"
+ },
+ {
+  "a": "lo",
+  "b": "no",
+  "group": "l/n",
+  "mustDiffer": true,
+  "expectedA": "lˈɔ",
+  "expectedB": "nˈɔ"
+ },
+ {
+  "a": "ta",
+  "b": "tha",
+  "group": "t/th",
+  "mustDiffer": true,
+  "expectedA": "t̪ˈaː",
+  "expectedB": "tˈaː"
+ },
+ {
+  "a": "ba",
+  "b": "pha",
+  "group": "b/ph",
+  "mustDiffer": true,
+  "expectedA": "bˈaː",
+  "expectedB": "fˈaː"
+ },
+ {
+  "a": "ra",
+  "b": "da",
+  "group": "r/d (Bắc)",
+  "mustDiffer": false,
+  "expectedA": "zˈaː",
+  "expectedB": "zˈaː"
+ },
+ {
+  "a": "da",
+  "b": "gia",
+  "group": "d/gi (Bắc)",
+  "mustDiffer": false,
+  "expectedA": "zˈaː",
+  "expectedB": "zˈaː"
+ },
+ {
+  "a": "tre",
+  "b": "che",
+  "group": "tr/ch (Bắc)",
+  "mustDiffer": false,
+  "expectedA": "tʃˈɛ",
+  "expectedB": "tʃˈɛ"
+ },
+ {
+  "a": "sa",
+  "b": "xa",
+  "group": "s/x (Bắc)",
+  "mustDiffer": false,
+  "expectedA": "sˈaː",
+  "expectedB": "sˈaː"
+ }
+]

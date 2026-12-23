@@ -1,0 +1,72 @@
+[
+ {
+  "text": "Nguyễn ngồi bên cửa sổ",
+  "sameAs": "Nguyễn ngồi bên cửa sổ",
+  "group": "NFD (dấu tách rời)"
+ },
+ {
+  "text": "Ngư­ời ta",
+  "sameAs": "Người ta",
+  "group": "gạch nối mềm U+00AD trong từ (PDF)"
+ },
+ {
+  "text": "Ngư​ời ta",
+  "sameAs": "Người ta",
+  "group": "khoảng trắng rộng 0 U+200B trong từ"
+ },
+ {
+  "text": "Ngư‍ời ta",
+  "sameAs": "Người ta",
+  "group": "ZWJ U+200D trong từ"
+ },
+ {
+  "text": "Ngư‌ời ta",
+  "sameAs": "Người ta",
+  "group": "ZWNJ U+200C trong từ"
+ },
+ {
+  "text": "Ngư⁠ời ta",
+  "sameAs": "Người ta",
+  "group": "word joiner U+2060 trong từ"
+ },
+ {
+  "text": "﻿Người ta",
+  "sameAs": "Người ta",
+  "group": "BOM U+FEFF đầu dòng"
+ },
+ {
+  "text": "Ðại học",
+  "sameAs": "Đại học",
+  "group": "Ð Latin (U+00D0) thay Đ"
+ },
+ {
+  "text": "ngá ba",
+  "sameAs": "ngá ba",
+  "group": "dấu sắc kiểu cũ U+0341"
+ },
+ {
+  "text": "hoà bình",
+  "sameAs": "hòa bình",
+  "group": "bỏ dấu kiểu mới/cũ (oà/òa)"
+ },
+ {
+  "text": "thuỷ thủ",
+  "sameAs": "thủy thủ",
+  "group": "bỏ dấu kiểu mới/cũ (uỷ/ủy)"
+ },
+ {
+  "text": "NGƯỜI TRƯỞNG LÀNG",
+  "sameAs": "người trưởng làng",
+  "group": "chữ hoa"
+ },
+ {
+  "text": "qúa",
+  "sameAs": "quá",
+  "group": "dấu đặt sai trên u của qu"
+ },
+ {
+  "text": "gịa",
+  "sameAs": "giạ",
+  "group": "dấu đặt sai trên i của gi"
+ }
+]

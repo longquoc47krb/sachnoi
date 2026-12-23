@@ -1,0 +1,372 @@
+[
+ {
+  "text": "người",
+  "group": "từ khó",
+  "expected": "ŋˈyə2j",
+  "onset": "ng",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "cười",
+  "group": "từ khó",
+  "expected": "kˈyə2j",
+  "onset": "c",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "mười",
+  "group": "từ khó",
+  "expected": "mˈyə2j",
+  "onset": "m",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "cưỡi",
+  "group": "từ khó",
+  "expected": "kˈyə5j",
+  "onset": "c",
+  "rhyme": "ươi",
+  "nucleus": "ươi",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "hươu",
+  "group": "từ khó",
+  "expected": "hˈyəw",
+  "onset": "h",
+  "rhyme": "ươu",
+  "nucleus": "ươu",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "rượu",
+  "group": "từ khó",
+  "expected": "zˈyə6w",
+  "onset": "r",
+  "rhyme": "ươu",
+  "nucleus": "ươu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "bướu",
+  "group": "từ khó",
+  "expected": "bˈyəɜw",
+  "onset": "b",
+  "rhyme": "ươu",
+  "nucleus": "ươu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "khướu",
+  "group": "từ khó",
+  "expected": "xˈyəɜw",
+  "onset": "kh",
+  "rhyme": "ươu",
+  "nucleus": "ươu",
+  "final": "∅",
+  "tone": "sắc"
+ },
+ {
+  "text": "nguyễn",
+  "group": "từ khó",
+  "expected": "ŋwˈiɛ5n",
+  "onset": "ng",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "ngã"
+ },
+ {
+  "text": "nhuyễn",
+  "group": "từ khó",
+  "expected": "ɲwˈiɛ5n",
+  "onset": "nh",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "ngã"
+ },
+ {
+  "text": "quyển",
+  "group": "từ khó",
+  "expected": "kwˈiɛ4n",
+  "onset": "qu",
+  "rhyme": "yên",
+  "nucleus": "yê",
+  "final": "n",
+  "tone": "hỏi"
+ },
+ {
+  "text": "chuyển",
+  "group": "từ khó",
+  "expected": "tʃwˈiɛ4n",
+  "onset": "ch",
+  "rhyme": "uyên",
+  "nucleus": "uyê",
+  "final": "n",
+  "tone": "hỏi"
+ },
+ {
+  "text": "khuỷu",
+  "group": "từ khó",
+  "expected": "xwˈi4w",
+  "onset": "kh",
+  "rhyme": "uyu",
+  "nucleus": "uyu",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "khuỵu",
+  "group": "từ khó",
+  "expected": "xwˈi6w",
+  "onset": "kh",
+  "rhyme": "uyu",
+  "nucleus": "uyu",
+  "final": "∅",
+  "tone": "nặng"
+ },
+ {
+  "text": "khuya",
+  "group": "từ khó",
+  "expected": "xwˈiə",
+  "onset": "kh",
+  "rhyme": "uya",
+  "nucleus": "uya",
+  "final": "∅",
+  "tone": "ngang"
+ },
+ {
+  "text": "huých",
+  "group": "từ khó",
+  "expected": "hwˈiɜc",
+  "onset": "h",
+  "rhyme": "uych",
+  "nucleus": "uy",
+  "final": "ch",
+  "tone": "sắc"
+ },
+ {
+  "text": "huỵch",
+  "group": "từ khó",
+  "expected": "hwˈi6c",
+  "onset": "h",
+  "rhyme": "uych",
+  "nucleus": "uy",
+  "final": "ch",
+  "tone": "nặng"
+ },
+ {
+  "text": "khuỵch",
+  "group": "từ khó",
+  "expected": "xwˈi6c",
+  "onset": "kh",
+  "rhyme": "uych",
+  "nucleus": "uy",
+  "final": "ch",
+  "tone": "nặng"
+ },
+ {
+  "text": "ngoằn",
+  "group": "từ khó",
+  "expected": "ŋwˈa2n",
+  "onset": "ng",
+  "rhyme": "oăn",
+  "nucleus": "oă",
+  "final": "n",
+  "tone": "huyền"
+ },
+ {
+  "text": "ngoắt",
+  "group": "từ khó",
+  "expected": "ŋwˈaɜt̪",
+  "onset": "ng",
+  "rhyme": "oăt",
+  "nucleus": "oă",
+  "final": "t",
+  "tone": "sắc"
+ },
+ {
+  "text": "ngoặc",
+  "group": "từ khó",
+  "expected": "ŋwˈa6c",
+  "onset": "ng",
+  "rhyme": "oăc",
+  "nucleus": "oă",
+  "final": "c",
+  "tone": "nặng"
+ },
+ {
+  "text": "ngoèo",
+  "group": "từ khó",
+  "expected": "ŋwˈɛ2w",
+  "onset": "ng",
+  "rhyme": "oeo",
+  "nucleus": "oeo",
+  "final": "∅",
+  "tone": "huyền"
+ },
+ {
+  "text": "nghiêng",
+  "group": "từ khó",
+  "expected": "ŋˈiɛŋ",
+  "onset": "ngh",
+  "rhyme": "iêng",
+  "nucleus": "iê",
+  "final": "ng",
+  "tone": "ngang"
+ },
+ {
+  "text": "nghiễm",
+  "group": "từ khó",
+  "expected": "ŋˈiɛ5m",
+  "onset": "ngh",
+  "rhyme": "iêm",
+  "nucleus": "iê",
+  "final": "m",
+  "tone": "ngã"
+ },
+ {
+  "text": "nghiệt",
+  "group": "từ khó",
+  "expected": "ŋˈiɛ6t̪",
+  "onset": "ngh",
+  "rhyme": "iêt",
+  "nucleus": "iê",
+  "final": "t",
+  "tone": "nặng"
+ },
+ {
+  "text": "mượn",
+  "group": "từ khó",
+  "expected": "mˈyə6n",
+  "onset": "m",
+  "rhyme": "ươn",
+  "nucleus": "ươ",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "lượn",
+  "group": "từ khó",
+  "expected": "lˈyə6n",
+  "onset": "l",
+  "rhyme": "ươn",
+  "nucleus": "ươ",
+  "final": "n",
+  "tone": "nặng"
+ },
+ {
+  "text": "lượm",
+  "group": "từ khó",
+  "expected": "lˈyə6m",
+  "onset": "l",
+  "rhyme": "ươm",
+  "nucleus": "ươ",
+  "final": "m",
+  "tone": "nặng"
+ },
+ {
+  "text": "đượm",
+  "group": "từ khó",
+  "expected": "ɗˈyə6m",
+  "onset": "đ",
+  "rhyme": "ươm",
+  "nucleus": "ươ",
+  "final": "m",
+  "tone": "nặng"
+ },
+ {
+  "text": "muỗi",
+  "group": "từ khó",
+  "expected": "mˈuə5j",
+  "onset": "m",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "chuỗi",
+  "group": "từ khó",
+  "expected": "tʃˈuə5j",
+  "onset": "ch",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "duỗi",
+  "group": "từ khó",
+  "expected": "zˈuə5j",
+  "onset": "d",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "ngã"
+ },
+ {
+  "text": "đuổi",
+  "group": "từ khó",
+  "expected": "ɗˈuə4j",
+  "onset": "đ",
+  "rhyme": "uôi",
+  "nucleus": "uôi",
+  "final": "∅",
+  "tone": "hỏi"
+ },
+ {
+  "text": "tưởng",
+  "group": "từ khó",
+  "expected": "t̪ˈyə4ŋ",
+  "onset": "t",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "hỏi"
+ },
+ {
+  "text": "thưởng",
+  "group": "từ khó",
+  "expected": "tˈyə4ŋ",
+  "onset": "th",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "hỏi"
+ },
+ {
+  "text": "trưởng",
+  "group": "từ khó",
+  "expected": "tʃˈyə4ŋ",
+  "onset": "tr",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "hỏi"
+ },
+ {
+  "text": "dưỡng",
+  "group": "từ khó",
+  "expected": "zˈyə5ŋ",
+  "onset": "d",
+  "rhyme": "ương",
+  "nucleus": "ươ",
+  "final": "ng",
+  "tone": "ngã"
+ }
+]
